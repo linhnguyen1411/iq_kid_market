@@ -1,18 +1,18 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ScratchStageProps } from './stage/types';
-import { STAGE_WIDTH, STAGE_HEIGHT, TILE_SIZE, EMPTY_LAYOUT } from './stage/constants';
-import { MAP_PRESETS } from './stage/presets';
-import StageToolbar from './stage/components/StageToolbar';
-import StageCanvasGrid from './stage/components/StageCanvasGrid';
-import StageLayers from './stage/components/StageLayers';
-import StageFooter from './stage/components/StageFooter';
+import { ScratchStageProps } from './stage-modules/types';
+import { STAGE_WIDTH, STAGE_HEIGHT, TILE_SIZE, EMPTY_LAYOUT } from './stage-modules/constants';
+import { MAP_PRESETS } from './stage-modules/presets';
+import StageToolbar from './stage-modules/components/StageToolbar';
+import StageCanvasGrid from './stage-modules/components/StageCanvasGrid';
+import StageLayers from './stage-modules/components/StageLayers';
+import StageFooter from './stage-modules/components/StageFooter';
 
 // Re-export toàn bộ types, constants, map utilities và presets để đảm bảo 100% tương thích ngược
-export * from './stage/types';
-export * from './stage/constants';
-export * from './stage/mapUtils';
-export * from './stage/presets';
+export * from './stage-modules/types';
+export * from './stage-modules/constants';
+export * from './stage-modules/mapUtils';
+export * from './stage-modules/presets';
 
 export default function ScratchStage({
   sprite,
