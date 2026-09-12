@@ -1,6 +1,8 @@
+import { CharacterAction, CharacterDirection, CharacterState } from '../../../lib/assets';
+
 export interface SpriteState {
-  x: number; // -7 to +7 (or -240 to +240 in raw Scratch px)
-  y: number; // -5 to +5 (or -180 to +180 in raw Scratch px)
+  x: number; // -7 to +7 (or relative unit from spawn)
+  y: number; // -5 to +5 (or relative unit from spawn)
   direction: number; // 0=up, 90=right, 180=down, 270/-90=left
   size: number; // Percentage, 100 is default
   visible: boolean;
@@ -8,6 +10,13 @@ export interface SpriteState {
     text: string;
     type?: 'say' | 'think';
   } | null;
+
+  // World System & Animation State
+  worldX?: number; // Absolute World X in pixels (0 to 30 * 32 = 960)
+  worldY?: number; // Absolute World Y in pixels (0 to 20 * 32 = 640)
+  animState?: CharacterState; // 'IDLE' | 'WALK' | 'CELEBRATE'
+  facing?: CharacterDirection; // 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'
+  frameIndex?: number;
 }
 
 export type MapMode = 'empty' | 'natural';
@@ -39,6 +48,7 @@ export interface ScratchStageProps {
   onStop: () => void;
   onReset: () => void;
   onSpriteClick?: () => void;
+  onCelebrate?: () => void;
   showGrid?: boolean;
   onToggleGrid?: () => void;
   mapMode?: MapMode;

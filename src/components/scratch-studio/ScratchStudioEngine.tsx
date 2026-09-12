@@ -383,16 +383,18 @@ export default function ScratchStudioEngine({
       // Keyboard Delete/Backspace để xóa block được chọn
       const handleKeyboardDelete = (e: KeyboardEvent) => {
         const activeEl = document.activeElement;
-        // Không xóa nếu đang focus vào input/textarea
         if (activeEl && ['INPUT', 'TEXTAREA'].includes(activeEl.tagName)) return;
         if (e.key === 'Delete' || e.key === 'Backspace') {
-          // Dùng Blockly.selected để lấy block đang được chọn
-          const selectedBlock = (Blockly as any).selected as Blockly.Block | null;
-          if (selectedBlock && selectedBlock.workspace === ws) {
+          // Dùng Blockly.common.getSelected() để lấy block đang được chọn chuẩn Blockly API
+          const selected = (Blockly as any).common?.getSelected?.() as Blockly.Block | null;
+          if (selected && selected.workspace === ws) {
             e.preventDefault();
-            selectedBlock.dispose(true);
+            selected.dispose(true);
           }
         }
+
+
+
       };
       window.addEventListener('keydown', handleKeyboardDelete);
 
@@ -505,8 +507,8 @@ export default function ScratchStudioEngine({
         const unitDx = sign * Math.sin(rad);
         const unitDy = sign * Math.cos(rad);
 
-        // Tính delay cho mỗi bước ô tile để việc di chuyển bước từng bước mượt mà
-        const stepDelay = Math.max(35, Math.min(80, Math.round(800 / Math.max(1, absSteps))));
+        // Tính delay cho mỗi bước ô tile để việc di chuyển bước từng bước tự nhiên, khớp nhịp chân
+        const stepDelay = Math.max(140, Math.min(220, Math.round(1800 / Math.max(1, absSteps))));
 
         for (let s = 0; s < absSteps; s++) {
           if (isCancelledRef.current) break;
@@ -569,7 +571,7 @@ export default function ScratchStudioEngine({
           await waitMs(100);
         } else {
           const stepsCount = Math.min(40, Math.ceil(dist));
-          const stepDelay = Math.max(30, Math.min(70, Math.round(600 / stepsCount)));
+          const stepDelay = Math.max(120, Math.min(200, Math.round(1600 / stepsCount)));
           for (let i = 1; i <= stepsCount; i++) {
             if (isCancelledRef.current) break;
             const t = i / stepsCount;
@@ -601,7 +603,7 @@ export default function ScratchStudioEngine({
         
         const absDx = Math.abs(dx);
         const sign = Math.sign(dx) || 1;
-        const stepDelay = Math.max(35, Math.min(80, Math.round(800 / Math.max(1, absDx))));
+        const stepDelay = Math.max(140, Math.min(220, Math.round(1800 / Math.max(1, absDx))));
 
         for (let s = 0; s < absDx; s++) {
           if (isCancelledRef.current) break;
@@ -631,7 +633,7 @@ export default function ScratchStudioEngine({
         
         const absDy = Math.abs(dy);
         const sign = Math.sign(dy) || 1;
-        const stepDelay = Math.max(35, Math.min(80, Math.round(800 / Math.max(1, absDy))));
+        const stepDelay = Math.max(140, Math.min(220, Math.round(1800 / Math.max(1, absDy))));
 
         for (let s = 0; s < absDy; s++) {
           if (isCancelledRef.current) break;

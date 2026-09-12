@@ -7,6 +7,8 @@ interface StageToolbarProps {
   isRunning: boolean;
   onRun: () => void;
   onStop: () => void;
+  onCelebrate?: () => void;
+  isCelebrating?: boolean;
   mapMode?: MapMode;
   onMapModeChange?: (mode: MapMode) => void;
   presetIndex?: number;
@@ -21,6 +23,8 @@ export default function StageToolbar({
   isRunning,
   onRun,
   onStop,
+  onCelebrate,
+  isCelebrating = false,
   mapMode = 'natural',
   onMapModeChange,
   presetIndex = 0,
@@ -74,6 +78,22 @@ export default function StageToolbar({
           <Square className="w-3.5 h-3.5 fill-white" />
           <span>Dừng</span>
         </button>
+
+        {onCelebrate && (
+          <button
+            onClick={onCelebrate}
+            disabled={isCelebrating}
+            title="Kích hoạt hoạt cảnh ăn mừng 6 frame (khóa điều khiển khi phát)"
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer shadow-sm ${
+              isCelebrating
+                ? 'bg-amber-500 text-white ring-2 ring-amber-300 ring-offset-1 ring-offset-slate-900 animate-pulse'
+                : 'bg-amber-600 hover:bg-amber-500 text-white'
+            }`}
+          >
+            <span>🎉</span>
+            <span>Ăn mừng</span>
+          </button>
+        )}
 
         {isRunning && (
           <span className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800 px-2.5 py-1 rounded-full animate-pulse">
