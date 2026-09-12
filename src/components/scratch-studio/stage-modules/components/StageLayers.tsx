@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PixelTile, PixelIcon, Mascot, getBlobAutotileIndex } from '@ngochoinct/ui-builder/react';
+import { PixelTile, PixelIcon, getBlobAutotileIndex } from '@ngochoinct/ui-builder/react';
 import { SpriteState, TileCode, ObstacleItem, MapMode } from '../types';
 import {
   STAGE_WIDTH,
@@ -10,14 +10,33 @@ import {
   SPAWN_WORLD_ROW,
   SPAWN_WORLD_COL,
   TILE_SIZE,
+  BOUNDING_BOX_WIDTH,
+  BOUNDING_BOX_HEIGHT,
 } from '../constants';
 import { getNeighbors } from '../mapUtils';
+import {
+  CharacterAction,
+  CharacterDirection,
+  CharacterState,
+  getCharacterFrame,
+  directionToWalkAction,
+  CHARACTER_BASE_SCALE,
+} from '../../../../lib/assets';
 
 interface StageLayersProps {
+  stageWidth?: number;
+  stageHeight?: number;
   sprite: SpriteState;
   isRunning: boolean;
   gridXUnit: number;
   gridYUnit: number;
+  camX: number; // World Camera X (unrounded float)
+  camY: number; // World Camera Y (unrounded float)
+  playerWorldX: number; // World Player X (unrounded float)
+  playerWorldY: number; // World Player Y (unrounded float)
+  animState: CharacterState; // 'IDLE' | 'WALK' | 'CELEBRATE'
+  facing: CharacterDirection; // 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'
+  frameIndex: number;
   activeLayout: TileCode[][];
   activeDecorations: ObstacleItem[];
   mapMode?: MapMode;
@@ -25,48 +44,96 @@ interface StageLayersProps {
 }
 
 export default function StageLayers({
+  stageWidth = STAGE_WIDTH,
+  stageHeight = STAGE_HEIGHT,
   sprite,
   isRunning,
   gridXUnit,
   gridYUnit,
+  camX,
+  camY,
+  playerWorldX,
+  playerWorldY,
+  animState,
+  facing,
+  frameIndex,
   activeLayout,
   activeDecorations,
   mapMode = 'natural',
   onSpriteClick,
 }: StageLayersProps) {
-  const mascotPose = isRunning ? 'run' : 'cheer';
-  const normDir = ((sprite.direction % 360) + 360) % 360;
-  const mascotFlip = normDir > 180 && normDir < 360;
-  const scale = (sprite.size || 100) / 100;
-
-  const curCol = Math.round(gridXUnit);
-  const curRow = Math.round(-gridYUnit);
   const isModeEmpty = mapMode === 'empty';
+  const scale = ((sprite.size || 100) / 100) * CHARACTER_BASE_SCALE;
+
+  // Viewport center tự động theo kích thước thực tế sân khấu
+  const centerX = stageWidth / 2;
+  const centerY = stageHeight / 2;
+
+  // 1. Xác định action và frame hiện tại từ Asset Registry
+  let currentAction: CharacterAction;
+  if (animState === 'CELEBRATE') {
+    currentAction = 'celebrate';
+  } else {
+    // WALK hoặc IDLE: lấy action theo hướng đối ứng ('walk-up', 'walk-down', 'walk-left', 'walk-right')
+    currentAction = directionToWalkAction(facing);
+  }
+
+  // Lấy frame từ Registry
+  const frameToRender = getCharacterFrame('monkey', currentAction, frameIndex);
+
+  // 2. Tính toán Screen Position cho Player (chỉ Screen Position được làm tròn round(world - camera))
+  const playerScreenX = Math.round(playerWorldX - camX + centerX);
+  const playerScreenY = Math.round(playerWorldY - camY + centerY);
+
+  // Dynamic Y-sorting: Player Feet Y trong thế giới quyết định z-index
+  const playerFeetWorldY = playerWorldY;
+  const playerZIndex = 1000 + Math.floor(playerFeetWorldY);
+
+  // Tầm nhìn Tile quanh Camera: tính động theo kích thước sân khấu để luôn phủ tràn 100% khung viền
+  const camCol = Math.floor(camX / TILE_SIZE);
+  const camRow = Math.floor(camY / TILE_SIZE);
 
   return (
     <>
-      {/* ── LAYER 1: GROUND LAYER (z-index: 200) ── */}
+      {/* ── LAYER 1: GROUND LAYER (z-index: 100) ── */}
       {(() => {
         const tiles = [];
-        for (let r = curRow - 9; r <= curRow + 9; r++) {
-          for (let c = curCol - 11; c <= curCol + 11; c++) {
+        // Luôn bao phủ toàn bộ khung nhìn màn hình tràn viền (không để lộ bất kỳ pixel đen nào)
+        const halfCols = Math.ceil(stageWidth / (2 * TILE_SIZE)) + 2;
+        const halfRows = Math.ceil(stageHeight / (2 * TILE_SIZE)) + 2;
+        const rStart = camRow - halfRows;
+        const rEnd = camRow + halfRows;
+        const cStart = camCol - halfCols;
+        const cEnd = camCol + halfCols;
+
+
+        for (let r = rStart; r <= rEnd; r++) {
+          for (let c = cStart; c <= cEnd; c++) {
             let tileName = 'grass/grass_00';
 
-            // Ở chế độ Empty: Mọi ô đều là cỏ phẳng vô hạn, không tải mảng hay nước biên
             if (!isModeEmpty) {
-              const mapRow = SPAWN_WORLD_ROW + r;
-              const mapCol = SPAWN_WORLD_COL + c;
-
-              // Render ground tile if inside 50x40 world, else render ocean/boundary
-              const isInside = mapRow >= 0 && mapRow < WORLD_ROWS && mapCol >= 0 && mapCol < WORLD_COLS;
-              const cell = isInside ? activeLayout[mapRow][mapCol] : 'W';
-              const terrain =
-                cell === 'B' ? 'bridge' : cell === 'D' ? 'dirt' : cell === 'W' ? 'water' : 'grass';
-              const neighbors = isInside ? getNeighbors(mapRow, mapCol, cell, activeLayout) : Array(8).fill(true);
-              const blobIdx = getBlobAutotileIndex(neighbors);
-              const padIdx = String(blobIdx).padStart(2, '0');
-              tileName = `${terrain}/${terrain}_${padIdx}`;
+              const isInside = r >= 0 && r < WORLD_ROWS && c >= 0 && c < WORLD_COLS;
+              if (isInside) {
+                const cell = activeLayout[r]?.[c] || 'W';
+                const terrain =
+                  cell === 'B' ? 'bridge' : cell === 'D' ? 'dirt' : cell === 'W' ? 'water' : 'grass';
+                const neighbors = getNeighbors(r, c, cell, activeLayout);
+                const blobIdx = getBlobAutotileIndex(neighbors);
+                const padIdx = String(blobIdx).padStart(2, '0');
+                tileName = `${terrain}/${terrain}_${padIdx}`;
+              } else {
+                // Vùng hé rìa xung quanh (Peek Margin): Render liền mạch theo địa hình mép gần nhất
+                const clampR = Math.max(0, Math.min(WORLD_ROWS - 1, r));
+                const clampC = Math.max(0, Math.min(WORLD_COLS - 1, c));
+                const edgeCell = activeLayout[clampR]?.[clampC] || 'G';
+                tileName = edgeCell === 'W' ? 'water/water_47' : 'grass/grass_00';
+              }
             }
+
+
+            // Screen position làm tròn theo Camera
+            const tileScreenX = Math.round(c * TILE_SIZE - camX + centerX);
+            const tileScreenY = Math.round(r * TILE_SIZE - camY + centerY);
 
             tiles.push(
               <PixelTile
@@ -75,11 +142,12 @@ export default function StageLayers({
                 size={TILE_SIZE}
                 style={{
                   position: 'absolute',
-                  left: c * TILE_SIZE + (STAGE_WIDTH / 2 - TILE_SIZE / 2),
-                  top: r * TILE_SIZE + (STAGE_HEIGHT / 2 - TILE_SIZE / 2),
+                  left: `${tileScreenX}px`,
+                  top: `${tileScreenY}px`,
                   imageRendering: 'pixelated',
                   display: 'block',
-                  zIndex: 200,
+                  zIndex: 100,
+                  pointerEvents: 'none',
                 }}
               />
             );
@@ -88,25 +156,32 @@ export default function StageLayers({
         return tiles;
       })()}
 
-      {/* ── LAYER 2: GROUND DETAIL LAYER (z-index: 300 - Cờ Bắt Đầu + Cỏ/Hoa nhỏ) ── */}
+      {/* ── LAYER 2: GROUND DETAIL LAYER (z-index: 200 - Cờ Xuất Phát 0,0 & Hoa cỏ dẹt) ── */}
       {(() => {
-        // Chỉ render cờ xuất phát khi cờ còn nằm trong tầm nhìn màn hình quanh (0,0)
-        const isFlagVisible = Math.abs(curCol) <= 12 && Math.abs(curRow) <= 10;
-        if (!isFlagVisible) return null;
+        const spawnWorldX = SPAWN_WORLD_COL * TILE_SIZE;
+        const spawnWorldY = SPAWN_WORLD_ROW * TILE_SIZE;
+        const flagScreenX = Math.round(spawnWorldX - camX + centerX);
+        const flagScreenY = Math.round(spawnWorldY - camY + centerY);
 
-        const flagLeft = STAGE_WIDTH / 2 - TILE_SIZE / 2;
-        const flagTop = STAGE_HEIGHT / 2 - TILE_SIZE / 2;
+        const isVisible =
+          flagScreenX >= -64 &&
+          flagScreenX <= STAGE_WIDTH + 64 &&
+          flagScreenY >= -64 &&
+          flagScreenY <= STAGE_HEIGHT + 64;
+
+        if (!isVisible) return null;
+
         return (
           <div
             key="start_flag_ground_detail"
             style={{
               position: 'absolute',
-              left: `${flagLeft}px`,
-              top: `${flagTop}px`,
+              left: `${flagScreenX}px`,
+              top: `${flagScreenY}px`,
               width: `${TILE_SIZE}px`,
               height: `${TILE_SIZE}px`,
               pointerEvents: 'none',
-              zIndex: 300,
+              zIndex: 200,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -124,183 +199,207 @@ export default function StageLayers({
         );
       })()}
 
-      {/* ── LAYER 3 & 5: OBJECT BASE & OBJECT TOP (Split-Sprite Trees & Obstacles) ── */}
+      {/* ── LAYER 3: OBJECTS & DECORATIONS WITH DYNAMIC Y-SORTING ── */}
       {(() => {
         const decElements = [];
-        const minGridCol = curCol - 11;
-        const maxGridCol = curCol + 11;
-        const minGridRow = curRow - 9;
-        const maxGridRow = curRow + 9;
 
         for (const dec of activeDecorations) {
-          const relR = dec.row - SPAWN_WORLD_ROW;
-          const relC = dec.col - SPAWN_WORLD_COL;
+          const decWorldX = dec.col * TILE_SIZE + (dec.offsetX ?? 0);
+          const decWorldY = dec.row * TILE_SIZE + (dec.offsetY ?? 0);
 
-          if (relR >= minGridRow && relR <= maxGridRow && relC >= minGridCol && relC <= maxGridCol) {
-            const decLeft = relC * TILE_SIZE + (STAGE_WIDTH / 2 - TILE_SIZE / 2) + (dec.offsetX ?? 0);
-            const decTop = relR * TILE_SIZE + (STAGE_HEIGHT / 2 - TILE_SIZE / 2) + (dec.offsetY ?? 0);
-            const isTree = dec.name.includes('tree');
+          const decScreenX = Math.round(decWorldX - camX + centerX);
+          const decScreenY = Math.round(decWorldY - camY + centerY);
 
-            // Chân gốc cây (trunkBaseY) dùng để Dynamic Y-Sort
-            const trunkBaseY = decTop + dec.size;
+          // Culling ngoài màn hình
+          if (
+            decScreenX < -dec.size ||
+            decScreenX > STAGE_WIDTH + dec.size ||
+            decScreenY < -dec.size ||
+            decScreenY > STAGE_HEIGHT + dec.size
+          ) {
+            continue;
+          }
 
-            if (isTree) {
-              // ── Stardew Split Sprite Rule ──
-              // 1. OBJ_TREE_BASE (Thân & Gốc cây) -> Layer objectBase (z-index: 4000 + trunkBaseY)
-              // 2. OBJ_TREE_TOP (Tán cây / Canopy) -> Layer objectTop (z-index: 6000 + trunkBaseY)
-              const baseZIndex = 4000 + Math.floor(trunkBaseY);
-              const topZIndex = 6000 + Math.floor(trunkBaseY);
+          const isTree = dec.name.includes('tree');
+          const isFlower = dec.name.includes('flower');
 
-              decElements.push(
-                // Split Tree Base (Thân cây)
-                <div
-                  key={`tree_base_${dec.row}_${dec.col}_${dec.name}`}
-                  style={{
-                    position: 'absolute',
-                    left: decLeft,
-                    top: decTop,
-                    width: dec.size,
-                    height: dec.size,
-                    clipPath: 'inset(66% 0 0 0)',
-                    imageRendering: 'pixelated',
-                    pointerEvents: 'none',
-                    zIndex: baseZIndex,
-                  }}
-                >
-                  <PixelIcon
-                    name={dec.name}
-                    category="obstacles"
-                    size={dec.size}
-                    style={{ imageRendering: 'pixelated', display: 'block' }}
-                  />
-                </div>,
-                // Split Tree Top (Tán cây arching trên đầu)
-                <div
-                  key={`tree_top_${dec.row}_${dec.col}_${dec.name}`}
-                  style={{
-                    position: 'absolute',
-                    left: decLeft,
-                    top: decTop,
-                    width: dec.size,
-                    height: dec.size,
-                    clipPath: 'inset(0 0 34% 0)',
-                    imageRendering: 'pixelated',
-                    pointerEvents: 'none',
-                    zIndex: topZIndex,
-                  }}
-                >
-                  <PixelIcon
-                    name={dec.name}
-                    category="obstacles"
-                    size={dec.size}
-                    style={{ imageRendering: 'pixelated', display: 'block' }}
-                  />
-                </div>
-              );
-            } else {
-              // Chướng ngại vật khác (Hoa, Nấm, Đá, Gốc cây cụt)
-              const itemZIndex = 4000 + Math.floor(decTop + dec.size * 0.85);
-              decElements.push(
+          if (isFlower) {
+            // Hoa: Thuộc nhóm Ground Detail (thấp hơn Player)
+            decElements.push(
+              <PixelIcon
+                key={`flower_${dec.row}_${dec.col}_${dec.name}`}
+                name={dec.name}
+                category="obstacles"
+                size={dec.size}
+                style={{
+                  position: 'absolute',
+                  left: `${decScreenX}px`,
+                  top: `${decScreenY}px`,
+                  imageRendering: 'pixelated',
+                  display: 'block',
+                  pointerEvents: 'none',
+                  zIndex: 250,
+                }}
+              />
+            );
+          } else if (isTree) {
+            // Split Tree Rule: Thân cây (Base) và Tán cây (Top Canopy)
+            const trunkBaseWorldY = decWorldY + dec.size;
+            const treeBaseZIndex = 1000 + Math.floor(trunkBaseWorldY);
+            // Tán cây luôn ở trên cùng (layer 5: Tree Canopy)
+            const treeTopZIndex = 5000 + Math.floor(trunkBaseWorldY);
+
+            decElements.push(
+              // 1. Thân cây (Tree Trunk) -> Dynamic Y-Sort
+              <div
+                key={`tree_base_${dec.row}_${dec.col}_${dec.name}`}
+                style={{
+                  position: 'absolute',
+                  left: `${decScreenX}px`,
+                  top: `${decScreenY}px`,
+                  width: `${dec.size}px`,
+                  height: `${dec.size}px`,
+                  clipPath: 'inset(66% 0 0 0)',
+                  imageRendering: 'pixelated',
+                  pointerEvents: 'none',
+                  zIndex: treeBaseZIndex,
+                }}
+              >
                 <PixelIcon
-                  key={`dec_${dec.row}_${dec.col}_${dec.name}`}
                   name={dec.name}
                   category="obstacles"
                   size={dec.size}
-                  style={{
-                    position: 'absolute',
-                    left: decLeft,
-                    top: decTop,
-                    imageRendering: 'pixelated',
-                    display: 'block',
-                    pointerEvents: 'none',
-                    zIndex: itemZIndex,
-                  }}
+                  style={{ imageRendering: 'pixelated', display: 'block' }}
                 />
-              );
-            }
+              </div>,
+              // 2. Tán cây (Canopy) -> Trên đầu Player
+              <div
+                key={`tree_top_${dec.row}_${dec.col}_${dec.name}`}
+                style={{
+                  position: 'absolute',
+                  left: `${decScreenX}px`,
+                  top: `${decScreenY}px`,
+                  width: `${dec.size}px`,
+                  height: `${dec.size}px`,
+                  clipPath: 'inset(0 0 34% 0)',
+                  imageRendering: 'pixelated',
+                  pointerEvents: 'none',
+                  zIndex: treeTopZIndex,
+                }}
+              >
+                <PixelIcon
+                  name={dec.name}
+                  category="obstacles"
+                  size={dec.size}
+                  style={{ imageRendering: 'pixelated', display: 'block' }}
+                />
+              </div>
+            );
+          } else {
+            // Chướng ngại vật khác: Hòn đá (Stone), Gốc cây (Stump)
+            const obstacleBaseWorldY = decWorldY + dec.size * 0.85;
+            const itemZIndex = 1000 + Math.floor(obstacleBaseWorldY);
+
+            decElements.push(
+              <PixelIcon
+                key={`obstacle_${dec.row}_${dec.col}_${dec.name}`}
+                name={dec.name}
+                category="obstacles"
+                size={dec.size}
+                style={{
+                  position: 'absolute',
+                  left: `${decScreenX}px`,
+                  top: `${decScreenY}px`,
+                  imageRendering: 'pixelated',
+                  display: 'block',
+                  pointerEvents: 'none',
+                  zIndex: itemZIndex,
+                }}
+              />
+            );
           }
         }
+
         return decElements;
       })()}
 
-      {/* ── LAYER 4: ENTITY LAYER (Player / Mascot + Shadow + Dynamic Y Sorting) ── */}
-      {sprite.visible && (() => {
-        const monkeyLeft = gridXUnit * TILE_SIZE + STAGE_WIDTH / 2;
-        const monkeyTop = -gridYUnit * TILE_SIZE + STAGE_HEIGHT / 2;
-        const feetY = monkeyTop + 16;
-        // Entity Layer z-index: 5000 + Dynamic Y position
-        const entityZIndex = 5000 + Math.floor(feetY);
-
-        return (
+      {/* ── LAYER 4: PLAYER ENTITY WITH BOUNDING BOX 120x135 & CENTER-BOTTOM ANCHOR ── */}
+      {sprite.visible && (
+        <div
+          onClick={onSpriteClick}
+          style={{
+            position: 'absolute',
+            left: `${playerScreenX}px`,
+            top: `${playerScreenY}px`,
+            width: `${BOUNDING_BOX_WIDTH}px`,
+            height: `${BOUNDING_BOX_HEIGHT}px`,
+            // Anchor: center-bottom (tọa độ tại chân nhân vật)
+            transform: `translate(-50%, -100%) scale(${scale})`,
+            transformOrigin: 'bottom center',
+            cursor: 'pointer',
+            zIndex: playerZIndex,
+            pointerEvents: 'auto',
+          }}
+          title="Chú Khỉ Thông Thái — Lập trình để di chuyển!"
+        >
+          {/* Bóng đổ chuẩn tại chân (Shadow at center-bottom) */}
           <div
-            onClick={onSpriteClick}
             style={{
               position: 'absolute',
-              left: `${monkeyLeft}px`,
-              top: `${monkeyTop}px`,
-              width: '64px',
-              height: '32px',
-              minWidth: '64px',
-              minHeight: '32px',
-              maxWidth: '64px',
-              maxHeight: '32px',
-              flexShrink: 0,
-              transform: `translate(-50%, -50%) scale(${scale}) scaleX(${mascotFlip ? -1 : 1})`,
-              transformOrigin: 'center center',
-              transition: 'transform 0.15s ease-out',
-              cursor: 'pointer',
-              zIndex: entityZIndex,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
+              bottom: '-3px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              width: '56px',
+              height: '14px',
+              backgroundColor: 'rgba(0, 0, 0, 0.35)',
+              borderRadius: '9999px',
+              filter: 'blur(1px)',
+              pointerEvents: 'none',
+              zIndex: -1,
             }}
-            className="group shrink-0"
-            title="Chú Khỉ Thông Thái — Bấm để tương tác!"
-          >
-            {/* Stardew Player Shadow */}
-            <div className="absolute w-10 h-3 bg-black/40 rounded-full blur-[0.6px] translate-y-3 pointer-events-none z-[-1]" />
+          />
 
-            {/* Mascot Khỉ 2x1 Stardew Walking Rhythm */}
-            <motion.div
-              animate={isRunning ? { y: [0, -1.5, 0, -1.5, 0] } : { y: 0 }}
-              transition={isRunning ? { repeat: Infinity, duration: 0.3, ease: 'easeInOut' } : {}}
-              className="w-full h-full flex items-center justify-center pointer-events-auto group-hover:scale-110 transition-transform"
-            >
-              <Mascot
-                pose={mascotPose}
-                size={64}
-                className="drop-shadow-xl"
-                style={{
-                  imageRendering: 'pixelated',
-                  width: '64px',
-                  height: '32px',
-                  objectFit: 'contain',
-                  maxWidth: 'none',
-                  maxHeight: 'none',
-                }}
-              />
-            </motion.div>
+          {/* Frame ảnh từ Manifest: Căn đáy (bottom: 0), không scale từng frame, không flip ảnh */}
+          <img
+            src={frameToRender.url}
+            width={frameToRender.width}
+            height={frameToRender.height}
+            alt={frameToRender.id}
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              width: `${frameToRender.width}px`,
+              height: `${frameToRender.height}px`,
+              maxWidth: 'none',
+              maxHeight: 'none',
+              imageRendering: 'pixelated',
+              display: 'block',
+              userSelect: 'none',
+              pointerEvents: 'auto',
+            }}
+          />
 
-            {/* Bong bóng thoại Pixel Art (Foreground Layer) */}
-            <AnimatePresence>
-              {sprite.speechBubble && (
-                <motion.div
-                  initial={{ opacity: 0, y: 5, scale: 0.8 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 pointer-events-none z-[99999]"
-                >
-                  <div className="relative bg-white text-slate-900 text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-2xl border-2 border-indigo-600 whitespace-nowrap min-w-[70px] text-center">
-                    {sprite.speechBubble.text}
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] border-t-indigo-600" />
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-[2px] w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[7px] border-t-white" />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        );
-      })()}
+          {/* Bong bóng thoại Scratch (Say / Think) */}
+          <AnimatePresence>
+            {sprite.speechBubble && (
+              <motion.div
+                initial={{ opacity: 0, y: 5, scale: 0.8 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 pointer-events-none z-[99999]"
+              >
+                <div className="relative bg-white text-slate-900 text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-2xl border-2 border-indigo-600 whitespace-nowrap min-w-[70px] text-center">
+                  {sprite.speechBubble.text}
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] border-t-indigo-600" />
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-[2px] w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[7px] border-t-white" />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
     </>
   );
 }

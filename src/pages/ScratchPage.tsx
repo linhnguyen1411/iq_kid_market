@@ -55,10 +55,13 @@ export const ScratchPage: React.FC = () => {
       if (data.length > 0 && !selectedCourse) {
         setSelectedCourse(data[0]);
       }
+    } catch (err) {
+      console.warn('Lỗi khi tải danh sách khóa học từ backend:', err);
     } finally {
       setLoading(false);
     }
   };
+
   const fetchUserProjects = async () => {
     if (!user) return;
     setLoadingProjects(true);

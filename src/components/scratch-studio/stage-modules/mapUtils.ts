@@ -63,7 +63,7 @@ export function checkTileCollision(
   customDecorations: ObstacleItem[] = [],
   customLayout?: TileCode[][]
 ): { blocked: boolean; obstacleName?: string } {
-  // 0. Ở chế độ Empty: Bản đồ phẳng vô hạn, không có rìa thế giới hay vật cản
+  // 1. Ở chế độ Empty: Sân phẳng tự do để học lập trình Scratch, tuyệt đối KHÔNG CÓ TƯỜNG hay vật cản!
   if (mapMode === 'empty') {
     return { blocked: false };
   }
@@ -74,14 +74,15 @@ export function checkTileCollision(
   const mapRow = SPAWN_WORLD_ROW - roundedY;
   const mapCol = SPAWN_WORLD_COL + roundedX;
 
-  // 1. Va chạm Rìa Thế Giới (50 cols x 40 rows)
-  if (mapRow < 0 || mapRow >= WORLD_ROWS || mapCol < 0 || mapCol >= WORLD_COLS) {
+  // 2. Va chạm Rìa Thế Giới (30 cols x 20 rows) - chỉ áp dụng cho Natural map khi chạm mép ngoài cùng
+  if (mapRow <= 0 || mapRow >= WORLD_ROWS - 1 || mapCol <= 0 || mapCol >= WORLD_COLS - 1) {
     return { blocked: true, obstacleName: 'rìa thế giới 🧱' };
   }
 
+
   if (customLayout) {
     const terrain = customLayout[mapRow]?.[mapCol];
-    // 2. Va chạm Nước (Nước bị chặn, Cầu 'B' đi qua bình thường)
+    // 3. Va chạm Nước (Nước bị chặn, Cầu 'B' đi qua bình thường)
     if (terrain === 'W') {
       return { blocked: true, obstacleName: 'dòng nước 🌊' };
     }
