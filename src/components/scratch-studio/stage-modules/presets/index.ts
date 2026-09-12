@@ -1,14 +1,14 @@
 import { MapPreset } from '../types';
 import { matrixToLayout } from '../mapUtils';
-import { MATRIX_PRESET_1, DECORATIONS_PRESET_1 } from './preset1';
-import { MATRIX_PRESET_2, DECORATIONS_PRESET_2 } from './preset2';
-import { MATRIX_PRESET_3, DECORATIONS_PRESET_3 } from './preset3';
-import { MATRIX_PRESET_4, DECORATIONS_PRESET_4 } from './preset4';
+import { MATRIX_PRESET_1, DECORATIONS_PRESET_1 } from './map1_canh_dong_hoa_xuan';
+import { MATRIX_PRESET_2, DECORATIONS_PRESET_2 } from './map2_rung_nguyen_sinh';
+import { MATRIX_PRESET_3, DECORATIONS_PRESET_3 } from './map3_thung_lung_ho_ngoc';
+import { MATRIX_PRESET_4, DECORATIONS_PRESET_4 } from './map4_cao_nguyen_thac_khoi';
 
-export * from './preset1';
-export * from './preset2';
-export * from './preset3';
-export * from './preset4';
+export * from './map1_canh_dong_hoa_xuan';
+export * from './map2_rung_nguyen_sinh';
+export * from './map3_thung_lung_ho_ngoc';
+export * from './map4_cao_nguyen_thac_khoi';
 export * from './randomDecorations';
 
 export const MAP_PRESETS: MapPreset[] = [
