@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PixelTile, PixelIcon, Mascot, getBlobAutotileIndex } from '@ngochoinct/ui-builder/react';
-import { SpriteState, TileCode, ObstacleItem } from '../types';
+import { SpriteState, TileCode, ObstacleItem, MapMode } from '../types';
 import {
   STAGE_WIDTH,
   STAGE_HEIGHT,
@@ -20,6 +20,7 @@ interface StageLayersProps {
   gridYUnit: number;
   activeLayout: TileCode[][];
   activeDecorations: ObstacleItem[];
+  mapMode?: MapMode;
   onSpriteClick?: () => void;
 }
 
@@ -30,6 +31,7 @@ export default function StageLayers({
   gridYUnit,
   activeLayout,
   activeDecorations,
+  mapMode = 'natural',
   onSpriteClick,
 }: StageLayersProps) {
   const mascotPose = isRunning ? 'run' : 'cheer';
@@ -39,6 +41,7 @@ export default function StageLayers({
 
   const curCol = Math.round(gridXUnit);
   const curRow = Math.round(-gridYUnit);
+  const isModeEmpty = mapMode === 'empty';
 
   return (
     <>
@@ -47,18 +50,24 @@ export default function StageLayers({
         const tiles = [];
         for (let r = curRow - 9; r <= curRow + 9; r++) {
           for (let c = curCol - 11; c <= curCol + 11; c++) {
-            const mapRow = SPAWN_WORLD_ROW + r;
-            const mapCol = SPAWN_WORLD_COL + c;
+            let tileName = 'grass/grass_00';
 
-            // Render ground tile if inside 50x40 world, else render ocean/boundary
-            const isInside = mapRow >= 0 && mapRow < WORLD_ROWS && mapCol >= 0 && mapCol < WORLD_COLS;
-            const cell = isInside ? activeLayout[mapRow][mapCol] : 'W';
-            const terrain =
-              cell === 'B' ? 'bridge' : cell === 'D' ? 'dirt' : cell === 'W' ? 'water' : 'grass';
-            const neighbors = isInside ? getNeighbors(mapRow, mapCol, cell, activeLayout) : Array(8).fill(true);
-            const blobIdx = getBlobAutotileIndex(neighbors);
-            const padIdx = String(blobIdx).padStart(2, '0');
-            const tileName = `${terrain}/${terrain}_${padIdx}`;
+            // Ở chế độ Empty: Mọi ô đều là cỏ phẳng vô hạn, không tải mảng hay nước biên
+            if (!isModeEmpty) {
+              const mapRow = SPAWN_WORLD_ROW + r;
+              const mapCol = SPAWN_WORLD_COL + c;
+
+              // Render ground tile if inside 50x40 world, else render ocean/boundary
+              const isInside = mapRow >= 0 && mapRow < WORLD_ROWS && mapCol >= 0 && mapCol < WORLD_COLS;
+              const cell = isInside ? activeLayout[mapRow][mapCol] : 'W';
+              const terrain =
+                cell === 'B' ? 'bridge' : cell === 'D' ? 'dirt' : cell === 'W' ? 'water' : 'grass';
+              const neighbors = isInside ? getNeighbors(mapRow, mapCol, cell, activeLayout) : Array(8).fill(true);
+              const blobIdx = getBlobAutotileIndex(neighbors);
+              const padIdx = String(blobIdx).padStart(2, '0');
+              tileName = `${terrain}/${terrain}_${padIdx}`;
+            }
+
             tiles.push(
               <PixelTile
                 key={`ground_${r}_${c}`}
@@ -81,6 +90,10 @@ export default function StageLayers({
 
       {/* ── LAYER 2: GROUND DETAIL LAYER (z-index: 300 - Cờ Bắt Đầu + Cỏ/Hoa nhỏ) ── */}
       {(() => {
+        // Chỉ render cờ xuất phát khi cờ còn nằm trong tầm nhìn màn hình quanh (0,0)
+        const isFlagVisible = Math.abs(curCol) <= 12 && Math.abs(curRow) <= 10;
+        if (!isFlagVisible) return null;
+
         const flagLeft = STAGE_WIDTH / 2 - TILE_SIZE / 2;
         const flagTop = STAGE_HEIGHT / 2 - TILE_SIZE / 2;
         return (
@@ -93,7 +106,7 @@ export default function StageLayers({
               width: `${TILE_SIZE}px`,
               height: `${TILE_SIZE}px`,
               pointerEvents: 'none',
-              zIndex: 300, // Nằm trên ô đất nhưng dưới chân Khỉ & Chướng ngại vật!
+              zIndex: 300,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',

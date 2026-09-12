@@ -63,6 +63,11 @@ export function checkTileCollision(
   customDecorations: ObstacleItem[] = [],
   customLayout?: TileCode[][]
 ): { blocked: boolean; obstacleName?: string } {
+  // 0. Ở chế độ Empty: Bản đồ phẳng vô hạn, không có rìa thế giới hay vật cản
+  if (mapMode === 'empty') {
+    return { blocked: false };
+  }
+
   const roundedX = Math.round(gridX);
   const roundedY = Math.round(gridY);
 
@@ -80,10 +85,6 @@ export function checkTileCollision(
     if (terrain === 'W') {
       return { blocked: true, obstacleName: 'dòng nước 🌊' };
     }
-  }
-
-  if (mapMode === 'empty') {
-    return { blocked: false };
   }
 
   // 3. Va chạm Chướng ngại vật (Tree Base, Stones, Stumps, Fences)
