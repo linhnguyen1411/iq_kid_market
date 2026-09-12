@@ -161,12 +161,17 @@ export default function ScratchStage({
                 gridYUnit={gridYUnit}
                 activeLayout={activeLayout}
                 activeDecorations={activeDecorations}
+                mapMode={mapMode}
                 onSpriteClick={onSpriteClick}
               />
-
-              {/* Lưới Canvas Overlay 1x1 */}
-              <StageCanvasGrid showGrid={showGrid} />
             </div>
+
+            {/* Lưới Canvas Overlay 1x1 (Virtual Infinite Tiling Viewport) */}
+            <StageCanvasGrid
+              showGrid={showGrid}
+              renderCamX={renderCamX}
+              renderCamY={renderCamY}
+            />
           </div>
         </div>
 
