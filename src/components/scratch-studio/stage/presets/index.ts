@@ -1,0 +1,58 @@
+import { MapPreset } from '../types';
+import { matrixToLayout } from '../mapUtils';
+import { MATRIX_PRESET_1, DECORATIONS_PRESET_1 } from './preset1';
+import { MATRIX_PRESET_2, DECORATIONS_PRESET_2 } from './preset2';
+import { MATRIX_PRESET_3, DECORATIONS_PRESET_3 } from './preset3';
+import { MATRIX_PRESET_4, DECORATIONS_PRESET_4 } from './preset4';
+
+export * from './preset1';
+export * from './preset2';
+export * from './preset3';
+export * from './preset4';
+export * from './randomDecorations';
+
+export const MAP_PRESETS: MapPreset[] = [
+  {
+    id: 1,
+    name: 'Cánh Đồng Hoa Xuân',
+    icon: '🌾',
+    matrix: MATRIX_PRESET_1,
+    layout: matrixToLayout(MATRIX_PRESET_1),
+    decorations: DECORATIONS_PRESET_1,
+  },
+  {
+    id: 2,
+    name: 'Rừng Nguyên Sinh Xích Đạo',
+    icon: '🌲',
+    matrix: MATRIX_PRESET_2,
+    layout: matrixToLayout(MATRIX_PRESET_2),
+    decorations: DECORATIONS_PRESET_2,
+  },
+  {
+    id: 3,
+    name: 'Thung Lũng Hồ Ngọc',
+    icon: '🏞️',
+    matrix: MATRIX_PRESET_3,
+    layout: matrixToLayout(MATRIX_PRESET_3),
+    decorations: DECORATIONS_PRESET_3,
+  },
+  {
+    id: 4,
+    name: 'Cao Nguyên Thác Khói',
+    icon: '⛰️',
+    matrix: MATRIX_PRESET_4,
+    layout: matrixToLayout(MATRIX_PRESET_4),
+    decorations: DECORATIONS_PRESET_4,
+  },
+];
+
+// Lấy ngẫu nhiên 1 trong các preset bản đồ
+export function getRandomMapPreset(): MapPreset {
+  const index = Math.floor(Math.random() * MAP_PRESETS.length);
+  return MAP_PRESETS[index];
+}
+
+// Mặc định lấy Map Preset 1
+export const TILE_DATA_MATRIX = MAP_PRESETS[0].matrix;
+export const MAP_LAYOUT = MAP_PRESETS[0].layout;
+export const DECORATIONS = MAP_PRESETS[0].decorations;

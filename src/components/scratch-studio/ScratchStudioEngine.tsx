@@ -7,7 +7,10 @@ import {
   Check, Loader2, FileDown, FolderOpen
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import ScratchStage, { SpriteState, STAGE_WIDTH, STAGE_HEIGHT } from './ScratchStage';
+import ScratchStage, { 
+  SpriteState, STAGE_WIDTH, STAGE_HEIGHT, MapMode, checkTileCollision, MAP_PRESETS, ObstacleItem 
+} from './ScratchStage';
+import { Mascot } from '@ngochoinct/ui-builder/react';
 import { 
   registerScratchBlocks, 
   SCRATCH_TOOLBOX_XML, 
@@ -72,6 +75,44 @@ export default function ScratchStudioEngine({
   const [activeTab, setActiveTab] = useState<'code' | 'guide'>('code');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [mobileStudioTab, setMobileStudioTab] = useState<'workspace' | 'stage'>('workspace');
+
+  // Stardew Map Mode, Preset & Collision Toast State
+  const [presetIndex, setPresetIndex] = useState<number>(() => Math.floor(Math.random() * MAP_PRESETS.length));
+  const [mapMode, setMapMode] = useState<MapMode>('natural');
+  const [decorations, setDecorations] = useState<ObstacleItem[]>(() => MAP_PRESETS[presetIndex]?.decorations || MAP_PRESETS[0].decorations);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const presetIndexRef = useRef<number>(presetIndex);
+  const mapModeRef = useRef<MapMode>('natural');
+  const decorationsRef = useRef<ObstacleItem[]>(MAP_PRESETS[presetIndex]?.decorations || MAP_PRESETS[0].decorations);
+
+  useEffect(() => {
+    presetIndexRef.current = presetIndex;
+  }, [presetIndex]);
+
+  useEffect(() => {
+    mapModeRef.current = mapMode;
+  }, [mapMode]);
+
+  useEffect(() => {
+    decorationsRef.current = decorations;
+  }, [decorations]);
+
+  const handleSelectPreset = useCallback((idx: number) => {
+    setPresetIndex(idx);
+    presetIndexRef.current = idx;
+    const selectedPreset = MAP_PRESETS[idx] || MAP_PRESETS[0];
+    setDecorations(selectedPreset.decorations);
+    decorationsRef.current = selectedPreset.decorations;
+    setStatusMessage(`Đã chuyển sang ${selectedPreset.name} ${selectedPreset.icon}! 🗺️`);
+  }, []);
+
+  const triggerCollisionToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 800); // 800ms duration per spec!
+  };
 
   const handleSwitchMobileTab = (tab: 'workspace' | 'stage') => {
     setMobileStudioTab(tab);
@@ -279,20 +320,30 @@ export default function ScratchStudioEngine({
         scrollbars: true,
         sounds: false,
         media: '',
+        move: {
+          scrollbars: {
+            horizontal: true,
+            vertical: true,
+          },
+          drag: true,
+          wheel: true,
+        },
         zoom: {
           controls: true,
           wheel: true,
-          startScale: 0.85,
-          maxScale: 1.8,
-          minScale: 0.5,
-          scaleSpeed: 1.15,
+          startScale: 0.9,
+          maxScale: 2.0,
+          minScale: 0.4,
+          scaleSpeed: 1.2,
+          pinch: true,
         },
         grid: {
-          spacing: 25,
-          length: 3,
-          colour: '#E2E8F0',
-          snap: false,
+          spacing: 24,
+          length: 4,
+          colour: '#CBD5E1',
+          snap: true,
         },
+        renderer: 'zelos',
       });
 
       workspaceRef.current = ws;
@@ -321,10 +372,29 @@ export default function ScratchStudioEngine({
 
       // Đăng ký bộ lắng nghe thay đổi để tự động lưu (debounced autosave)
       const changeListener = (e: any) => {
+        // Bỏ qua UI events và viewport changes để không trigger save không cần thiết
         if (e.isUiEvent || e.type === Blockly.Events.VIEWPORT_CHANGE) return;
+        // Cũng bỏ qua selected events
+        if (e.type === Blockly.Events.SELECTED) return;
         triggerAutosave();
       };
       ws.addChangeListener(changeListener);
+
+      // Keyboard Delete/Backspace để xóa block được chọn
+      const handleKeyboardDelete = (e: KeyboardEvent) => {
+        const activeEl = document.activeElement;
+        // Không xóa nếu đang focus vào input/textarea
+        if (activeEl && ['INPUT', 'TEXTAREA'].includes(activeEl.tagName)) return;
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          // Dùng Blockly.selected để lấy block đang được chọn
+          const selectedBlock = (Blockly as any).selected as Blockly.Block | null;
+          if (selectedBlock && selectedBlock.workspace === ws) {
+            e.preventDefault();
+            selectedBlock.dispose(true);
+          }
+        }
+      };
+      window.addEventListener('keydown', handleKeyboardDelete);
 
       // Kích thước chuẩn ban đầu
       Blockly.svgResize(ws);
@@ -335,10 +405,12 @@ export default function ScratchStudioEngine({
           Blockly.svgResize(ws);
         }
       });
-      resizeObserver.observe(blocklyDivRef.current);
+      resizeObserver.observe(blocklyDivRef.current!);
 
+      // Cleanup tất cả listeners và workspace
       return () => {
         ws.removeChangeListener(changeListener);
+        window.removeEventListener('keydown', handleKeyboardDelete);
         resizeObserver.disconnect();
         if (workspaceRef.current) {
           workspaceRef.current.dispose();
@@ -425,22 +497,45 @@ export default function ScratchStudioEngine({
       if (type === 'scratch_move_steps') {
         const steps = Number(curr.getFieldValue('STEPS')) || 10;
         telemetryRef.current.actions.total_steps += Math.abs(steps);
+        
+        const absSteps = Math.abs(steps);
+        const sign = Math.sign(steps) || 1;
         // Scratch: 0° = Lên, 90° = Phải, 180° = Xuống, 270° = Trái
         const rad = (currentSpriteRef.current.direction * Math.PI) / 180;
-        const dx = steps * Math.sin(rad);
-        const dy = steps * Math.cos(rad);
+        const unitDx = sign * Math.sin(rad);
+        const unitDy = sign * Math.cos(rad);
 
-        setSprite((prev) => {
-          let nx = prev.x + dx;
-          let ny = prev.y + dy;
-          // Giữ trong biên sân khấu
-          nx = Math.max(-240, Math.min(240, nx));
-          ny = Math.max(-180, Math.min(180, ny));
-          return { ...prev, x: nx, y: ny };
-        });
-        playSynthSound('click');
-        const cont = await waitMs(150);
-        if (!cont) break;
+        // Tính delay cho mỗi bước ô tile để việc di chuyển bước từng bước mượt mà
+        const stepDelay = Math.max(35, Math.min(80, Math.round(800 / Math.max(1, absSteps))));
+
+        for (let s = 0; s < absSteps; s++) {
+          if (isCancelledRef.current) break;
+
+          // Kiểm tra va chạm Tile (Antigravity Spec Phase 4 Collision)
+          const nextX = currentSpriteRef.current.x + unitDx;
+          const nextY = currentSpriteRef.current.y + unitDy;
+          const colCheck = checkTileCollision(nextX, nextY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
+
+          if (colCheck.blocked) {
+            playSynthSound('incorrect');
+            triggerCollisionToast(`🐵 Xin lỗi! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi.`);
+            break; // Dừng chuyển động ngay lập tức, không đi xuyên vật cản!
+          }
+
+          setSprite((prev) => {
+            let nx = Math.round(prev.x + unitDx);
+            let ny = Math.round(prev.y + unitDy);
+            nx = Math.max(-1000, Math.min(1000, nx));
+            ny = Math.max(-1000, Math.min(1000, ny));
+            return { ...prev, x: nx, y: ny };
+          });
+
+          if (s % 3 === 0 || s === absSteps - 1) {
+            playSynthSound('click');
+          }
+          const cont = await waitMs(stepDelay);
+          if (!cont) break;
+        }
       } else if (type === 'scratch_turn_right') {
         const deg = Number(curr.getFieldValue('DEGREES')) || 15;
         telemetryRef.current.actions.total_turns += deg;
@@ -462,16 +557,38 @@ export default function ScratchStudioEngine({
         const cont = await waitMs(100);
         if (!cont) break;
       } else if (type === 'scratch_goto_xy') {
-        const x = Number(curr.getFieldValue('X')) || 0;
-        const y = Number(curr.getFieldValue('Y')) || 0;
-        setSprite((prev) => ({
-          ...prev,
-          x: Math.max(-240, Math.min(240, x)),
-          y: Math.max(-180, Math.min(180, y)),
-        }));
-        playSynthSound('click');
-        const cont = await waitMs(150);
-        if (!cont) break;
+        const targetX = Number(curr.getFieldValue('X')) || 0;
+        const targetY = Number(curr.getFieldValue('Y')) || 0;
+        const startX = currentSpriteRef.current.x;
+        const startY = currentSpriteRef.current.y;
+        const dist = Math.hypot(targetX - startX, targetY - startY);
+        
+        if (dist < 0.5) {
+          setSprite((prev) => ({ ...prev, x: targetX, y: targetY }));
+          playSynthSound('click');
+          await waitMs(100);
+        } else {
+          const stepsCount = Math.min(40, Math.ceil(dist));
+          const stepDelay = Math.max(30, Math.min(70, Math.round(600 / stepsCount)));
+          for (let i = 1; i <= stepsCount; i++) {
+            if (isCancelledRef.current) break;
+            const t = i / stepsCount;
+            const curX = startX + (targetX - startX) * t;
+            const curY = startY + (targetY - startY) * t;
+
+            const colCheck = checkTileCollision(curX, curY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
+            if (colCheck.blocked) {
+              playSynthSound('incorrect');
+              triggerCollisionToast(`🐵 Xin lỗi! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi.`);
+              break;
+            }
+
+            setSprite((prev) => ({ ...prev, x: Math.round(curX), y: Math.round(curY) }));
+            if (i % 3 === 0 || i === stepsCount) playSynthSound('click');
+            const cont = await waitMs(stepDelay);
+            if (!cont) break;
+          }
+        }
       } else if (type === 'scratch_point_direction') {
         const dir = Number(curr.getFieldValue('DIRECTION')) || 90;
         setSprite((prev) => ({ ...prev, direction: dir }));
@@ -481,30 +598,70 @@ export default function ScratchStudioEngine({
       } else if (type === 'scratch_change_x_by') {
         const dx = Number(curr.getFieldValue('DX')) || 10;
         telemetryRef.current.actions.total_steps += Math.abs(dx);
-        setSprite((prev) => ({
-          ...prev,
-          x: Math.max(-240, Math.min(240, prev.x + dx)),
-        }));
-        playSynthSound('click');
-        const cont = await waitMs(100);
-        if (!cont) break;
+        
+        const absDx = Math.abs(dx);
+        const sign = Math.sign(dx) || 1;
+        const stepDelay = Math.max(35, Math.min(80, Math.round(800 / Math.max(1, absDx))));
+
+        for (let s = 0; s < absDx; s++) {
+          if (isCancelledRef.current) break;
+
+          const nextX = currentSpriteRef.current.x + sign;
+          const nextY = currentSpriteRef.current.y;
+          const colCheck = checkTileCollision(nextX, nextY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
+          if (colCheck.blocked) {
+            playSynthSound('incorrect');
+            triggerCollisionToast(`🐵 Xin lỗi! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi.`);
+            break;
+          }
+
+          setSprite((prev) => ({
+            ...prev,
+            x: Math.max(-1000, Math.min(1000, Math.round(prev.x + sign))),
+          }));
+          if (s % 3 === 0 || s === absDx - 1) {
+            playSynthSound('click');
+          }
+          const cont = await waitMs(stepDelay);
+          if (!cont) break;
+        }
       } else if (type === 'scratch_change_y_by') {
         const dy = Number(curr.getFieldValue('DY')) || 10;
         telemetryRef.current.actions.total_steps += Math.abs(dy);
-        setSprite((prev) => ({
-          ...prev,
-          y: Math.max(-180, Math.min(180, prev.y + dy)),
-        }));
-        playSynthSound('click');
-        const cont = await waitMs(100);
-        if (!cont) break;
+        
+        const absDy = Math.abs(dy);
+        const sign = Math.sign(dy) || 1;
+        const stepDelay = Math.max(35, Math.min(80, Math.round(800 / Math.max(1, absDy))));
+
+        for (let s = 0; s < absDy; s++) {
+          if (isCancelledRef.current) break;
+
+          const nextX = currentSpriteRef.current.x;
+          const nextY = currentSpriteRef.current.y + sign;
+          const colCheck = checkTileCollision(nextX, nextY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
+          if (colCheck.blocked) {
+            playSynthSound('incorrect');
+            triggerCollisionToast(`🐵 Xin lỗi! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi.`);
+            break;
+          }
+
+          setSprite((prev) => ({
+            ...prev,
+            y: Math.max(-1000, Math.min(1000, Math.round(prev.y + sign))),
+          }));
+          if (s % 3 === 0 || s === absDy - 1) {
+            playSynthSound('click');
+          }
+          const cont = await waitMs(stepDelay);
+          if (!cont) break;
+        }
       } else if (type === 'scratch_bounce_on_edge') {
         setSprite((prev) => {
           let newDir = prev.direction;
-          if (prev.x >= 230 || prev.x <= -230) {
+          if (prev.x >= 990 || prev.x <= -990) {
             newDir = (360 - newDir) % 360;
           }
-          if (prev.y >= 170 || prev.y <= -170) {
+          if (prev.y >= 990 || prev.y <= -990) {
             newDir = (180 - newDir + 360) % 360;
           }
           return { ...prev, direction: newDir };
@@ -1000,30 +1157,30 @@ export default function ScratchStudioEngine({
   };
 
   return (
-    <div className="flex flex-col gap-4 text-left w-full">
-      {/* 1. Thanh Tiêu Đề Điều Khiển & Quản Lý Dự Án */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-3xl border border-slate-200/80 shadow-xs">
+    <div className="flex flex-col gap-3.5 text-left w-full font-sans">
+      {/* 1. Thanh Tiêu Đề Điều Khiển & Quản Lý Dự Án Chuẩn Ảnh Mẫu */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 md:p-4 rounded-3xl border border-slate-200/90 shadow-sm">
         <div className="flex items-center gap-3">
           {onBack && (
             <button
               onClick={onBack}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+              className="p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all cursor-pointer border border-slate-200 shadow-xs"
               title="Quay lại danh sách"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
           )}
 
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center font-black text-xl shadow-md select-none shrink-0" title="Linh vật Khỉ Thông Thái">
-              🐒
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center shadow-xs select-none shrink-0 overflow-hidden" title="Linh vật Khỉ Thông Thái">
+              <Mascot pose="cheer" size={40} style={{ imageRendering: 'pixelated' }} />
             </div>
             <div>
               {lesson ? (
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-black text-slate-800">{lesson.title}</h2>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 uppercase tracking-wide">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wide">
                       Bài Học Scratch
                     </span>
                   </div>
@@ -1041,29 +1198,29 @@ export default function ScratchStudioEngine({
                         triggerAutosave();
                       }}
                       placeholder="Đặt tên dự án Scratch..."
-                      className="font-black text-base text-slate-800 bg-transparent hover:bg-slate-100 focus:bg-slate-100 px-2 py-0.5 rounded-lg border-b border-transparent focus:border-indigo-500 outline-none transition-all w-48 sm:w-64"
+                      className="font-black text-base md:text-lg text-slate-800 bg-transparent hover:bg-slate-50 focus:bg-slate-50 px-2 py-0.5 rounded-lg outline-none transition-all w-48 sm:w-64"
                     />
 
                     {saveStatus === 'saving' && (
-                      <span className="flex items-center gap-1 text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 animate-pulse">
-                        <Loader2 className="w-3 h-3 animate-spin" />
+                      <span className="flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 animate-pulse">
+                        <Loader2 className="w-3 h-3 animate-spin text-amber-600" />
                         <span>Đang lưu...</span>
                       </span>
                     )}
                     {saveStatus === 'saved' && (
-                      <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                        <Check className="w-3 h-3 text-emerald-600" />
+                      <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 shadow-2xs">
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
                         <span>Đã lưu {lastSavedTime ? `(${lastSavedTime})` : ''}</span>
                       </span>
                     )}
                     {saveStatus === 'unsaved' && (
-                      <span className="flex items-center gap-1 text-[11px] font-medium text-slate-400">
+                      <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
                         ⚪ Chưa lưu
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-slate-400 px-2">
-                    Tự động lưu sau 3 giây • Chuẩn MIT Scratch 3.0 (.sb3)
+                  <span className="text-[11px] font-medium text-slate-400 px-2">
+                    Tự động lưu sau 3s • Chuẩn MIT Scratch 3.0 (.sb3)
                   </span>
                 </div>
               )}
@@ -1071,14 +1228,14 @@ export default function ScratchStudioEngine({
           </div>
         </div>
 
-        {/* Nút hành động phải */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Cụm Nút Hành Động Bên Phải Chuẩn Mẫu */}
+        <div className="flex flex-wrap items-center gap-2 md:gap-2.5">
           {/* Nút lưu thủ công */}
           {!lesson && (
             <button
               onClick={() => handleSaveProject(false)}
               disabled={saveStatus === 'saving'}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition-colors cursor-pointer border border-indigo-200"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-xs transition-all cursor-pointer shadow-xs"
               title="Lưu dự án ngay lập tức"
             >
               <Save className="w-3.5 h-3.5" />
@@ -1090,10 +1247,10 @@ export default function ScratchStudioEngine({
           {!lesson && projectId && (
             <button
               onClick={handleDuplicate}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
               title="Nhân bản dự án này thành bản sao mới"
             >
-              <Copy className="w-3.5 h-3.5" />
+              <Copy className="w-3.5 h-3.5 text-slate-500" />
               <span>Nhân Bản</span>
             </button>
           )}
@@ -1102,26 +1259,26 @@ export default function ScratchStudioEngine({
           <div className="relative">
             <button
               onClick={() => setIsExportMenuOpen((prev) => !prev)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
               title="Tùy chọn xuất file"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 text-slate-500" />
               <span>Xuất File</span>
-              <ChevronDown className="w-3 h-3" />
+              <ChevronDown className="w-3 h-3 text-slate-400" />
             </button>
 
             {isExportMenuOpen && (
-              <div className="absolute right-0 mt-1 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs text-left">
+              <div className="absolute right-0 mt-1.5 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs text-left">
                 <button
                   onClick={() => {
                     setIsExportMenuOpen(false);
                     handleExportSb3();
                   }}
-                  className="w-full text-left px-4 py-2 hover:bg-amber-50 flex items-center gap-2 font-bold text-slate-700 hover:text-amber-800 cursor-pointer"
+                  className="w-full text-left px-4 py-2.5 hover:bg-amber-50 flex items-center gap-2.5 font-bold text-slate-700 hover:text-amber-900 cursor-pointer"
                 >
-                  <span className="text-base">📦</span>
+                  <span className="text-lg">📦</span>
                   <div>
-                    <div>Xuất file .sb3 (Scratch 3.0)</div>
+                    <div className="font-extrabold">Xuất file .sb3 (Scratch 3.0)</div>
                     <div className="text-[10px] text-slate-400 font-normal">Mở được trên scratch.mit.edu</div>
                   </div>
                 </button>
@@ -1130,11 +1287,11 @@ export default function ScratchStudioEngine({
                     setIsExportMenuOpen(false);
                     handleExportJson();
                   }}
-                  className="w-full text-left px-4 py-2 hover:bg-indigo-50 flex items-center gap-2 font-bold text-slate-700 hover:text-indigo-800 cursor-pointer border-t border-slate-100"
+                  className="w-full text-left px-4 py-2.5 hover:bg-indigo-50 flex items-center gap-2.5 font-bold text-slate-700 hover:text-indigo-900 cursor-pointer border-t border-slate-100"
                 >
-                  <span className="text-base">📄</span>
+                  <span className="text-lg">📄</span>
                   <div>
-                    <div>Xuất file .json (Studio)</div>
+                    <div className="font-extrabold">Xuất file .json (Studio)</div>
                     <div className="text-[10px] text-slate-400 font-normal">Định dạng JSON gọn nhẹ</div>
                   </div>
                 </button>
@@ -1153,10 +1310,10 @@ export default function ScratchStudioEngine({
             />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
               title="Nhập file .sb3 hoặc .json từ máy tính của bạn"
             >
-              <Upload className="w-3.5 h-3.5" />
+              <Upload className="w-3.5 h-3.5 text-slate-500" />
               <span>Nhập File</span>
             </button>
           </div>
@@ -1165,10 +1322,10 @@ export default function ScratchStudioEngine({
           {lesson && onLessonComplete && (
             <button
               onClick={handleExtractAndSubmit}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs transition-all shadow-md cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs transition-all shadow-sm cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>Nộp Bài Làm (+{lesson.xp_reward || 100} XP)</span>
+              <span>Nộp Bài (+{lesson.xp_reward || 100} XP)</span>
             </button>
           )}
 
@@ -1176,23 +1333,26 @@ export default function ScratchStudioEngine({
           {!lesson && (
             <button
               onClick={handleResetStage}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
               title="Đặt lại Chú Khỉ về tâm sân khấu"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
               <span>Làm Lại</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Thông báo trạng thái nếu có */}
+      {/* 2. Dải Thông Báo Toast Banner Tím Nhạt Chuẩn Mẫu */}
       {statusMessage && (
-        <div className="px-4 py-2 bg-indigo-50 border border-indigo-200 rounded-2xl text-xs font-semibold text-indigo-900 flex items-center justify-between">
-          <span>{statusMessage}</span>
+        <div className="px-4 py-2.5 bg-indigo-50/90 border border-indigo-100 rounded-2xl text-xs font-bold text-indigo-950 flex items-center justify-between shadow-2xs">
+          <div className="flex items-center gap-2">
+            <span className="text-base">🦊</span>
+            <span>{statusMessage}</span>
+          </div>
           <button
             onClick={() => setStatusMessage(null)}
-            className="text-indigo-400 hover:text-indigo-700 cursor-pointer"
+            className="text-indigo-400 hover:text-indigo-700 cursor-pointer font-bold text-sm"
           >
             ×
           </button>
@@ -1227,24 +1387,37 @@ export default function ScratchStudioEngine({
         </button>
       </div>
 
-      {/* 2. Khung Làm Việc Chính: Chia Cột Workspace (Trái) & Sân Khấu (Phải) */}
+      {/* 3. Khung Làm Việc Chính: Chia Cột Workspace (Trái) & Sân Khấu (Phải) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Cột Trái / Giữa: Blockly Workspace (7 hoặc 8 cột trên màn lớn) */}
-        <div className={`lg:col-span-7 xl:col-span-8 bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col h-[520px] ${
+        <div className={`lg:col-span-7 xl:col-span-8 rounded-3xl border border-indigo-900/60 shadow-md overflow-hidden flex flex-col h-[540px] ${
           mobileStudioTab === 'workspace' ? 'flex' : 'hidden lg:flex'
-        }`}>
-          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600">
-            <div className="flex items-center gap-2">
-              <Code2 className="w-4 h-4 text-indigo-600" />
-              <span>Không Gian Kéo Thả Khối Lệnh (Blockly Workspace)</span>
+        }`}
+          style={{
+            background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%)',
+          }}
+        >
+          {/* Header Khu Vực Lập Trình Chuẩn Mẫu */}
+          <div
+            className="flex items-center justify-between px-4 py-2.5 border-b text-xs font-bold"
+            style={{
+              background: 'rgba(99,102,241,0.2)',
+              borderColor: 'rgba(99,102,241,0.3)',
+            }}
+          >
+            <div className="flex items-center gap-2 text-indigo-200">
+              <Code2 className="w-4 h-4 text-indigo-400" />
+              <span className="font-extrabold tracking-wide">KHU VỰC LẬP TRÌNH</span>
             </div>
-            <span className="text-[11px] text-slate-400 font-mono">
-              Kéo khối từ danh mục màu bên trái
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="text-[10px] text-indigo-300/80 font-mono hidden sm:block">
+                Del = xóa • Snap = bật • Zoom = Ctrl+Scroll
+              </span>
+            </div>
           </div>
 
           {/* Container chứa Blockly SVG */}
-          <div className="relative w-full flex-1 min-h-[460px] overflow-hidden bg-slate-50/50">
+          <div className="relative w-full flex-1 min-h-[480px] overflow-hidden bg-white">
             <div
               ref={blocklyDivRef}
               className="absolute inset-0 w-full h-full"
@@ -1265,6 +1438,12 @@ export default function ScratchStudioEngine({
             onSpriteClick={handleSpriteClick}
             showGrid={showGrid}
             onToggleGrid={() => setShowGrid(!showGrid)}
+            mapMode={mapMode}
+            onMapModeChange={setMapMode}
+            presetIndex={presetIndex}
+            onSelectPreset={handleSelectPreset}
+            decorations={decorations}
+            toastMessage={toastMessage}
           />
 
           {/* Hướng dẫn nhanh cho bé */}
@@ -1280,6 +1459,17 @@ export default function ScratchStudioEngine({
               <li>Bật <strong className="text-indigo-600">Lưới X-Y 📐</strong> để xem vị trí tọa độ của Chú Khỉ con.</li>
             </ul>
           </div>
+        </div>
+      </div>
+
+      {/* 4. Dải Banner Chân Trang Chuẩn Mẫu */}
+      <div className="mt-1 bg-amber-50/80 border border-amber-200/70 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs text-amber-900 font-bold shadow-2xs">
+        <div className="flex items-center gap-2">
+          <span className="text-base">⭐</span>
+          <span>Mỗi dòng lệnh là một ý tưởng, mỗi ý tưởng tạo nên thế giới mới!</span>
+        </div>
+        <div className="flex items-center gap-1 px-2.5 py-0.5 bg-amber-400 text-slate-950 font-black rounded-lg text-[10px] shadow-xs">
+          <span>IQ KIDS</span>
         </div>
       </div>
     </div>
