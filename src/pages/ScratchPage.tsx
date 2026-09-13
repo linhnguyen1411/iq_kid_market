@@ -192,6 +192,7 @@ export const ScratchPage: React.FC = () => {
       }
       return;
     }
+    setSelectedCourse(course);
     try {
       const detail = await api.scratch.getLessonDetail(course.id, lesson.lesson_num, user?.id);
       setSelectedLesson(detail);

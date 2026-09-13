@@ -10,7 +10,7 @@
  * 5. Timer-based animation at 8 FPS (125ms per frame).
  */
 
-import charactersManifest from '@ngochoinct/ui-builder/manifest/characters.json';
+import charactersManifest from '../../manifest/characters.json';
 
 export type CharacterAction = 'walk-right' | 'walk-left' | 'walk-down' | 'walk-up' | 'celebrate';
 export type CharacterDirection = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
