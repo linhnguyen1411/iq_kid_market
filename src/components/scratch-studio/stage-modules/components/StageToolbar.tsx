@@ -1,5 +1,6 @@
 import React from 'react';
 import { Flag, Square, RotateCcw, Grid, Maximize2, Shuffle } from 'lucide-react';
+import { PixelIcon } from '@ngochoinct/ui-builder/react';
 import { MapMode } from '../types';
 import { MAP_PRESETS } from '../presets';
 
@@ -53,7 +54,7 @@ export default function StageToolbar({
       {/* Khối Trái: Tiêu đề sân khấu, Chạy, Dừng */}
       <div className="flex items-center gap-2 flex-wrap">
         <div className="flex items-center gap-1.5 font-black text-xs sm:text-sm text-slate-100 tracking-wide">
-          <span className="text-base">🌲</span>
+          <PixelIcon name="obj-tree-002" category="obstacles" size={20} />
           <span className="whitespace-nowrap">STARDEW STAGE</span>
         </div>
 
@@ -79,22 +80,6 @@ export default function StageToolbar({
           <span>Dừng</span>
         </button>
 
-        {onCelebrate && (
-          <button
-            onClick={onCelebrate}
-            disabled={isCelebrating}
-            title="Kích hoạt hoạt cảnh ăn mừng 6 frame (khóa điều khiển khi phát)"
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-bold text-xs transition-all cursor-pointer shadow-sm ${
-              isCelebrating
-                ? 'bg-amber-500 text-white ring-2 ring-amber-300 ring-offset-1 ring-offset-slate-900 animate-pulse'
-                : 'bg-amber-600 hover:bg-amber-500 text-white'
-            }`}
-          >
-            <span>🎉</span>
-            <span>Ăn mừng</span>
-          </button>
-        )}
-
         {isRunning && (
           <span className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 bg-emerald-950/80 border border-emerald-800 px-2.5 py-1 rounded-full animate-pulse">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
@@ -112,24 +97,26 @@ export default function StageToolbar({
               <button
                 onClick={() => onMapModeChange('empty')}
                 title="Tạo Map Trống (Chỉ có địa hình)"
-                className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
                   mapMode === 'empty'
                     ? 'bg-emerald-600 text-white shadow'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                🟩 Empty
+                <PixelIcon name="obj-grass-03" category="obstacles" size={14} />
+                <span>Empty</span>
               </button>
               <button
                 onClick={() => onMapModeChange('natural')}
                 title="Tạo Map Tự Nhiên Rậm Cây & Đá"
-                className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
                   mapMode === 'natural'
                     ? 'bg-amber-600 text-white shadow'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                🌿 Natural
+                <PixelIcon name="obj-flower-02" category="obstacles" size={14} />
+                <span>Natural</span>
               </button>
             </>
           )}
@@ -143,7 +130,7 @@ export default function StageToolbar({
                 className="px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white shadow active:scale-95"
               >
                 <Shuffle className="w-3.5 h-3.5 text-indigo-200" />
-                <span className="text-xs">{activePreset.icon}</span>
+                <PixelIcon name="obj-flower-84" category="obstacles" size={14} />
                 <span>Đổi Map</span>
                 <span className="hidden sm:inline-block text-[9px] font-normal text-indigo-200 bg-indigo-800/70 px-1 py-0.5 rounded">
                   {activePreset.name}

@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import ScratchStage, { 
   SpriteState, STAGE_WIDTH, STAGE_HEIGHT, MapMode, checkTileCollision, MAP_PRESETS, ObstacleItem 
 } from './ScratchStage';
-import { Mascot } from '@ngochoinct/ui-builder/react';
+import { Mascot, PixelIcon } from '@ngochoinct/ui-builder/react';
 import { 
   registerScratchBlocks, 
   SCRATCH_TOOLBOX_XML, 
@@ -81,6 +81,11 @@ export default function ScratchStudioEngine({
   const [mapMode, setMapMode] = useState<MapMode>('natural');
   const [decorations, setDecorations] = useState<ObstacleItem[]>(() => MAP_PRESETS[presetIndex]?.decorations || MAP_PRESETS[0].decorations);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [celebrateTrigger, setCelebrateTrigger] = useState<number>(0);
+
+  const triggerCelebrate = useCallback(() => {
+    setCelebrateTrigger(Date.now());
+  }, []);
 
   const presetIndexRef = useRef<number>(presetIndex);
   const mapModeRef = useRef<MapMode>('natural');
@@ -107,11 +112,33 @@ export default function ScratchStudioEngine({
     setStatusMessage(`Đã chuyển sang ${selectedPreset.name} ${selectedPreset.icon}! 🗺️`);
   }, []);
 
+  const monkeySpeechTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const monkeySpeak = useCallback(
+    (text: string, durationMs = 2800, type: 'say' | 'think' | 'error' | 'warning' = 'say') => {
+      if (monkeySpeechTimerRef.current) {
+        clearTimeout(monkeySpeechTimerRef.current);
+        monkeySpeechTimerRef.current = null;
+      }
+      setSprite((prev) => ({
+        ...prev,
+        speechBubble: { text, type },
+      }));
+      monkeySpeechTimerRef.current = setTimeout(() => {
+        setSprite((prev) => ({ ...prev, speechBubble: null }));
+        monkeySpeechTimerRef.current = null;
+      }, durationMs);
+    },
+    []
+  );
+
   const triggerCollisionToast = (msg: string) => {
+    // Chuyển toàn bộ thông báo lỗi thành đoạn chat nổi bật do chú Khỉ nói trực tiếp
     setToastMessage(msg);
+    monkeySpeak(msg, 2800, 'error');
     setTimeout(() => {
       setToastMessage(null);
-    }, 800); // 800ms duration per spec!
+    }, 800);
   };
 
   const handleSwitchMobileTab = (tab: 'workspace' | 'stage') => {
@@ -427,11 +454,16 @@ export default function ScratchStudioEngine({
   // Dừng thực thi kịch bản
   const handleStop = () => {
     playSynthSound('click');
+    setCelebrateTrigger(0);
     isCancelledRef.current = true;
     isRunningRef.current = false;
     setIsRunning(false);
     if (workspaceRef.current) {
       workspaceRef.current.highlightBlock(null);
+    }
+    if (monkeySpeechTimerRef.current) {
+      clearTimeout(monkeySpeechTimerRef.current);
+      monkeySpeechTimerRef.current = null;
     }
     setSprite((prev) => ({ ...prev, speechBubble: null }));
     setStatusMessage('Đã dừng kịch bản.');
@@ -507,36 +539,65 @@ export default function ScratchStudioEngine({
         const unitDx = sign * Math.sin(rad);
         const unitDy = sign * Math.cos(rad);
 
-        // Tính delay cho mỗi bước ô tile để việc di chuyển bước từng bước tự nhiên, khớp nhịp chân
-        const stepDelay = Math.max(140, Math.min(220, Math.round(1800 / Math.max(1, absSteps))));
+        // Tốc độ di chuyển nhanh và mượt mà: 6 sub-frames x 10ms = 60ms cho 1 bước ô (~3x nhanh hơn)
+        const SUB_STEPS = 6;
+        const subFrameDelay = 10; // 10ms/frame
 
         for (let s = 0; s < absSteps; s++) {
           if (isCancelledRef.current) break;
 
-          // Kiểm tra va chạm Tile (Antigravity Spec Phase 4 Collision)
-          const nextX = currentSpriteRef.current.x + unitDx;
-          const nextY = currentSpriteRef.current.y + unitDy;
-          const colCheck = checkTileCollision(nextX, nextY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
+          const startX = currentSpriteRef.current.x;
+          const startY = currentSpriteRef.current.y;
+          const targetStepX = Math.round(startX + unitDx);
+          const targetStepY = Math.round(startY + unitDy);
+
+          // Kiểm tra va chạm Tile cho bước ô nguyên tiếp theo
+          const colCheck = checkTileCollision(
+            targetStepX,
+            targetStepY,
+            mapModeRef.current,
+            decorationsRef.current,
+            MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+          );
 
           if (colCheck.blocked) {
             playSynthSound('incorrect');
-            triggerCollisionToast(`🐵 Xin lỗi! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi.`);
+            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi! 💥`);
             break; // Dừng chuyển động ngay lập tức, không đi xuyên vật cản!
           }
 
-          setSprite((prev) => {
-            let nx = Math.round(prev.x + unitDx);
-            let ny = Math.round(prev.y + unitDy);
-            nx = Math.max(-1000, Math.min(1000, nx));
-            ny = Math.max(-1000, Math.min(1000, ny));
-            return { ...prev, x: nx, y: ny };
-          });
+          // Lướt êm qua 10 frame nhỏ 0.1 cho 1 bước ô
+          for (let sub = 1; sub <= SUB_STEPS; sub++) {
+            if (isCancelledRef.current) break;
+            const progress = sub / SUB_STEPS;
+            const isLastSub = sub === SUB_STEPS;
+
+            const nextX = isLastSub
+              ? targetStepX
+              : Number((startX + (targetStepX - startX) * progress).toFixed(2));
+            const nextY = isLastSub
+              ? targetStepY
+              : Number((startY + (targetStepY - startY) * progress).toFixed(2));
+
+            const clampedX = Math.max(-1000, Math.min(1000, nextX));
+            const clampedY = Math.max(-1000, Math.min(1000, nextY));
+
+            currentSpriteRef.current.x = clampedX;
+            currentSpriteRef.current.y = clampedY;
+
+            setSprite((prev) => ({
+              ...prev,
+              x: clampedX,
+              y: clampedY,
+            }));
+
+            const cont = await waitMs(subFrameDelay);
+            if (!cont) break;
+          }
 
           if (s % 3 === 0 || s === absSteps - 1) {
             playSynthSound('click');
           }
-          const cont = await waitMs(stepDelay);
-          if (!cont) break;
         }
       } else if (type === 'scratch_turn_right') {
         const deg = Number(curr.getFieldValue('DEGREES')) || 15;
@@ -565,28 +626,34 @@ export default function ScratchStudioEngine({
         const startY = currentSpriteRef.current.y;
         const dist = Math.hypot(targetX - startX, targetY - startY);
         
-        if (dist < 0.5) {
+        if (dist < 0.2) {
+          currentSpriteRef.current.x = targetX;
+          currentSpriteRef.current.y = targetY;
           setSprite((prev) => ({ ...prev, x: targetX, y: targetY }));
           playSynthSound('click');
           await waitMs(100);
         } else {
-          const stepsCount = Math.min(40, Math.ceil(dist));
-          const stepDelay = Math.max(120, Math.min(200, Math.round(1600 / stepsCount)));
+          // Tăng tốc độ lướt tới điểm: 6 frame cho mỗi đơn vị khoảng cách, 10ms/frame
+          const stepsCount = Math.max(12, Math.min(45, Math.ceil(dist * 6)));
+          const stepDelay = 10;
           for (let i = 1; i <= stepsCount; i++) {
             if (isCancelledRef.current) break;
             const t = i / stepsCount;
-            const curX = startX + (targetX - startX) * t;
-            const curY = startY + (targetY - startY) * t;
+            const isLast = i === stepsCount;
+            const curX = isLast ? targetX : Number((startX + (targetX - startX) * t).toFixed(2));
+            const curY = isLast ? targetY : Number((startY + (targetY - startY) * t).toFixed(2));
 
             const colCheck = checkTileCollision(curX, curY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
             if (colCheck.blocked) {
               playSynthSound('incorrect');
-              triggerCollisionToast(`🐵 Xin lỗi! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi.`);
+              triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi! 💥`);
               break;
             }
 
-            setSprite((prev) => ({ ...prev, x: Math.round(curX), y: Math.round(curY) }));
-            if (i % 3 === 0 || i === stepsCount) playSynthSound('click');
+            currentSpriteRef.current.x = curX;
+            currentSpriteRef.current.y = curY;
+            setSprite((prev) => ({ ...prev, x: curX, y: curY }));
+            if (i % 10 === 0 || isLast) playSynthSound('click');
             const cont = await waitMs(stepDelay);
             if (!cont) break;
           }
@@ -603,29 +670,44 @@ export default function ScratchStudioEngine({
         
         const absDx = Math.abs(dx);
         const sign = Math.sign(dx) || 1;
-        const stepDelay = Math.max(140, Math.min(220, Math.round(1800 / Math.max(1, absDx))));
+        const SUB_STEPS = 6;
+        const subFrameDelay = 10;
 
         for (let s = 0; s < absDx; s++) {
           if (isCancelledRef.current) break;
 
-          const nextX = currentSpriteRef.current.x + sign;
-          const nextY = currentSpriteRef.current.y;
-          const colCheck = checkTileCollision(nextX, nextY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
+          const startX = currentSpriteRef.current.x;
+          const targetStepX = Math.round(startX + sign);
+          const curY = currentSpriteRef.current.y;
+
+          const colCheck = checkTileCollision(targetStepX, curY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
           if (colCheck.blocked) {
             playSynthSound('incorrect');
-            triggerCollisionToast(`🐵 Xin lỗi! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi.`);
+            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi! 💥`);
             break;
           }
 
-          setSprite((prev) => ({
-            ...prev,
-            x: Math.max(-1000, Math.min(1000, Math.round(prev.x + sign))),
-          }));
+          for (let sub = 1; sub <= SUB_STEPS; sub++) {
+            if (isCancelledRef.current) break;
+            const progress = sub / SUB_STEPS;
+            const isLastSub = sub === SUB_STEPS;
+            const nextX = isLastSub
+              ? targetStepX
+              : Number((startX + (targetStepX - startX) * progress).toFixed(2));
+            const clampedX = Math.max(-1000, Math.min(1000, nextX));
+
+            currentSpriteRef.current.x = clampedX;
+            setSprite((prev) => ({
+              ...prev,
+              x: clampedX,
+            }));
+            const cont = await waitMs(subFrameDelay);
+            if (!cont) break;
+          }
+
           if (s % 3 === 0 || s === absDx - 1) {
             playSynthSound('click');
           }
-          const cont = await waitMs(stepDelay);
-          if (!cont) break;
         }
       } else if (type === 'scratch_change_y_by') {
         const dy = Number(curr.getFieldValue('DY')) || 10;
@@ -633,29 +715,44 @@ export default function ScratchStudioEngine({
         
         const absDy = Math.abs(dy);
         const sign = Math.sign(dy) || 1;
-        const stepDelay = Math.max(140, Math.min(220, Math.round(1800 / Math.max(1, absDy))));
+        const SUB_STEPS = 6;
+        const subFrameDelay = 10;
 
         for (let s = 0; s < absDy; s++) {
           if (isCancelledRef.current) break;
 
-          const nextX = currentSpriteRef.current.x;
-          const nextY = currentSpriteRef.current.y + sign;
-          const colCheck = checkTileCollision(nextX, nextY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
+          const curX = currentSpriteRef.current.x;
+          const startY = currentSpriteRef.current.y;
+          const targetStepY = Math.round(startY + sign);
+
+          const colCheck = checkTileCollision(curX, targetStepY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
           if (colCheck.blocked) {
             playSynthSound('incorrect');
-            triggerCollisionToast(`🐵 Xin lỗi! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi.`);
+            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi! 💥`);
             break;
           }
 
-          setSprite((prev) => ({
-            ...prev,
-            y: Math.max(-1000, Math.min(1000, Math.round(prev.y + sign))),
-          }));
+          for (let sub = 1; sub <= SUB_STEPS; sub++) {
+            if (isCancelledRef.current) break;
+            const progress = sub / SUB_STEPS;
+            const isLastSub = sub === SUB_STEPS;
+            const nextY = isLastSub
+              ? targetStepY
+              : Number((startY + (targetStepY - startY) * progress).toFixed(2));
+            const clampedY = Math.max(-1000, Math.min(1000, nextY));
+
+            currentSpriteRef.current.y = clampedY;
+            setSprite((prev) => ({
+              ...prev,
+              y: clampedY,
+            }));
+            const cont = await waitMs(subFrameDelay);
+            if (!cont) break;
+          }
+
           if (s % 3 === 0 || s === absDy - 1) {
             playSynthSound('click');
           }
-          const cont = await waitMs(stepDelay);
-          if (!cont) break;
         }
       } else if (type === 'scratch_bounce_on_edge') {
         setSprite((prev) => {
@@ -867,14 +964,17 @@ export default function ScratchStudioEngine({
     );
 
     if (flagBlocks.length === 0) {
-      setStatusMessage('💡 Hãy kéo khối "khi bấm vào cờ xanh ⛳" vào vùng làm việc để bắt đầu!');
+      const hintMsg = 'Bé ơi, hãy kéo khối "khi bấm cờ xanh ⛳" vào vùng làm việc nhé!';
+      setStatusMessage(`💡 ${hintMsg}`);
       playSynthSound('incorrect');
+      monkeySpeak(hintMsg, 3500, 'warning');
       return;
     }
 
     isCancelledRef.current = false;
     isRunningRef.current = true;
     setIsRunning(true);
+    setCelebrateTrigger(0);
     // Đánh dấu đã chạy kịch bản
     telemetryRef.current.has_run = true;
     setStatusMessage('Đang thực thi kịch bản Scratch... 🚀');
@@ -888,6 +988,7 @@ export default function ScratchStudioEngine({
       if (!isCancelledRef.current) {
         setStatusMessage('Hoàn thành kịch bản! 🎉');
         playSynthSound('victory');
+        triggerCelebrate();
       }
     } catch (err) {
       console.error('[ScratchStudio] Lỗi khi chạy kịch bản:', err);
@@ -920,12 +1021,17 @@ export default function ScratchStudioEngine({
       isCancelledRef.current = false;
       isRunningRef.current = true;
       setIsRunning(true);
+      setCelebrateTrigger(0);
       playSynthSound('powerup');
 
       try {
         await Promise.all(
           spriteClickedBlocks.map((b) => executeBlockChain(b.getNextBlock()))
         );
+        if (!isCancelledRef.current) {
+          playSynthSound('victory');
+          triggerCelebrate();
+        }
       } finally {
         setIsRunning(false);
         isRunningRef.current = false;
@@ -934,16 +1040,10 @@ export default function ScratchStudioEngine({
     } else {
       // Mặc định chào vui nhộn và rung nhẹ nếu không có khối gắn
       telemetryRef.current.actions.sounds_played.push('meow');
-      telemetryRef.current.actions.messages_said.push('Khỉ con chào bạn! 🐒');
+      telemetryRef.current.actions.messages_said.push('Khỉ con chào bạn! 🐒 Cùng lập trình nào!');
       telemetryRef.current.final_state = { ...currentSpriteRef.current };
       playSynthSound('powerup');
-      setSprite((prev) => ({
-        ...prev,
-        speechBubble: { text: 'Khỉ con chào bạn! 🐒', type: 'say' },
-      }));
-      setTimeout(() => {
-        setSprite((prev) => ({ ...prev, speechBubble: null }));
-      }, 1500);
+      monkeySpeak('Khỉ con chào bạn! 🐒 Cùng lập trình nào!', 2500, 'say');
     }
   };
 
@@ -1032,6 +1132,7 @@ export default function ScratchStudioEngine({
     };
 
     playSynthSound('victory');
+    triggerCelebrate();
     if (onLessonComplete) {
       onLessonComplete(richPayload);
     }
@@ -1278,7 +1379,9 @@ export default function ScratchStudioEngine({
                   }}
                   className="w-full text-left px-4 py-2.5 hover:bg-amber-50 flex items-center gap-2.5 font-bold text-slate-700 hover:text-amber-900 cursor-pointer"
                 >
-                  <span className="text-lg">📦</span>
+                  <div className="w-6 h-6 flex items-center justify-center shrink-0">
+                    <PixelIcon name="trophy-gold" size={20} />
+                  </div>
                   <div>
                     <div className="font-extrabold">Xuất file .sb3 (Scratch 3.0)</div>
                     <div className="text-[10px] text-slate-400 font-normal">Mở được trên scratch.mit.edu</div>
@@ -1291,7 +1394,9 @@ export default function ScratchStudioEngine({
                   }}
                   className="w-full text-left px-4 py-2.5 hover:bg-indigo-50 flex items-center gap-2.5 font-bold text-slate-700 hover:text-indigo-900 cursor-pointer border-t border-slate-100"
                 >
-                  <span className="text-lg">📄</span>
+                  <div className="w-6 h-6 flex items-center justify-center shrink-0">
+                    <PixelIcon name="book-open" size={20} />
+                  </div>
                   <div>
                     <div className="font-extrabold">Xuất file .json (Studio)</div>
                     <div className="text-[10px] text-slate-400 font-normal">Định dạng JSON gọn nhẹ</div>
@@ -1349,7 +1454,7 @@ export default function ScratchStudioEngine({
       {statusMessage && (
         <div className="px-4 py-2.5 bg-indigo-50/90 border border-indigo-100 rounded-2xl text-xs font-bold text-indigo-950 flex items-center justify-between shadow-2xs">
           <div className="flex items-center gap-2">
-            <span className="text-base">🦊</span>
+            <Mascot pose="idea" size={24} />
             <span>{statusMessage}</span>
           </div>
           <button
@@ -1446,19 +1551,20 @@ export default function ScratchStudioEngine({
             onSelectPreset={handleSelectPreset}
             decorations={decorations}
             toastMessage={toastMessage}
+            triggerCelebrate={celebrateTrigger}
           />
 
           {/* Hướng dẫn nhanh cho bé */}
           <div className="bg-white rounded-2xl p-4 border border-slate-200/80 text-xs text-slate-600 shadow-2xs">
-            <div className="flex items-center gap-1.5 font-bold text-slate-800 mb-2">
-              <Sparkles className="w-4 h-4 text-amber-500" />
+            <div className="flex items-center gap-2 font-bold text-slate-800 mb-2">
+              <PixelIcon name="trophy-gold" size={18} />
               <span>Bí kíp lập trình Scratch</span>
             </div>
             <ul className="list-disc list-inside space-y-1.5 text-slate-500 text-[11px] leading-relaxed">
-              <li>Mỗi kịch bản bắt đầu bằng khối <strong className="text-amber-600">khi bấm cờ xanh ⛳</strong></li>
+              <li>Mỗi kịch bản bắt đầu bằng khối <strong className="text-amber-600">khi bấm cờ xanh</strong></li>
               <li>Thử nối khối <strong className="text-blue-600">di chuyển 10 bước</strong> và <strong className="text-purple-600">nói Xin chào</strong></li>
               <li>Bấm vào hình Chú Khỉ trên Sân Khấu để tương tác trực tiếp!</li>
-              <li>Bật <strong className="text-indigo-600">Lưới X-Y 📐</strong> để xem vị trí tọa độ của Chú Khỉ con.</li>
+              <li>Bật <strong className="text-indigo-600">Lưới X-Y</strong> để xem vị trí tọa độ của Chú Khỉ con.</li>
             </ul>
           </div>
         </div>
@@ -1467,10 +1573,11 @@ export default function ScratchStudioEngine({
       {/* 4. Dải Banner Chân Trang Chuẩn Mẫu */}
       <div className="mt-1 bg-amber-50/80 border border-amber-200/70 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs text-amber-900 font-bold shadow-2xs">
         <div className="flex items-center gap-2">
-          <span className="text-base">⭐</span>
+          <PixelIcon name="trophy-gold" size={18} />
           <span>Mỗi dòng lệnh là một ý tưởng, mỗi ý tưởng tạo nên thế giới mới!</span>
         </div>
-        <div className="flex items-center gap-1 px-2.5 py-0.5 bg-amber-400 text-slate-950 font-black rounded-lg text-[10px] shadow-xs">
+        <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-400 text-slate-950 font-black rounded-lg text-[10px] shadow-xs">
+          <Mascot pose="cool" size={18} />
           <span>IQ KIDS</span>
         </div>
       </div>

@@ -1,16 +1,55 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Plus+Jakarta+Sans:wght@300..800&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Plus+Jakarta+Sans:wght@300..800&family=JetBrains+Mono:wght@400;500;700&family=VT323&display=swap');
 @import "tailwindcss";
+
+@font-face {
+  font-family: "PixelVN";
+  src: url("/assets/fonts/PixelVN_16.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PixelVN";
+  src: url("/assets/fonts/PixelVN_24.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PixelVN16";
+  src: url("/assets/fonts/PixelVN_16.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PixelVN24";
+  src: url("/assets/fonts/PixelVN_24.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
 
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
+  --font-pixel: "PixelVN", "PixelVN16", "VT323", "Courier New", monospace;
   
   --color-kids-yellow: #f97316;
   --color-kids-pink: #ec4899;
   --color-kids-blue: #4f46e5;
   --color-kids-green: #10b981;
   --color-kids-purple: #8b5cf6;
+}
+
+.font-pixel {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.5px;
+  image-rendering: pixelated;
 }
 
 @layer base {

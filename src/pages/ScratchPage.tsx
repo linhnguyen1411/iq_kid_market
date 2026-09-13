@@ -7,6 +7,7 @@ import {
   X, AlertCircle, ShoppingCart
 } from 'lucide-react';
 import { ScratchCourse, ScratchLesson, ScratchProjectSummary } from '../types';
+import { Mascot, PixelIcon, PixelBackground } from '@ngochoinct/ui-builder/react';
 import UnifiedExerciseRenderer from '../components/exercise-engine/UnifiedExerciseRenderer';
 import ScratchStudioEngine from '../components/scratch-studio/ScratchStudioEngine';
 import ScratchAnalyticsWidget from '../components/scratch-studio/ScratchAnalyticsWidget';
@@ -348,30 +349,37 @@ export const ScratchPage: React.FC = () => {
         ogType="website"
       />
       {/* 1. Header Banner */}
-      <div className="bg-gradient-to-r from-purple-700 via-indigo-600 to-blue-600 rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
-        <div className="max-w-xl">
+      <PixelBackground
+        name="bg-10"
+        fit="cover"
+        overlay="linear-gradient(135deg, rgba(76, 29, 149, 0.88) 0%, rgba(67, 56, 202, 0.88) 50%, rgba(30, 58, 138, 0.88) 100%)"
+        style={{ minHeight: '180px' }}
+        className="rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6"
+      >
+        <div className="max-w-xl z-10">
           <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md text-[10px] font-bold px-3 py-1 rounded-full mb-2 uppercase tracking-wider">
-            <Code className="w-3.5 h-3.5" />
+            <PixelIcon name="code-bracket-left" size={14} />
             HỌC VIỆN LẬP TRÌNH & THUẬT TOÁN CHO BÉ
+            <PixelIcon name="code-bracket-right" size={14} />
           </span>
           <h2 className="text-2xl md:text-3xl font-black mb-2">
-            Rèn Luyện Tư Duy Thuật Toán & Lập Trình 🐒🤖
+            Rèn Luyện Tư Duy Thuật Toán & Lập Trình
           </h2>
-          <p className="text-xs md:text-sm text-white/80 leading-relaxed">
+          <p className="text-xs md:text-sm text-white/90 leading-relaxed">
             Học lập trình theo lộ trình sư phạm chuẩn quốc tế: Khởi đầu với Mê Cung Thuật Toán trực quan cho bé nhỏ, tiến tới Scratch Studio sáng tạo game và phim hoạt hình cho bé lớn.
           </p>
         </div>
 
-        <div className="w-24 h-24 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-5xl shrink-0 shadow-lg">
-          🤖
+        <div className="w-24 h-24 md:w-28 md:h-28 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0 shadow-lg p-2 z-10" title="Linh vật IQKids">
+          <Mascot pose="laptop" size={80} />
         </div>
-      </div>
+      </PixelBackground>
 
-      {/* Admin & Teacher Bypass Banner (Phương án 2) */}
+      {/* Admin & Teacher Bypass Banner */}
       {(user?.role === 'admin' || user?.role === 'teacher') && (
         <div className="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200/80 rounded-2xl p-3 px-4 flex flex-wrap items-center justify-between gap-3 text-purple-900 text-xs font-bold shadow-2xs">
           <div className="flex items-center gap-2.5">
-            <span className="text-lg">👑</span>
+            <PixelIcon name="crown-gold" size={24} />
             <div>
               <span className="font-black text-purple-950">Chế độ {user.role === 'admin' ? 'Quản Trị Viên' : 'Giáo Viên'}:</span>
               <span className="ml-1 text-purple-800 font-normal">Toàn bộ bài học đã được mở khóa tự động để kiểm thử và giảng dạy!</span>
@@ -384,7 +392,7 @@ export const ScratchPage: React.FC = () => {
               title="Mở giao diện trực quan thiết kế màn chơi mê cung mới"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Soạn Màn Mê Cung Mới 🧩</span>
+              <span>Soạn Màn Mê Cung Mới</span>
             </button>
             <span className="px-2.5 py-1 rounded-full bg-purple-200/80 text-purple-900 text-[10px] font-mono font-bold">
               Bypass Lock Active
@@ -398,14 +406,14 @@ export const ScratchPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2 flex-1">
           <button
             onClick={() => setActiveTrack('algorithm_maze')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl font-black text-xs md:text-sm transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl font-black text-xs md:text-sm transition-all cursor-pointer ${
               activeTrack === 'algorithm_maze'
                 ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md shadow-amber-200'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <Compass className="w-4 h-4" />
-            <span>Tư Duy Thuật Toán (Mê Cung Chú Khỉ 🐒)</span>
+            <Mascot pose="banana" size={24} />
+            <span>Tư Duy Thuật Toán (Mê Cung Chú Khỉ)</span>
             <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-white/20 text-white">
               Lớp 1 - 3
             </span>
@@ -413,13 +421,13 @@ export const ScratchPage: React.FC = () => {
 
           <button
             onClick={() => setActiveTrack('scratch_studio')}
-            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl font-black text-xs md:text-sm transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-initial flex items-center justify-center gap-2.5 px-5 py-2.5 rounded-xl font-black text-xs md:text-sm transition-all cursor-pointer ${
               activeTrack === 'scratch_studio'
                 ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md shadow-indigo-200'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
-            <Rocket className="w-4 h-4" />
+            <Mascot pose="superhero" size={24} />
             <span>Scratch Studio (MIT Chuẩn)</span>
             <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800">
               Lớp 3 - 9
@@ -455,8 +463,12 @@ export const ScratchPage: React.FC = () => {
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center text-2xl border border-indigo-100">
-                      {course.thumbnail || '🧭'}
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center border border-indigo-100 p-1 shrink-0">
+                      {course.thumbnail && course.thumbnail.length > 2 ? (
+                        <img src={course.thumbnail} alt="" className="w-8 h-8 object-contain" />
+                      ) : (
+                        <PixelIcon name="brain-pink" size={32} />
+                      )}
                     </div>
                     <div>
                       <h3 className="text-base font-black text-slate-800">{course.title}</h3>
@@ -550,20 +562,27 @@ export const ScratchPage: React.FC = () => {
         <div className="flex flex-col gap-6">
           {/* 1. Hero Banner with Sandbox Launcher */}
           <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/80 shadow-xs flex flex-col gap-6">
-            <div className="flex flex-col md:flex-row items-center justify-between gap-6 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-2xl p-6 text-white shadow-lg">
-              <div className="max-w-xl">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="bg-white/20 backdrop-blur-sm text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider">
-                    🎉 CHÍNH THỨC RA MẮT • PHASE 4
+            <PixelBackground
+              name="bg-01-skyday"
+              fit="cover"
+              overlay="linear-gradient(135deg, rgba(217, 119, 6, 0.9) 0%, rgba(234, 88, 12, 0.9) 50%, rgba(225, 29, 72, 0.9) 100%)"
+              className="flex flex-col md:flex-row items-center justify-between gap-6 rounded-2xl p-6 text-white shadow-lg"
+            >
+              <div className="max-w-xl z-10">
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
+                  <span className="bg-white/20 backdrop-blur-sm text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
+                    <PixelIcon name="crown-gold" size={14} />
+                    CHÍNH THỨC RA MẮT • PHASE 4
                   </span>
-                  <span className="bg-white text-orange-600 text-[10px] font-extrabold px-2.5 py-1 rounded-full">
+                  <span className="bg-white text-orange-600 text-[10px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1">
+                    <PixelIcon name="trophy-gold" size={12} />
                     MIT Scratch 3.0 Standard
                   </span>
                 </div>
                 <h3 className="text-xl md:text-2xl font-black mb-2">
                   Scratch Studio — Lập Trình Kéo Thả Khối Thực Thụ
                 </h3>
-                <p className="text-xs md:text-sm text-white/90 leading-relaxed mb-4">
+                <p className="text-xs md:text-sm text-white/95 leading-relaxed mb-4">
                   Môi trường lập trình hoàn chỉnh ứng dụng công nghệ Google Blockly: Kéo thả 6 nhóm khối lệnh, điều khiển Sprite Chú Khỉ Thông Thái trên Sân Khấu 480x360 theo thời gian thực!
                 </p>
 
@@ -571,41 +590,57 @@ export const ScratchPage: React.FC = () => {
                   onClick={() => setIsFreeStudioOpen(true)}
                   className="flex items-center gap-2.5 px-5 py-3 rounded-xl bg-white text-orange-600 hover:bg-orange-50 font-black text-xs md:text-sm transition-all shadow-md cursor-pointer hover:scale-105 active:scale-95"
                 >
-                  <span className="text-base">🎨</span>
+                  <Mascot pose="cheer" size={24} />
                   <span>Mở Phòng Sáng Tạo Scratch Studio (Free Sandbox)</span>
                   <Rocket className="w-4 h-4 text-orange-600" />
                 </button>
               </div>
 
-              <div className="w-24 h-24 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-5xl shrink-0 shadow-lg select-none" title="Linh vật Khỉ Thông Thái">
-                🐒
+              <div className="w-24 h-24 md:w-28 md:h-28 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center shrink-0 shadow-lg select-none p-2 z-10" title="Linh vật Khỉ Thông Thái">
+                <Mascot pose="excited" size={84} />
               </div>
-            </div>
+            </PixelBackground>
 
             {/* 4 Feature Overview Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100">
-                <span className="text-2xl mb-2 block">🏃‍♂️</span>
-                <h4 className="text-xs font-black text-blue-900 uppercase tracking-wider mb-1">Chuyển Động & Tọa Độ</h4>
-                <p className="text-xs text-slate-600">Điều khiển Chú Khỉ di chuyển theo trục X/Y (-240 đến 240, -180 đến 180) và quay góc.</p>
+              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100 flex flex-col justify-between">
+                <div className="w-10 h-10 mb-2 flex items-center justify-center">
+                  <Mascot pose="run" size={38} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-blue-900 uppercase tracking-wider mb-1">Chuyển Động & Tọa Độ</h4>
+                  <p className="text-xs text-slate-600">Điều khiển Chú Khỉ di chuyển theo trục X/Y (-240 đến 240, -180 đến 180) và quay góc.</p>
+                </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-100">
-                <span className="text-2xl mb-2 block">💬</span>
-                <h4 className="text-xs font-black text-purple-900 uppercase tracking-wider mb-1">Bong Bóng Thoại & Ngoại Hình</h4>
-                <p className="text-xs text-slate-600">Nói bong bóng thoại, thay đổi kích thước % và hiện/ẩn nhân vật.</p>
+              <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-100 flex flex-col justify-between">
+                <div className="w-10 h-10 mb-2 flex items-center justify-center">
+                  <PixelIcon name="chat-bubble" category="ui" size={36} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-purple-900 uppercase tracking-wider mb-1">Bong Bóng Thoại & Ngoại Hình</h4>
+                  <p className="text-xs text-slate-600">Nói bong bóng thoại, thay đổi kích thước % và hiện/ẩn nhân vật.</p>
+                </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100">
-                <span className="text-2xl mb-2 block">⚡</span>
-                <h4 className="text-xs font-black text-amber-900 uppercase tracking-wider mb-1">Sự Kiện Cờ Xanh ⛳</h4>
-                <p className="text-xs text-slate-600">Bắt đầu kịch bản khi bấm Cờ Xanh hoặc nhấp chuột trực tiếp vào Sprite.</p>
+              <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100 flex flex-col justify-between">
+                <div className="w-10 h-10 mb-2 flex items-center justify-center">
+                  <PixelIcon name="question-block" category="obstacles" size={36} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-amber-900 uppercase tracking-wider mb-1">Sự Kiện Cờ Xanh ⛳</h4>
+                  <p className="text-xs text-slate-600">Bắt đầu kịch bản khi bấm Cờ Xanh hoặc nhấp chuột trực tiếp vào Sprite.</p>
+                </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-orange-50/60 border border-orange-100">
-                <span className="text-2xl mb-2 block">🔄</span>
-                <h4 className="text-xs font-black text-orange-900 uppercase tracking-wider mb-1">Vòng Lặp & Điều Khiển</h4>
-                <p className="text-xs text-slate-600">Lặp lại N lần, vòng lặp liên tục và lệnh chờ thời gian giây.</p>
+              <div className="p-4 rounded-2xl bg-orange-50/60 border border-orange-100 flex flex-col justify-between">
+                <div className="w-10 h-10 mb-2 flex items-center justify-center">
+                  <PixelIcon name="brain-pink" size={36} />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-orange-900 uppercase tracking-wider mb-1">Vòng Lặp & Điều Khiển</h4>
+                  <p className="text-xs text-slate-600">Lặp lại N lần, vòng lặp liên tục và lệnh chờ thời gian giây.</p>
+                </div>
               </div>
             </div>
           </div>
@@ -617,8 +652,8 @@ export const ScratchPage: React.FC = () => {
           <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-lg">
-                  📂
+                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center border border-amber-200 shadow-2xs">
+                  <PixelIcon name="book-open" size={26} />
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-800">Dự Án Scratch Của Bé</h3>
@@ -662,8 +697,8 @@ export const ScratchPage: React.FC = () => {
               </div>
             ) : userProjects.length === 0 ? (
               <div className="py-10 px-4 text-center flex flex-col items-center justify-center bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">
-                <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-3xl mb-3">
-                  🐒
+                <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mb-3 border border-amber-100">
+                  <Mascot pose="backpack" size={54} />
                 </div>
                 <h4 className="text-sm font-black text-slate-700 mb-1">Bé chưa có dự án Scratch nào</h4>
                 <p className="text-xs text-slate-500 max-w-md mb-4">
@@ -697,8 +732,8 @@ export const ScratchPage: React.FC = () => {
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2 mb-2">
-                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-400 text-white flex items-center justify-center text-xl shadow-xs">
-                            {p.thumbnail || '🐒'}
+                          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shadow-xs overflow-hidden">
+                            <Mascot pose="laptop" size={32} />
                           </div>
                           <span className="text-[10px] font-mono font-bold text-slate-400 bg-white px-2 py-0.5 rounded-full border border-slate-200">
                             Scratch 3.0
@@ -765,8 +800,12 @@ export const ScratchPage: React.FC = () => {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center text-2xl border border-orange-100">
-                        {course.thumbnail || '🧩'}
+                      <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center border border-orange-100 p-1 shrink-0">
+                        {course.thumbnail && course.thumbnail.length > 2 ? (
+                          <img src={course.thumbnail} alt="" className="w-8 h-8 object-contain" />
+                        ) : (
+                          <PixelIcon name="book-open" size={30} />
+                        )}
                       </div>
                       <div>
                         <h3 className="text-base font-black text-slate-800">{course.title}</h3>
@@ -791,7 +830,7 @@ export const ScratchPage: React.FC = () => {
                             onClick={() => setPurchasingCourse(course)}
                             className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-[11px] font-black shadow-xs flex items-center gap-1.5 cursor-pointer transition-all hover:scale-105 active:scale-95"
                           >
-                            <Coins className="w-3.5 h-3.5" />
+                            <PixelIcon name="coin-gold" size={16} />
                             <span>Mở Khóa ({course.price?.toLocaleString()} Xu)</span>
                           </button>
                         )
@@ -921,8 +960,8 @@ export const ScratchPage: React.FC = () => {
             </span>
 
             <div className="flex items-center gap-3.5 my-3 p-3.5 bg-orange-50/50 rounded-2xl border border-orange-100">
-              <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center text-3xl shadow-2xs shrink-0 border border-orange-100">
-                {purchasingCourse.thumbnail || '🐒'}
+              <div className="w-12 h-12 rounded-xl bg-white flex items-center justify-center shadow-2xs shrink-0 border border-orange-100 overflow-hidden">
+                <Mascot pose="trophy" size={42} />
               </div>
               <div className="flex-1">
                 <h4 className="text-sm font-black text-slate-800 line-clamp-1">{purchasingCourse.title}</h4>
@@ -939,15 +978,15 @@ export const ScratchPage: React.FC = () => {
             <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 space-y-2 mb-4">
               <div className="flex justify-between items-center text-xs">
                 <span className="text-slate-500 font-medium">Giá khóa học:</span>
-                <span className="font-black text-amber-600 flex items-center gap-1">
-                  <Coins className="w-3.5 h-3.5 text-amber-500" />
+                <span className="font-black text-amber-600 flex items-center gap-1.5">
+                  <PixelIcon name="coin-gold" size={16} />
                   {(purchasingCourse.price || 0).toLocaleString()} Xu
                 </span>
               </div>
               <div className="flex justify-between items-center text-xs">
                 <span className="text-slate-500 font-medium">Số dư ví của bé:</span>
-                <span className="font-black text-slate-800 flex items-center gap-1">
-                  <Coins className="w-3.5 h-3.5 text-slate-400" />
+                <span className="font-black text-slate-800 flex items-center gap-1.5">
+                  <PixelIcon name="coin-gold" size={16} />
                   {Number(wallet?.balance || 0).toLocaleString()} Xu
                 </span>
               </div>
