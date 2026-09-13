@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { PixelTile, PixelIcon, getBlobAutotileIndex } from '@ngochoinct/ui-builder/react';
+import { PixelTile, PixelIcon, Mascot, getBlobAutotileIndex } from '@ngochoinct/ui-builder/react';
 import { SpriteState, TileCode, ObstacleItem, MapMode } from '../types';
 import {
   STAGE_WIDTH,
@@ -99,8 +99,8 @@ export default function StageLayers({
       {(() => {
         const tiles = [];
         // Luôn bao phủ toàn bộ khung nhìn màn hình tràn viền (không để lộ bất kỳ pixel đen nào)
-        const halfCols = Math.ceil(stageWidth / (2 * TILE_SIZE)) + 2;
-        const halfRows = Math.ceil(stageHeight / (2 * TILE_SIZE)) + 2;
+        const halfCols = Math.ceil(stageWidth / (2 * TILE_SIZE)) + 4;
+        const halfRows = Math.ceil(stageHeight / (2 * TILE_SIZE)) + 4;
         const rStart = camRow - halfRows;
         const rEnd = camRow + halfRows;
         const cStart = camCol - halfCols;
@@ -165,9 +165,9 @@ export default function StageLayers({
 
         const isVisible =
           flagScreenX >= -64 &&
-          flagScreenX <= STAGE_WIDTH + 64 &&
+          flagScreenX <= stageWidth + 64 &&
           flagScreenY >= -64 &&
-          flagScreenY <= STAGE_HEIGHT + 64;
+          flagScreenY <= stageHeight + 64;
 
         if (!isVisible) return null;
 
@@ -213,9 +213,9 @@ export default function StageLayers({
           // Culling ngoài màn hình
           if (
             decScreenX < -dec.size ||
-            decScreenX > STAGE_WIDTH + dec.size ||
+            decScreenX > stageWidth + dec.size ||
             decScreenY < -dec.size ||
-            decScreenY > STAGE_HEIGHT + dec.size
+            decScreenY > stageHeight + dec.size
           ) {
             continue;
           }
@@ -380,26 +380,102 @@ export default function StageLayers({
               pointerEvents: 'auto',
             }}
           />
-
-          {/* Bong bóng thoại Scratch (Say / Think) */}
-          <AnimatePresence>
-            {sprite.speechBubble && (
-              <motion.div
-                initial={{ opacity: 0, y: 5, scale: 0.8 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 pointer-events-none z-[99999]"
-              >
-                <div className="relative bg-white text-slate-900 text-[11px] font-bold px-3 py-1.5 rounded-xl shadow-2xl border-2 border-indigo-600 whitespace-nowrap min-w-[70px] text-center">
-                  {sprite.speechBubble.text}
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] border-t-indigo-600" />
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-[2px] w-0 h-0 border-l-[5px] border-l-transparent border-r-[5px] border-r-transparent border-t-[7px] border-t-white" />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       )}
+
+      {/* ── LAYER 5: SPEECH & DIALOGUE BUBBLE (PixelVN 1:1 Scale, Balanced Width) ── */}
+      {sprite.visible && sprite.speechBubble && (() => {
+        const bubbleType = sprite.speechBubble.type || 'say';
+        const isError = bubbleType === 'error';
+        const isWarning = bubbleType === 'warning';
+        const isThink = bubbleType === 'think';
+
+        // Màu sắc & Đường viền theo chủ đề
+        const borderColor = isError
+          ? '#f43f5e' // Rose Red cho lỗi
+          : isWarning
+          ? '#f59e0b' // Amber cho cảnh báo
+          : '#4f46e5'; // Indigo cho thoại thường
+
+        const bgGradient = isError
+          ? 'bg-rose-50 text-rose-950 border-rose-500'
+          : isWarning
+          ? 'bg-amber-50 text-amber-950 border-amber-500'
+          : 'bg-white text-slate-900 border-indigo-600';
+
+        const playerVisualHeight = Math.round(BOUNDING_BOX_HEIGHT * scale);
+        const bubbleTop = playerScreenY - playerVisualHeight - 6;
+
+        return (
+          <div
+            style={{
+              position: 'absolute',
+              left: `${playerScreenX}px`,
+              top: `${bubbleTop}px`,
+              transform: 'translate(-50%, -100%)',
+              zIndex: 999999,
+              pointerEvents: 'none',
+            }}
+          >
+            <AnimatePresence>
+              <motion.div
+                key="speech-bubble"
+                initial={{ opacity: 0, y: 6, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.12 } }}
+                transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+              >
+                <div
+                  className={`relative ${bgGradient} font-pixel text-[13px] sm:text-[14px] leading-snug px-3.5 py-1.5 rounded-xl shadow-lg border-2 text-center min-w-[130px] max-w-[260px] sm:max-w-[300px] break-words`}
+                  style={{
+                    fontFamily: '"PixelVN", "PixelVN16", monospace',
+                    boxShadow: '0 4px 14px rgba(0,0,0,0.25), 0 2px 0 rgba(0,0,0,0.12)',
+                    imageRendering: 'pixelated',
+                  }}
+                >
+                  {isError && (
+                    <div className="flex items-center justify-center gap-1.5 text-[10px] font-black text-rose-600 mb-0.5 tracking-wider uppercase font-sans">
+                      <Mascot pose="cry" size={20} />
+                      <span>CHÚ Ý!</span>
+                    </div>
+                  )}
+                  {isWarning && (
+                    <div className="flex items-center justify-center gap-1.5 text-[10px] font-black text-amber-600 mb-0.5 tracking-wider uppercase font-sans">
+                      <Mascot pose="idea" size={20} />
+                      <span>GỢI Ý!</span>
+                    </div>
+                  )}
+                  <div className="tracking-wide">
+                    {sprite.speechBubble.text}
+                  </div>
+
+                  {/* Đuôi bong bóng thoại */}
+                  {!isThink ? (
+                    <>
+                      <div
+                        className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px]"
+                        style={{ borderTopColor: borderColor }}
+                      />
+                      <div
+                        className="absolute top-full left-1/2 -translate-x-1/2 -mt-[2px] w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[6px]"
+                        style={{
+                          borderTopColor: isError ? '#fff1f2' : isWarning ? '#fffbeb' : '#ffffff',
+                        }}
+                      />
+                    </>
+                  ) : (
+                    /* Bong bóng suy nghĩ (Think) hình tròn */
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 flex flex-col items-center mt-1 gap-0.5">
+                      <span className="w-2.5 h-2.5 rounded-full bg-white border-2 border-indigo-600 shadow-sm" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-white border border-indigo-600 -mt-0.5" />
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        );
+      })()}
     </>
   );
 }

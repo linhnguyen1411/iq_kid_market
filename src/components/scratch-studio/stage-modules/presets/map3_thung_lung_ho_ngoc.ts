@@ -54,14 +54,11 @@ const bridgesP3 = [...bridgeWP3, ...bridgeEP3];
 const MATRIX_PRESET_3 = createMapMatrix({ waterCells: waterP3, pathCells: pathP3, bridgeCells: bridgesP3 });
 
 const DECORATIONS_PRESET_3: ObstacleItem[] = [
-  { row: 16, col: 22, name: 'obj-tree-07', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 17, col: 22, name: 'obj-tree-006', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 16, col: 27, name: 'obj-tree-002', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 17, col: 27, name: 'obj-tree-07', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 23, col: 22, name: 'obj-tree-48x48-01', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 24, col: 22, name: 'obj-tree-006', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 23, col: 27, name: 'obj-tree-002', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 24, col: 27, name: 'obj-tree-07', size: 96, offsetX: -32, offsetY: -64 },
+  // ── Khu vực Xuất Phát (Spawn Clearing: Row 20, Col 25) ──
+  { row: 17, col: 22, name: 'obj-flower-88', size: 24, offsetX: 4, offsetY: 8 },
+  { row: 17, col: 28, name: 'obj-flower-84', size: 24, offsetX: 4, offsetY: 8 },
+  { row: 23, col: 22, name: 'obj-grass-10',  size: 24, offsetX: 4, offsetY: 8 },
+  { row: 23, col: 28, name: 'obj-flower-02', size: 24, offsetX: 4, offsetY: 8 },
   { row: 1, col: 1, name: 'obj-tree-006', size: 96, offsetX: -32, offsetY: -64 },
   { row: 1, col: 4, name: 'obj-tree-07', size: 96, offsetX: -32, offsetY: -64 },
   { row: 1, col: 7, name: 'obj-tree-48x48-01', size: 96, offsetX: -32, offsetY: -64 },

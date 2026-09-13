@@ -66,16 +66,14 @@ const bridgesP2: [number, number][] = [
 const MATRIX_PRESET_2 = createMapMatrix({ waterCells: waterP2, pathCells: pathP2, bridgeCells: bridgesP2 });
 
 const DECORATIONS_PRESET_2: ObstacleItem[] = [
-  { row: 16, col: 22, name: 'obj-tree-002', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 16, col: 27, name: 'obj-tree-48x48-02', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 16, col: 28, name: 'obj-tree-07', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 17, col: 27, name: 'obj-tree-002', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 23, col: 21, name: 'obj-tree-006', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 23, col: 22, name: 'obj-tree-48x48-01', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 24, col: 21, name: 'obj-tree-07', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 23, col: 27, name: 'obj-tree-48x48-02', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 23, col: 28, name: 'obj-tree-002', size: 96, offsetX: -32, offsetY: -64 },
-  { row: 24, col: 28, name: 'obj-tree-006', size: 96, offsetX: -32, offsetY: -64 },
+  // ── Khu vực Xuất Phát (Spawn Clearing: Row 20, Col 25) ──
+  // Đã dọn sạch cây rậm rạp xung quanh, tạo quảng trường thoáng đãng để nhân vật không bị kẹt hay va chạm
+  { row: 17, col: 22, name: 'obj-flower-86', size: 24, offsetX: 4, offsetY: 8 },
+  { row: 17, col: 28, name: 'obj-flower-83', size: 24, offsetX: 4, offsetY: 8 },
+  { row: 23, col: 22, name: 'obj-grass-03',  size: 24, offsetX: 4, offsetY: 8 },
+  { row: 23, col: 28, name: 'obj-flower-02', size: 24, offsetX: 4, offsetY: 8 },
+  { row: 18, col: 21, name: 'obj-grass-10',  size: 24, offsetX: 4, offsetY: 8 },
+  { row: 22, col: 29, name: 'obj-flower-88', size: 24, offsetX: 4, offsetY: 8 },
   { row: 4, col: 10, name: 'obj-tree-48x48-02', size: 96, offsetX: -32, offsetY: -64 },
   { row: 6, col: 12, name: 'obj-tree-002', size: 96, offsetX: -32, offsetY: -64 },
   { row: 8, col: 14, name: 'obj-tree-006', size: 96, offsetX: -32, offsetY: -64 },

@@ -8,7 +8,7 @@ export interface SpriteState {
   visible: boolean;
   speechBubble: {
     text: string;
-    type?: 'say' | 'think';
+    type?: 'say' | 'think' | 'error' | 'warning';
   } | null;
 
   // World System & Animation State
@@ -57,4 +57,5 @@ export interface ScratchStageProps {
   onSelectPreset?: (index: number) => void;
   decorations?: ObstacleItem[];
   toastMessage?: string | null;
+  triggerCelebrate?: number;
 }

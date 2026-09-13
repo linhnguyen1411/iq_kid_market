@@ -65,8 +65,8 @@ export function generateRandomNaturalDecorations(): ObstacleItem[] {
 
         if (distanceToWater(r, c) <= 1) continue;
 
-        // Bảo vệ Quảng trường Spawn 3x3
-        if (Math.abs(r - SPAWN_WORLD_ROW) <= 1 && Math.abs(c - SPAWN_WORLD_COL) <= 1) continue;
+        // Bảo vệ Quảng trường Spawn (bán kính 3 ô xung quanh Row 20, Col 25)
+        if (Math.abs(r - SPAWN_WORLD_ROW) <= 3 && Math.abs(c - SPAWN_WORLD_COL) <= 3) continue;
 
         const distToAnchor = Math.sqrt(dr * dr + dc * dc);
         const chance = distToAnchor <= 1.2 ? 0.95 : distToAnchor <= 2.2 ? 0.70 : 0.35;
@@ -176,8 +176,8 @@ function validateAndSanitizeDecorations(decs: ObstacleItem[]): ObstacleItem[] {
       }
     }
 
-    // Rule 3: Tuyệt đối không có chướng ngại vật (cây, đá, gốc cây) tại Quảng trường Spawn 3x3 (Rows 19..21, Cols 24..26)
-    if (Math.abs(dec.row - SPAWN_WORLD_ROW) <= 1 && Math.abs(dec.col - SPAWN_WORLD_COL) <= 1) {
+    // Rule 3: Tuyệt đối không có chướng ngại vật (cây, đá, gốc cây) tại Quảng trường Spawn (bán kính 3 ô xung quanh Row 20, Col 25)
+    if (Math.abs(dec.row - SPAWN_WORLD_ROW) <= 3 && Math.abs(dec.col - SPAWN_WORLD_COL) <= 3) {
       if (isTree || dec.name.includes('stone') || dec.name.includes('stump')) return false;
     }
 

@@ -1,5 +1,5 @@
 // Web Audio API Sound Synthesizer helpers, tách riêng để đảm bảo zero external file dependency
-export type SoundType = 'correct' | 'incorrect' | 'click' | 'victory' | 'powerup' | 'meow' | 'drum';
+export type SoundType = 'correct' | 'incorrect' | 'click' | 'victory' | 'powerup' | 'meow' | 'drum' | 'celebrate';
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -172,6 +172,53 @@ export function playSynthSound(type: SoundType) {
         snapOsc.start(now);
         snapOsc.stop(now + 0.05);
       } catch {}
+    } else if (type === 'celebrate') {
+      // Âm thanh chúc mừng ăn mừng (Fanfare & Arpeggio Chime) kéo dài ~2.4 giây
+      // 1. Giai điệu kèn lệnh ăn mừng (Trumpet Fanfare)
+      const fanfare = [
+        { f: 523.25, t: 0.0, d: 0.16 }, // C5
+        { f: 659.25, t: 0.16, d: 0.16 }, // E5
+        { f: 783.99, t: 0.32, d: 0.22 }, // G5
+        { f: 1046.50, t: 0.58, d: 0.32 }, // C6
+        { f: 783.99, t: 0.92, d: 0.14 }, // G5
+        { f: 1046.50, t: 1.08, d: 0.18 }, // C6
+        { f: 1318.51, t: 1.28, d: 0.45 }, // E6
+      ];
+
+      fanfare.forEach(({ f, t, d }) => {
+        try {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + t);
+          gain.gain.setValueAtTime(0.22, now + t);
+          gain.gain.linearRampToValueAtTime(0, now + t + d);
+          osc.start(now + t);
+          osc.stop(now + t + d);
+        } catch {}
+      });
+
+      // 2. Hợp âm chúc mừng ngân vang ở cuối (Finale Chord: C5, G5, C6, E6)
+      const chordNotes = [523.25, 783.99, 1046.50, 1318.51];
+      const chordStart = 1.35;
+      const chordDuration = 1.05; // Ngân tới ~2.4s
+
+      chordNotes.forEach((f) => {
+        try {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + chordStart);
+          gain.gain.setValueAtTime(0.12, now + chordStart);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + chordStart + chordDuration);
+          osc.start(now + chordStart);
+          osc.stop(now + chordStart + chordDuration);
+        } catch {}
+      });
     }
   } catch (e) {
     // Fail silently if audio context cannot be initialised

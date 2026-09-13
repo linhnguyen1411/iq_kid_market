@@ -3,6 +3,7 @@ import {
   Trophy, Sparkles, Star, Flame, Award, CheckCircle2, 
   Lock, TrendingUp, Layers, ChevronRight, BarChart3
 } from 'lucide-react';
+import { PixelIcon, Mascot } from '@ngochoinct/ui-builder/react';
 import { api } from '../../services/api';
 import { ScratchAnalytics } from '../../types';
 
@@ -52,8 +53,8 @@ export const ScratchAnalyticsWidget: React.FC = () => {
       {/* Header Widget */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-xs">
-            <BarChart3 className="w-5 h-5" />
+          <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shadow-xs overflow-hidden shrink-0">
+            <Mascot pose="trophy" size={38} />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -71,8 +72,8 @@ export const ScratchAnalyticsWidget: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 text-xs font-black flex items-center gap-1.5 border border-amber-200/60">
-            <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+          <span className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 text-xs font-black flex items-center gap-1.5 border border-amber-200/60 shadow-2xs">
+            <PixelIcon name="medal-rank-1" size={16} />
             <span>Chuỗi: {analytics.streak_days} Ngày</span>
           </span>
         </div>
@@ -83,7 +84,7 @@ export const ScratchAnalyticsWidget: React.FC = () => {
         <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-400 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Cấp Độ Đã Qua</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+            <PixelIcon name="trophy-gold" size={18} />
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-2xl font-black text-slate-800">
@@ -104,13 +105,13 @@ export const ScratchAnalyticsWidget: React.FC = () => {
         <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-400 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Sao Tích Lũy</span>
-            <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+            <PixelIcon name="crown-gold" size={18} />
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-2xl font-black text-amber-600">
               {analytics.total_stars}
             </span>
-            <span className="text-xs font-bold text-slate-400">⭐</span>
+            <span className="text-xs font-bold text-amber-500">⭐</span>
           </div>
           <p className="text-[10px] text-slate-500 mt-2 font-medium">Đạt tối đa 3 sao mỗi bài</p>
         </div>
@@ -118,7 +119,7 @@ export const ScratchAnalyticsWidget: React.FC = () => {
         <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-400 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Dự Án Sáng Tạo</span>
-            <Layers className="w-4 h-4 text-indigo-500" />
+            <PixelIcon name="book-open" size={18} />
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-2xl font-black text-indigo-600">
@@ -132,7 +133,7 @@ export const ScratchAnalyticsWidget: React.FC = () => {
         <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-400 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Kinh Nghiệm XP</span>
-            <Sparkles className="w-4 h-4 text-orange-500" />
+            <PixelIcon name="coin-gold" size={18} />
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-2xl font-black text-orange-600">
@@ -224,10 +225,19 @@ export const ScratchAnalyticsWidget: React.FC = () => {
                     : 'bg-slate-50/70 border-slate-200/60 opacity-60'
                 }`}
               >
-                <div className={`w-11 h-11 rounded-xl flex items-center justify-center text-2xl shrink-0 ${
-                  badge.unlocked ? 'bg-white shadow-xs' : 'bg-slate-200 grayscale'
+                <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border overflow-hidden ${
+                  badge.unlocked ? 'bg-amber-50 border-amber-200 shadow-xs' : 'bg-slate-100 border-slate-200 grayscale opacity-60'
                 }`}>
-                  {badge.icon || '🏆'}
+                  <PixelIcon
+                    name={
+                      badge.id.includes('1') ? 'medal-rank-1' :
+                      badge.id.includes('2') ? 'medal-rank-2' :
+                      badge.id.includes('3') ? 'medal-rank-3' :
+                      badge.id.includes('logic') ? 'brain-pink' :
+                      badge.id.includes('master') ? 'crown-gold' : 'trophy-gold'
+                    }
+                    size={28}
+                  />
                 </div>
 
                 <div className="min-w-0 flex-1">
