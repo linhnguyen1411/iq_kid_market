@@ -14,6 +14,7 @@ import MazeLevelCreatorModal from '../components/game-engines/MazeLevelCreatorMo
 import { playSynthSound } from '../components/game-engines/soundUtils';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { SeoHead } from '../components/common/SeoHead';
 
 export const ScratchPage: React.FC = () => {
   const { user, wallet, updateUserStats, updateUserWallet, openAuthModal } = useAuth();
@@ -338,6 +339,11 @@ export const ScratchPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6 text-left">
+      <SeoHead
+        title="Học Lập Trình Scratch & Tư Duy Thuật Toán"
+        description="Khóa học lập trình khối kéo thả Scratch chuẩn MIT và giải mã mê cung thuật toán tương tác dành cho học sinh từ 6 - 15 tuổi."
+        ogType="website"
+      />
       {/* 1. Header Banner */}
       <div className="bg-gradient-to-r from-purple-700 via-indigo-600 to-blue-600 rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="max-w-xl">

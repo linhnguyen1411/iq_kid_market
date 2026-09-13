@@ -5,6 +5,7 @@ import { useAppData } from '../layouts/AppShell';
 import { paths } from '../routes/paths';
 import { Game } from '../types';
 import { api } from '../services/api';
+import { SeoHead } from '../components/common/SeoHead';
 
 export default function PlayGameRoute() {
   const { gameId } = useParams();
@@ -65,11 +66,18 @@ export default function PlayGameRoute() {
   }
 
   return (
-    <GamePlayPage
-      game={game}
-      initialLevelNum={levelNum}
-      onBack={() => navigate(paths.marketplace)}
-      onRequestUnlock={(g) => setUnlockGame(g)}
-    />
+    <>
+      <SeoHead
+        title={`Chơi ${game.title} (Màn ${levelNum})`}
+        description={game.description || `Trải nghiệm trò chơi trí tuệ ${game.title} trên nền tảng giáo dục thông minh IQ Kids Market.`}
+        ogType="game"
+      />
+      <GamePlayPage
+        game={game}
+        initialLevelNum={levelNum}
+        onBack={() => navigate(paths.marketplace)}
+        onRequestUnlock={(g) => setUnlockGame(g)}
+      />
+    </>
   );
 }

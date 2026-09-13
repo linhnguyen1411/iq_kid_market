@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { BadgeShowcase } from '../components/BadgeShowcase';
 import { playSynthSound } from '../components/game-engines/soundUtils';
+import { SeoHead } from '../components/common/SeoHead';
 
 export const LeaderboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -55,6 +56,11 @@ export const LeaderboardPage: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-6 text-left">
+      <SeoHead
+        title="Bảng Vàng Thi Đua & Bảng Xếp Hạng Trí Tuệ"
+        description="Bảng vinh danh những học sinh xuất sắc nhất toàn hệ thống IQ Kids Market. Tích lũy điểm kinh nghiệm XP và danh hiệu thành tích trí tuệ."
+        ogType="website"
+      />
       {/* 1. Header Banner */}
       <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
         <div>
