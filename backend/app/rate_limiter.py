@@ -40,13 +40,18 @@ def rate_limit(max_requests: int = 5, window_seconds: int = 60):
     """
     def dependency(request: Request):
         client_ip = request.client.host if request.client else "unknown"
-        # Hỗ trợ lấy IP thật phía sau Nginx Reverse Proxy
-        forwarded_for = request.headers.get("X-Forwarded-For")
-        if forwarded_for:
-            client_ip = forwarded_for.split(",")[0].strip()
-        real_ip = request.headers.get("X-Real-IP")
-        if real_ip:
-            client_ip = real_ip.strip()
+        # Hỗ trợ lấy IP thật phía sau Cloudflare và Nginx Reverse Proxy
+        cf_ip = request.headers.get("CF-Connecting-IP")
+        if cf_ip:
+            client_ip = cf_ip.strip()
+        else:
+            real_ip = request.headers.get("X-Real-IP")
+            if real_ip:
+                client_ip = real_ip.strip()
+            else:
+                forwarded_for = request.headers.get("X-Forwarded-For")
+                if forwarded_for:
+                    client_ip = forwarded_for.split(",")[0].strip()
 
         key = f"{client_ip}:{request.url.path}"
         limiter.check(key, max_requests=max_requests, window_seconds=window_seconds)

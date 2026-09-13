@@ -118,11 +118,14 @@ ssh "$VPS_HOST" "bash -c '
     systemctl restart iqkids-api.service
   fi
 
-  # Cập nhật cấu hình Nginx tối ưu SEO & bot scrapers
+  # Xóa symlink trùng lặp nếu có để tránh cảnh báo conflicting server name
+  rm -f /etc/nginx/sites-enabled/iqkids /etc/nginx/sites-available/iqkids || true
+
+  # Cập nhật cấu hình Nginx tối ưu SEO & bot scrapers cho iqkids.odxpo.com
   if [ -f \"$REMOTE_APP_DIR/scripts/nginx-iqkids.conf\" ] && [ -d /etc/nginx/sites-available ]; then
-    echo \"   Kiểm tra và cập nhật cấu hình Nginx...\"
-    cp \"$REMOTE_APP_DIR/scripts/nginx-iqkids.conf\" /etc/nginx/sites-available/iqkids
-    ln -sf /etc/nginx/sites-available/iqkids /etc/nginx/sites-enabled/iqkids || true
+    echo \"   Kiểm tra và cập nhật cấu hình Nginx iqkids.odxpo.com...\"
+    cp \"$REMOTE_APP_DIR/scripts/nginx-iqkids.conf\" /etc/nginx/sites-available/iqkids.odxpo.com
+    ln -sf /etc/nginx/sites-available/iqkids.odxpo.com /etc/nginx/sites-enabled/iqkids.odxpo.com || true
     nginx -t && systemctl reload nginx || true
   else
     echo \"   Reload Nginx web server...\"
