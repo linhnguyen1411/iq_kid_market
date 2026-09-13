@@ -74,7 +74,7 @@ tar -czf "$BUNDLE_FILE" \
   --exclude='.git' \
   --exclude='.idea' \
   --exclude='.vscode' \
-  dist backend public package.json
+  dist backend public package.json scripts/nginx-iqkids.conf
 
 BUNDLE_SIZE=$(ls -lh "$BUNDLE_FILE" | awk '{print $5}')
 echo "   ✓ Đã đóng gói: $BUNDLE_FILE ($BUNDLE_SIZE)"
@@ -117,9 +117,17 @@ ssh "$VPS_HOST" "bash -c '
     echo \"   Khởi động lại iqkids-api.service...\"
     systemctl restart iqkids-api.service
   fi
-  # Reload Nginx để nhận diện ngay các chunk tĩnh mới và làm mới kết nối
-  echo \"   Reload Nginx web server...\"
-  systemctl reload nginx || true
+
+  # Cập nhật cấu hình Nginx tối ưu SEO & bot scrapers
+  if [ -f \"$REMOTE_APP_DIR/scripts/nginx-iqkids.conf\" ] && [ -d /etc/nginx/sites-available ]; then
+    echo \"   Kiểm tra và cập nhật cấu hình Nginx...\"
+    cp \"$REMOTE_APP_DIR/scripts/nginx-iqkids.conf\" /etc/nginx/sites-available/iqkids
+    ln -sf /etc/nginx/sites-available/iqkids /etc/nginx/sites-enabled/iqkids || true
+    nginx -t && systemctl reload nginx || true
+  else
+    echo \"   Reload Nginx web server...\"
+    systemctl reload nginx || true
+  fi
 '"
 echo "   Chờ 3 giây để các worker mới tiếp quản toàn bộ requests..."
 sleep 3
@@ -160,7 +168,14 @@ echo "👉 Kiểm tra Frontend tại https://iqkids.odxpo.com..."
 HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -k "https://iqkids.odxpo.com" || true)
 echo "   Mã phản hồi HTTP Frontend: $HTTP_CODE"
 
-# 7.4 Kiểm tra an toàn tuyệt đối cho cinnamongo
+# 7.4 Kiểm tra Robots.txt và Sitemap.xml phục vụ tĩnh
+echo "👉 Kiểm tra robots.txt tại https://iqkids.odxpo.com/robots.txt..."
+curl -s -k "https://iqkids.odxpo.com/robots.txt" | head -n 10 || true
+
+echo "👉 Kiểm tra sitemap.xml tại https://iqkids.odxpo.com/sitemap.xml..."
+curl -s -k "https://iqkids.odxpo.com/sitemap.xml" | head -n 12 || true
+
+# 7.5 Kiểm tra an toàn tuyệt đối cho cinnamongo
 echo ""
 echo "🛡️  XÁC MINH AN TOÀN TUYỆT ĐỐI CHO CINNAMONGO:"
 ssh "$VPS_HOST" "docker ps --filter 'name=cinnamongo' --format '   👉 {{.Names}}: {{.Status}}'"
