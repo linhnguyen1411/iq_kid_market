@@ -26,8 +26,10 @@ def _create_database_engine():
         engine_inst = create_engine(
             target_url,
             pool_pre_ping=True,
-            pool_size=10,
-            max_overflow=20,
+            pool_size=20,
+            max_overflow=10,
+            pool_timeout=15,
+            pool_recycle=1800,
             connect_args={"connect_timeout": 5},
         )
         with engine_inst.connect() as conn:

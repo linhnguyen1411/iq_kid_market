@@ -104,13 +104,25 @@ rm -f "$BUNDLE_FILE"
 echo "   ✓ Mã nguồn và thư mục dist đã được cập nhật an toàn trên VPS."
 
 # ------------------------------------------------------------------------------
-# BƯỚC 6: RESTART DỊCH VỤ BACKEND TRÊN VPS
+# BƯỚC 6: ZERO-DOWNTIME RELOAD DỊCH VỤ FASTAPI & NGINX TRÊN VPS
 # ------------------------------------------------------------------------------
 echo ""
-echo "--- [6/7] KHỞI ĐỘNG LẠI DỊCH VỤ FASTAPI TRÊN VPS ---"
-ssh "$VPS_HOST" "systemctl restart iqkids-api.service"
-echo "   Chờ 5 giây để FastAPI workers khởi động hoàn tất..."
-sleep 5
+echo "--- [6/7] ZERO-DOWNTIME RELOAD FASTAPI & NGINX TRÊN VPS ---"
+ssh "$VPS_HOST" "bash -c '
+  MAIN_PID=\$(pgrep -f \"uvicorn.*app.main:app\" | head -n 1 || pgrep -f \"uvicorn.*main:app\" | head -n 1 || true)
+  if [ -n \"\$MAIN_PID\" ]; then
+    echo \"   Gửi tín hiệu SIGHUP graceful reload tới Uvicorn (PID: \$MAIN_PID)...\"
+    kill -HUP \"\$MAIN_PID\" 2>/dev/null || systemctl restart iqkids-api.service
+  else
+    echo \"   Khởi động lại iqkids-api.service...\"
+    systemctl restart iqkids-api.service
+  fi
+  # Reload Nginx để nhận diện ngay các chunk tĩnh mới và làm mới kết nối
+  echo \"   Reload Nginx web server...\"
+  systemctl reload nginx || true
+'"
+echo "   Chờ 3 giây để các worker mới tiếp quản toàn bộ requests..."
+sleep 3
 
 # ------------------------------------------------------------------------------
 # BƯỚC 7: POST-FLIGHT VERIFICATION & KIỂM TRA CÁCH LY AN TOÀN

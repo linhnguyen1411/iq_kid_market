@@ -11,6 +11,34 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      target: 'es2022',
+      chunkSizeWarningLimit: 600,
+      rollupOptions: {
+        output: {
+          manualChunks: (id) => {
+            if (id.includes('node_modules')) {
+              if (
+                id.includes('react') ||
+                id.includes('react-dom') ||
+                id.includes('react-router-dom')
+              ) {
+                return 'react-core';
+              }
+              if (id.includes('blockly')) {
+                return 'blockly-vendor';
+              }
+              if (id.includes('recharts') || id.includes('d3')) {
+                return 'ui-charts';
+              }
+              if (id.includes('lucide-react') || id.includes('motion')) {
+                return 'ui-libs';
+              }
+            }
+          },
+        },
+      },
+    },
     server: {
       host: '0.0.0.0',
       // Cursor/cloud preview uses a public hostname; Vite 6 blocks it unless allowed.

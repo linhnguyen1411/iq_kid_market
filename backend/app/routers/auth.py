@@ -1,10 +1,11 @@
 import time
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request, Response
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..database import get_db
+from ..rate_limiter import rate_limit
 from ..auth_utils import (
     hash_password,
     verify_password,
@@ -109,11 +110,16 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
     return _build_auth_response(new_user, db)
 
 
-@router.post("/login")
-def login(body: schemas.LoginIn, db: Session = Depends(get_db)):
+@router.post("/login", dependencies=[Depends(rate_limit(max_requests=5, window_seconds=60))])
+def login(
+    request: Request,
+    response: Response,
+    body: schemas.LoginIn,
+    db: Session = Depends(get_db),
+):
     username_clean = body.username.strip().lower()
 
-    # 1. Kiểm tra Rate Limit chống Brute-force
+    # 1. Kiểm tra Rate Limit chống Brute-force theo username
     check_rate_limit(username_clean)
 
     # 2. Tìm user theo username hoặc id
@@ -140,13 +146,44 @@ def login(body: schemas.LoginIn, db: Session = Depends(get_db)):
     # 4. Đăng nhập thành công -> Xóa lịch sử thất bại
     clear_failed_login(username_clean)
 
-    return _build_auth_response(user, db)
+    auth_data = _build_auth_response(user, db)
+
+    # 5. Lưu Refresh Token vào HttpOnly Cookie tăng cường bảo mật chống XSS
+    is_secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(
+        key="iqkids_refresh_token",
+        value=auth_data["refresh_token"],
+        httponly=True,
+        secure=is_secure,
+        samesite="lax",
+        max_age=7 * 86400,
+        path="/api/auth",
+    )
+
+    return auth_data
 
 
 @router.post("/refresh")
-def refresh_token(body: schemas.TokenRefreshIn, db: Session = Depends(get_db)):
-    """Cấp lại cặp Access Token & Refresh Token mới bằng Refresh Token hợp lệ."""
-    payload = decode_refresh_token(body.refresh_token)
+def refresh_token(
+    request: Request,
+    response: Response,
+    body: schemas.TokenRefreshIn | None = None,
+    db: Session = Depends(get_db),
+):
+    """Cấp lại cặp Access Token & Refresh Token mới bằng Refresh Token hợp lệ (từ Body hoặc HttpOnly Cookie)."""
+    raw_token = None
+    if body and body.refresh_token:
+        raw_token = body.refresh_token
+    else:
+        raw_token = request.cookies.get("iqkids_refresh_token")
+
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Không tìm thấy Refresh Token hợp lệ. Vui lòng đăng nhập lại!",
+        )
+
+    payload = decode_refresh_token(raw_token)
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -165,11 +202,29 @@ def refresh_token(body: schemas.TokenRefreshIn, db: Session = Depends(get_db)):
     new_access_token = create_access_token(token_payload)
     new_refresh_token = create_refresh_token(token_payload)
 
+    is_secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(
+        key="iqkids_refresh_token",
+        value=new_refresh_token,
+        httponly=True,
+        secure=is_secure,
+        samesite="lax",
+        max_age=7 * 86400,
+        path="/api/auth",
+    )
+
     return {
         "access_token": new_access_token,
         "refresh_token": new_refresh_token,
         "token_type": "bearer",
     }
+
+
+@router.post("/logout")
+def logout(response: Response):
+    """Đăng xuất: Xóa HttpOnly Cookie Refresh Token."""
+    response.delete_cookie(key="iqkids_refresh_token", path="/api/auth")
+    return {"success": True, "message": "Đăng xuất thành công!"}
 
 
 @router.post("/reset-password")

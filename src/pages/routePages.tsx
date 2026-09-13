@@ -1,12 +1,20 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import LandingPage from './LandingPage';
-import MarketplacePage from './MarketplacePage';
-import ScratchPage from './ScratchPage';
-import LeaderboardPage from './LeaderboardPage';
-import ProfilePage from './ProfilePage';
-import WalletPage from './WalletPage';
-import AdminPage from './AdminPage';
+
+const LandingPage = lazy(() => import('./LandingPage'));
+const MarketplacePage = lazy(() => import('./MarketplacePage'));
+const ScratchPage = lazy(() => import('./ScratchPage'));
+const LeaderboardPage = lazy(() => import('./LeaderboardPage'));
+const ProfilePage = lazy(() => import('./ProfilePage'));
+const WalletPage = lazy(() => import('./WalletPage'));
+const AdminPage = lazy(() => import('./AdminPage'));
+
+const RouteLoading = () => (
+  <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 select-none">
+    <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Đang nạp màn chơi...</p>
+  </div>
+);
 import { useAuth } from '../context/AuthContext';
 import { useAppData } from '../layouts/AppShell';
 import { paths } from '../routes/paths';
@@ -15,17 +23,19 @@ export function HomeRoute() {
   const { games, leaderboard, setSelectedCategory, startPlay } = useAppData();
   const navigate = useNavigate();
   return (
-    <LandingPage
-      games={games}
-      leaderboard={leaderboard}
-      onExplore={() => navigate(paths.marketplace)}
-      onSelectCategory={(cat) => {
-        setSelectedCategory(cat);
-        navigate(paths.marketplace);
-      }}
-      onSelectGame={(game) => startPlay(game, 1)}
-      onViewLeaderboard={() => navigate(paths.leaderboard)}
-    />
+    <Suspense fallback={<RouteLoading />}>
+      <LandingPage
+        games={games}
+        leaderboard={leaderboard}
+        onExplore={() => navigate(paths.marketplace)}
+        onSelectCategory={(cat) => {
+          setSelectedCategory(cat);
+          navigate(paths.marketplace);
+        }}
+        onSelectGame={(game) => startPlay(game, 1)}
+        onViewLeaderboard={() => navigate(paths.leaderboard)}
+      />
+    </Suspense>
   );
 }
 
@@ -46,23 +56,33 @@ export function MarketplaceRoute() {
   }, [refreshGames]);
 
   return (
-    <MarketplacePage
-      games={games}
-      gameCategories={gameCategories}
-      selectedCategory={selectedCategory}
-      setSelectedCategory={setSelectedCategory}
-      onPlayGame={startPlay}
-      onNavigateToWallet={goWallet}
-    />
+    <Suspense fallback={<RouteLoading />}>
+      <MarketplacePage
+        games={games}
+        gameCategories={gameCategories}
+        selectedCategory={selectedCategory}
+        setSelectedCategory={setSelectedCategory}
+        onPlayGame={startPlay}
+        onNavigateToWallet={goWallet}
+      />
+    </Suspense>
   );
 }
 
 export function ScratchRoute() {
-  return <ScratchPage />;
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <ScratchPage />
+    </Suspense>
+  );
 }
 
 export function LeaderboardRoute() {
-  return <LeaderboardPage />;
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <LeaderboardPage />
+    </Suspense>
+  );
 }
 
 export function WalletRoute() {
@@ -70,17 +90,23 @@ export function WalletRoute() {
   if (!authToken || user?.role !== 'student') {
     return <Navigate to={paths.home} replace />;
   }
-  return <WalletPage />;
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <WalletPage />
+    </Suspense>
+  );
 }
 
 export function ProfileRoute() {
   const { games, startPlay, goWallet } = useAppData();
   return (
-    <ProfilePage
-      games={games}
-      onPlayGame={startPlay}
-      onNavigateToWallet={goWallet}
-    />
+    <Suspense fallback={<RouteLoading />}>
+      <ProfilePage
+        games={games}
+        onPlayGame={startPlay}
+        onNavigateToWallet={goWallet}
+      />
+    </Suspense>
   );
 }
 
@@ -89,5 +115,9 @@ export function StudioRoute() {
   const { games, refreshGames } = useAppData();
   const allowed = Boolean(authToken && user && ['admin', 'teacher', 'creator'].includes(user.role));
   if (!allowed) return <Navigate to={paths.home} replace />;
-  return <AdminPage games={games} onRefreshGames={refreshGames} />;
+  return (
+    <Suspense fallback={<RouteLoading />}>
+      <AdminPage games={games} onRefreshGames={refreshGames} />
+    </Suspense>
+  );
 }
