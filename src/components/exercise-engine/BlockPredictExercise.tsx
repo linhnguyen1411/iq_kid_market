@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { 
   Eye, CheckCircle2, XCircle, Award, 
-  Sparkles, ArrowRight, BrainCircuit, Play, RotateCcw 
+  Sparkles, ArrowRight, BrainCircuit, Play, RotateCcw, AlertTriangle 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Mascot, PixelIcon } from '@ngochoinct/ui-builder';
 import { playSynthSound } from '../game-engines/soundUtils';
 
 export interface BlockPredictExerciseProps {
@@ -37,17 +38,17 @@ export default function BlockPredictExercise({
 
   const script: string[] = Array.isArray(sceneData.script)
     ? sceneData.script
-    : ['Khi bấm cờ xanh ⛳', 'Di chuyển 10 bước ➡️', 'Di chuyển 10 bước ➡️', 'Quay phải 90° ↪️'];
+    : ['Khi bấm cờ xanh', 'Di chuyển 10 bước', 'Di chuyển 10 bước', 'Quay phải 90°'];
 
   const correctAnswer = String(sceneData.answer || lesson.target_block_sequence || 'A').trim().toLowerCase();
 
   const options: Array<{ code: string; label: string }> = Array.isArray(sceneData.options)
     ? sceneData.options.map((opt: any) => (typeof opt === 'string' ? { code: opt, label: opt } : opt))
     : [
-        { code: 'x20_down', label: 'Tọa độ X = 20 và hướng mặt nhìn xuống dưới ⬇️' },
-        { code: 'x10_right', label: 'Tọa độ X = 10 và hướng mặt nhìn sang phải ➡️' },
-        { code: 'x20_up', label: 'Tọa độ X = 20 và hướng mặt nhìn lên trên ⬆️' },
-        { code: 'x0_left', label: 'Tọa độ X = 0 và hướng mặt nhìn sang trái ⬅️' },
+        { code: 'x20_down', label: 'Tọa độ X = 20 và hướng mặt nhìn xuống dưới' },
+        { code: 'x10_right', label: 'Tọa độ X = 10 và hướng mặt nhìn sang phải' },
+        { code: 'x20_up', label: 'Tọa độ X = 20 và hướng mặt nhìn lên trên' },
+        { code: 'x0_left', label: 'Tọa độ X = 0 và hướng mặt nhìn sang trái' },
       ];
 
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
@@ -104,9 +105,10 @@ export default function BlockPredictExercise({
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5"
           >
-            ↩️ Trở Lại
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Trở lại</span>
           </button>
           <div>
             <span className="text-[10px] font-bold text-violet-600 uppercase tracking-wider flex items-center gap-1">
@@ -129,7 +131,7 @@ export default function BlockPredictExercise({
         {/* Left Column: The Code Script */}
         <div className="lg:col-span-5 bg-slate-900 rounded-3xl p-5 border-4 border-slate-800 text-white">
           <h4 className="text-xs font-mono font-bold uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-1.5">
-            <span>📜 ĐOẠN KỊCH BẢN SCRATCH</span>
+            <span>ĐOẠN KỊCH BẢN SCRATCH</span>
           </h4>
 
           <div className="space-y-2 py-2">
@@ -156,7 +158,7 @@ export default function BlockPredictExercise({
           </div>
 
           <div className="mt-4 p-3 bg-slate-950 border border-slate-800 rounded-xl text-center text-xs text-slate-400">
-            {isSimulating ? '🚀 Đang lần vết từng dòng lệnh…' : 'Đọc kỹ từng bước lệnh từ trên xuống dưới'}
+            {isSimulating ? 'Đang lần vết từng dòng lệnh...' : 'Đọc kỹ từng bước lệnh từ trên xuống dưới'}
           </div>
         </div>
 
@@ -164,7 +166,7 @@ export default function BlockPredictExercise({
         <div className="lg:col-span-7 flex flex-col gap-4">
           <div className="bg-violet-50/70 border border-violet-200 rounded-2xl p-5">
             <h4 className="text-xs font-black text-violet-900 uppercase tracking-wider mb-1">
-              🔮 CÂU HỎI DỰ ĐOÁN:
+              CÂU HỎI DỰ ĐOÁN:
             </h4>
             <p className="text-xs md:text-sm font-bold text-slate-800 leading-relaxed">
               {lesson.content || 'Sau khi thực thi kịch bản trên, kết quả cuối cùng sẽ là gì?'}
@@ -211,17 +213,20 @@ export default function BlockPredictExercise({
             })}
           </div>
 
-          {/* Feedback & Explanation */}
+          {/* Feedback & Explanation with Mascot */}
           {isVerified && (
-            <div className={`p-4 rounded-2xl border text-xs leading-relaxed ${
+            <div className={`p-4 rounded-2xl border text-xs leading-relaxed flex items-center gap-4 ${
               isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
             }`}>
-              <p className="font-bold mb-1">
-                {isCorrect ? '🎉 DỰ ĐOÁN XUẤT SẮC!' : '⚠️ CHƯA KHỚP VỚI HÀNH VI CỦA KỊCH BẢN!'}
-              </p>
-              <p>
-                {sceneData.explanation || (isCorrect ? 'Bạn đã phân tích chính xác từng bước thực thi của máy tính!' : 'Hãy lần vết lại từng khối lệnh theo thứ tự nhé!')}
-              </p>
+              <Mascot pose={isCorrect ? 'celebrate' : 'cry'} size={56} className="shrink-0" />
+              <div>
+                <p className="font-bold mb-1 text-sm">
+                  {isCorrect ? 'DỰ ĐOÁN XUẤT SẮC!' : 'CHƯA KHỚP VỚI HÀNH VI CỦA KỊCH BẢN!'}
+                </p>
+                <p>
+                  {sceneData.explanation || (isCorrect ? 'Bạn đã phân tích chính xác từng bước thực thi của máy tính!' : 'Hãy lần vết lại từng khối lệnh theo thứ tự nhé!')}
+                </p>
+              </div>
             </div>
           )}
 
@@ -234,7 +239,7 @@ export default function BlockPredictExercise({
               className="w-full py-3.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-95 text-white font-black text-xs md:text-sm rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
             >
               <Play className="w-4 h-4 fill-white" />
-              <span>{isSimulating ? 'Đang Chạy Mô Phỏng…' : 'CHẠY MÔ PHỎNG & ĐỐI CHIẾU DỰ ĐOÁN 🎯'}</span>
+              <span>{isSimulating ? 'Đang Chạy Mô Phỏng...' : 'CHẠY MÔ PHỎNG & ĐỐI CHIẾU DỰ ĐOÁN'}</span>
             </button>
           ) : (
             <button
@@ -243,7 +248,7 @@ export default function BlockPredictExercise({
               className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs md:text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
             >
               <Award className="w-5 h-5" />
-              <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH 🎉</span>
+              <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH</span>
             </button>
           )}
         </div>

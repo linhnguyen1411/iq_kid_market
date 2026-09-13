@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ScratchStageProps } from './stage-modules/types';
+import { PixelBackground } from '@ngochoinct/ui-builder/react';
 import {
   STAGE_WIDTH,
   STAGE_HEIGHT,
@@ -31,6 +32,7 @@ import {
 
 
 import { MAP_PRESETS } from './stage-modules/presets';
+import { PIXEL_STAGES } from './stage-modules/presets/pixelStages';
 import StageToolbar from './stage-modules/components/StageToolbar';
 import StageCanvasGrid from './stage-modules/components/StageCanvasGrid';
 import StageLayers from './stage-modules/components/StageLayers';
@@ -56,17 +58,45 @@ export default function ScratchStage({
   onReset,
   onSpriteClick,
   onCelebrate,
+  onSpritePositionChange,
   showGrid = false,
   onToggleGrid,
   mapMode = 'natural',
   onMapModeChange,
   presetIndex = 0,
   onSelectPreset,
+  selectedStageId,
+  onSelectStageId,
+  selectedBackground,
+  onSelectBackground,
+  onSelectStage,
   decorations,
   toastMessage,
   triggerCelebrate,
 }: ScratchStageProps) {
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Kéo thả Chú Khỉ Mascot để thay đổi vị trí xuất phát tùy ý
+  const [isDraggingSprite, setIsDraggingSprite] = useState(false);
+  const isDraggingSpriteRef = useRef(false);
+  const dragStartRef = useRef<{
+    startX: number;
+    startY: number;
+    initialSpriteX: number;
+    initialSpriteY: number;
+    moved: boolean;
+    active: boolean;
+    pointerId: number;
+  }>({
+    startX: 0,
+    startY: 0,
+    initialSpriteX: 0,
+    initialSpriteY: 0,
+    moved: false,
+    active: false,
+    pointerId: -1,
+  });
+  const justDraggedRef = useRef(false);
 
   // Kích thước thực tế của Sân Khấu để render tràn viền 100% không còn vệt đen ở 2 bên
   const [stageDimensions, setStageDimensions] = useState({ width: STAGE_WIDTH, height: STAGE_HEIGHT });
@@ -91,16 +121,20 @@ export default function ScratchStage({
     return () => observer.disconnect();
   }, []);
 
-  // Preset, layout & decorations hiện tại
+  // Preset, layout, stage & decorations hiện tại
   const activePreset = MAP_PRESETS[presetIndex] || MAP_PRESETS[0];
-  const activeLayout = mapMode === 'empty' ? EMPTY_LAYOUT : activePreset.layout;
-  const activeDecorations = mapMode === 'empty' ? [] : (decorations || activePreset.decorations);
+  const currentStage = PIXEL_STAGES.find((s) => s.id === selectedStageId);
+  const currentBg = selectedBackground || currentStage?.backgroundName || activePreset.backgroundName || 'bg-01-skyday';
+  const currentStageName = currentStage?.name || activePreset.name;
+
+  const isModeEmpty = mapMode === 'empty' || mapMode === 'backdrop';
+  const activeLayout = isModeEmpty ? EMPTY_LAYOUT : activePreset.layout;
+  const activeDecorations = (decorations && decorations.length > 0) ? decorations : (isModeEmpty ? [] : activePreset.decorations);
 
   // 1. Tọa độ World mục tiêu (Spawn tại Row 20, Col 25)
   const spawnWorldX = SPAWN_WORLD_COL * TILE_SIZE + TILE_SIZE / 2;
   const spawnWorldY = SPAWN_WORLD_ROW * TILE_SIZE + TILE_SIZE / 2;
 
-  const isModeEmpty = mapMode === 'empty';
   const rawTargetWorldX = sprite.worldX ?? (spawnWorldX + sprite.x * TILE_SIZE);
   const rawTargetWorldY = sprite.worldY ?? (spawnWorldY - sprite.y * TILE_SIZE);
   const targetWorldX = isModeEmpty ? rawTargetWorldX : Math.max(MIN_PLAYER_WORLD_X, Math.min(MAX_PLAYER_WORLD_X, rawTargetWorldX));
@@ -134,6 +168,42 @@ export default function ScratchStage({
     let animId: number;
 
     const updateLoop = () => {
+      // Khi đang được kéo thả (Drag): Cập nhật vị trí tức thời, không kích hoạt hoạt cảnh bước chân
+      if (isDraggingSpriteRef.current) {
+        const curPlayer = playerRenderPosRef.current;
+        curPlayer.x = isModeEmpty ? sprite.x : targetWorldX;
+        curPlayer.y = isModeEmpty ? sprite.y : targetWorldY;
+        setRenderedPlayerPos({ x: curPlayer.x, y: curPlayer.y });
+        setIsMoving(false);
+        animId = requestAnimationFrame(updateLoop);
+        return;
+      }
+
+      // Ở chế độ Scratch Backdrop: Tọa độ là Scratch X, Y trực tiếp, camera cố định ở tâm
+      if (isModeEmpty) {
+        const curPlayer = playerRenderPosRef.current;
+        const dx = sprite.x - curPlayer.x;
+        const dy = sprite.y - curPlayer.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > 0.05) {
+          walkDistanceRef.current += dist;
+          const nextFrame = Math.floor(walkDistanceRef.current / 8.0) % 8;
+          setWalkFrameIndex(nextFrame);
+          setIsMoving(true);
+          lastFacingRef.current = currentFacing;
+        } else if (!isRunning) {
+          setIsMoving(false);
+        }
+
+        curPlayer.x = sprite.x;
+        curPlayer.y = sprite.y;
+        setRenderedPlayerPos({ x: sprite.x, y: sprite.y });
+        setCamPos({ x: 0, y: 0 });
+        animId = requestAnimationFrame(updateLoop);
+        return;
+      }
+
       const curPlayer = playerRenderPosRef.current;
       const dx = targetWorldX - curPlayer.x;
       const dy = targetWorldY - curPlayer.y;
@@ -190,32 +260,30 @@ export default function ScratchStage({
       else if (curPlayer.y - curCam.y < -MAX_LEASH_Y) curCam.y = curPlayer.y + MAX_LEASH_Y;
 
       // KHÓA MÀN HÌNH (Camera Clamp) & VIEWPORT SAFE CLAMP: Chỉ áp dụng cho Natural map
-      if (!isModeEmpty) {
-        // Kích thước thực tế viewport sân khấu
-        const curStageW = stageDimensionsRef.current.width;
-        const curStageH = stageDimensionsRef.current.height;
-        const halfW = curStageW / 2;
-        const halfH = curStageH / 2;
+      // Kích thước thực tế viewport sân khấu
+      const curStageW = stageDimensionsRef.current.width;
+      const curStageH = stageDimensionsRef.current.height;
+      const halfW = curStageW / 2;
+      const halfH = curStageH / 2;
 
-        // Giới hạn Camera động thích ứng theo kích thước thực tế sân khấu
-        const dynamicMinCamX = Math.min(halfW, halfW - CAMERA_PEEK_MARGIN_X);
-        const dynamicMaxCamX = Math.max(halfW, WORLD_WIDTH_PX - halfW + CAMERA_PEEK_MARGIN_X);
-        const dynamicMinCamY = Math.min(halfH, halfH - CAMERA_PEEK_MARGIN_Y);
-        const dynamicMaxCamY = Math.max(halfH, WORLD_HEIGHT_PX - halfH + CAMERA_PEEK_MARGIN_Y);
+      // Giới hạn Camera động thích ứng theo kích thước thực tế sân khấu
+      const dynamicMinCamX = Math.min(halfW, halfW - CAMERA_PEEK_MARGIN_X);
+      const dynamicMaxCamX = Math.max(halfW, WORLD_WIDTH_PX - halfW + CAMERA_PEEK_MARGIN_X);
+      const dynamicMinCamY = Math.min(halfH, halfH - CAMERA_PEEK_MARGIN_Y);
+      const dynamicMaxCamY = Math.max(halfH, WORLD_HEIGHT_PX - halfH + CAMERA_PEEK_MARGIN_Y);
 
-        // Chỉ cho phép hé tối đa 32px (1 ô tile) xung quanh bản đồ chính
-        curCam.x = Math.max(dynamicMinCamX, Math.min(dynamicMaxCamX, curCam.x));
-        curCam.y = Math.max(dynamicMinCamY, Math.min(dynamicMaxCamY, curCam.y));
+      // Chỉ cho phép hé tối đa 32px (1 ô tile) xung quanh bản đồ chính
+      curCam.x = Math.max(dynamicMinCamX, Math.min(dynamicMaxCamX, curCam.x));
+      curCam.y = Math.max(dynamicMinCamY, Math.min(dynamicMaxCamY, curCam.y));
 
-        // Khi camera đã chạm kịch biên màn hình, nhân vật vẫn phải nằm cách mép màn hình ít nhất VIEWPORT_SAFE_BORDER
-        const minSafeScreenX = curCam.x - halfW + VIEWPORT_SAFE_BORDER_X;
-        const maxSafeScreenX = curCam.x + halfW - VIEWPORT_SAFE_BORDER_X;
-        const minSafeScreenY = curCam.y - halfH + VIEWPORT_SAFE_BORDER_Y;
-        const maxSafeScreenY = curCam.y + halfH - VIEWPORT_SAFE_BORDER_Y;
+      // Khi camera đã chạm kịch biên màn hình, nhân vật vẫn phải nằm cách mép màn hình ít nhất VIEWPORT_SAFE_BORDER
+      const minSafeScreenX = curCam.x - halfW + VIEWPORT_SAFE_BORDER_X;
+      const maxSafeScreenX = curCam.x + halfW - VIEWPORT_SAFE_BORDER_X;
+      const minSafeScreenY = curCam.y - halfH + VIEWPORT_SAFE_BORDER_Y;
+      const maxSafeScreenY = curCam.y + halfH - VIEWPORT_SAFE_BORDER_Y;
 
-        curPlayer.x = Math.max(minSafeScreenX, Math.min(maxSafeScreenX, curPlayer.x));
-        curPlayer.y = Math.max(minSafeScreenY, Math.min(maxSafeScreenY, curPlayer.y));
-      }
+      curPlayer.x = Math.max(minSafeScreenX, Math.min(maxSafeScreenX, curPlayer.x));
+      curPlayer.y = Math.max(minSafeScreenY, Math.min(maxSafeScreenY, curPlayer.y));
 
       setCamPos({ x: curCam.x, y: curCam.y });
       setRenderedPlayerPos({ x: curPlayer.x, y: curPlayer.y });
@@ -225,7 +293,7 @@ export default function ScratchStage({
 
     animId = requestAnimationFrame(updateLoop);
     return () => cancelAnimationFrame(animId);
-  }, [targetWorldX, targetWorldY, currentFacing, isModeEmpty]);
+  }, [targetWorldX, targetWorldY, currentFacing, isModeEmpty, sprite.x, sprite.y, isRunning]);
 
 
   // Hoạt cảnh Celebrate: tổng thời lượng 2.5 giây (trong khoảng 2 - 3 giây)
@@ -327,13 +395,16 @@ export default function ScratchStage({
   }, [isRunning]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('button')) return;
+    if (isModeEmpty) return; // Sân khấu Scratch cố định, không kích hoạt kéo pan chuột
+    if (isDraggingSpriteRef.current) return;
+    if ((e.target as HTMLElement).closest('button, [data-sprite]')) return;
     e.preventDefault();
     setIsPanning(true);
     panStartRef.current = { mx: e.clientX, my: e.clientY, px: pan.x, py: pan.y };
-  }, [pan]);
+  }, [pan, isModeEmpty]);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    if (isModeEmpty) return;
     if (!isPanning) return;
     const dx = e.clientX - panStartRef.current.mx;
     const dy = e.clientY - panStartRef.current.my;
@@ -342,7 +413,7 @@ export default function ScratchStage({
     const newPanX = Math.max(-MAX_PAN, Math.min(MAX_PAN, panStartRef.current.px + dx));
     const newPanY = Math.max(-MAX_PAN, Math.min(MAX_PAN, panStartRef.current.py + dy));
     setPan({ x: newPanX, y: newPanY });
-  }, [isPanning]);
+  }, [isPanning, isModeEmpty]);
 
   const handleMouseUp = useCallback(() => {
     setIsPanning(false);
@@ -350,8 +421,8 @@ export default function ScratchStage({
 
   const handleResetCamera = useCallback(() => {
     setPan({ x: 0, y: 0 });
-    const safeCamX = isModeEmpty ? targetWorldX : Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, targetWorldX));
-    const safeCamY = isModeEmpty ? targetWorldY : Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, targetWorldY));
+    const safeCamX = isModeEmpty ? 0 : Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, targetWorldX));
+    const safeCamY = isModeEmpty ? 0 : Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, targetWorldY));
     camRef.current = { x: safeCamX, y: safeCamY };
     playerRenderPosRef.current = { x: targetWorldX, y: targetWorldY };
     setCamPos({ x: safeCamX, y: safeCamY });
@@ -370,15 +441,120 @@ export default function ScratchStage({
 
   // Giới hạn camera trong thế giới để luôn hiển thị đầy đủ bản đồ, không bao giờ lộ viền đen
   const effectiveCamX = isModeEmpty
-    ? rawCamX
+    ? 0
     : Math.max(halfW, Math.min(WORLD_WIDTH_PX - halfW, rawCamX));
   const effectiveCamY = isModeEmpty
-    ? rawCamY
+    ? 0
     : Math.max(halfH, Math.min(WORLD_HEIGHT_PX - halfH, rawCamY));
 
   // Tọa độ làm tròn cho Canvas Grid
-  const renderCamX = Math.round(spawnWorldX - effectiveCamX);
-  const renderCamY = Math.round(spawnWorldY - effectiveCamY);
+  const renderCamX = isModeEmpty ? 0 : Math.round(spawnWorldX - effectiveCamX);
+  const renderCamY = isModeEmpty ? 0 : Math.round(spawnWorldY - effectiveCamY);
+
+  // Xử lý kéo thả nhân vật Mascot để đặt vị trí xuất phát tùy ý
+  const handleSpritePointerDown = useCallback((e: React.PointerEvent) => {
+    if (isRunning) return;
+    if (e.button !== 0) return;
+    e.stopPropagation();
+
+    const target = e.currentTarget as HTMLElement;
+    try {
+      target.setPointerCapture(e.pointerId);
+    } catch {}
+
+    dragStartRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      initialSpriteX: sprite.x,
+      initialSpriteY: sprite.y,
+      moved: false,
+      active: true,
+      pointerId: e.pointerId,
+    };
+  }, [isRunning, sprite.x, sprite.y]);
+
+  const handleSpritePointerMove = useCallback((e: React.PointerEvent) => {
+    if (!dragStartRef.current.active) return;
+    e.stopPropagation();
+
+    const dx = e.clientX - dragStartRef.current.startX;
+    const dy = e.clientY - dragStartRef.current.startY;
+
+    if (!dragStartRef.current.moved) {
+      if (Math.hypot(dx, dy) >= 4) {
+        dragStartRef.current.moved = true;
+        isDraggingSpriteRef.current = true;
+        setIsDraggingSprite(true);
+      }
+    }
+
+    if (!dragStartRef.current.moved) return;
+    if (!stageContainerRef.current) return;
+
+    const rect = stageContainerRef.current.getBoundingClientRect();
+    const curW = stageDimensionsRef.current.width || rect.width;
+    const curH = stageDimensionsRef.current.height || rect.height;
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+    const centerX = curW / 2;
+    const centerY = curH / 2;
+
+    if (isModeEmpty) {
+      const scaleX = curW / 480;
+      const scaleY = curH / 360;
+      const scratchX = Math.round((mouseX - centerX) / scaleX);
+      const scratchY = Math.round((centerY - mouseY) / scaleY);
+
+      const clampedX = Math.max(-230, Math.min(230, scratchX));
+      const clampedY = Math.max(-170, Math.min(170, scratchY));
+
+      playerRenderPosRef.current = { x: clampedX, y: clampedY };
+      setRenderedPlayerPos({ x: clampedX, y: clampedY });
+
+      if (onSpritePositionChange) {
+        onSpritePositionChange(clampedX, clampedY);
+      }
+    } else {
+      const targetX = mouseX - centerX + effectiveCamX;
+      const targetY = mouseY - centerY + effectiveCamY;
+
+      const clampedWorldX = Math.max(MIN_PLAYER_WORLD_X, Math.min(MAX_PLAYER_WORLD_X, targetX));
+      const clampedWorldY = Math.max(MIN_PLAYER_WORLD_Y, Math.min(MAX_PLAYER_WORLD_Y, targetY));
+
+      const relativeX = Math.round((clampedWorldX - spawnWorldX) / TILE_SIZE);
+      const relativeY = Math.round((spawnWorldY - clampedWorldY) / TILE_SIZE);
+
+      playerRenderPosRef.current = { x: clampedWorldX, y: clampedWorldY };
+      setRenderedPlayerPos({ x: clampedWorldX, y: clampedWorldY });
+
+      if (onSpritePositionChange) {
+        onSpritePositionChange(relativeX, relativeY, clampedWorldX, clampedWorldY);
+      }
+    }
+  }, [isModeEmpty, effectiveCamX, effectiveCamY, spawnWorldX, spawnWorldY, onSpritePositionChange]);
+
+  const handleSpritePointerUp = useCallback((e: React.PointerEvent) => {
+    if (!dragStartRef.current.active) return;
+    e.stopPropagation();
+
+    const target = e.currentTarget as HTMLElement;
+    try {
+      target.releasePointerCapture(e.pointerId);
+    } catch {}
+
+    const wasMoved = dragStartRef.current.moved;
+    dragStartRef.current.active = false;
+    isDraggingSpriteRef.current = false;
+    setIsDraggingSprite(false);
+
+    if (wasMoved) {
+      justDraggedRef.current = true;
+      playSynthSound('click');
+      setTimeout(() => {
+        justDraggedRef.current = false;
+      }, 150);
+    }
+  }, []);
 
   return (
     <div className="flex flex-col bg-[#111827] rounded-3xl p-3 md:p-4 border border-slate-800 shadow-2xl text-white">
@@ -393,6 +569,9 @@ export default function ScratchStage({
         onMapModeChange={onMapModeChange}
         presetIndex={presetIndex}
         onSelectPreset={onSelectPreset}
+        currentStageId={selectedStageId}
+        currentStageName={currentStageName}
+        onSelectStage={onSelectStage}
         showGrid={showGrid}
         onToggleGrid={onToggleGrid}
         onReset={onReset}
@@ -403,12 +582,22 @@ export default function ScratchStage({
       <div
         ref={stageContainerRef}
         className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border-2 border-slate-700/80 shadow-inner select-none bg-slate-950"
-        style={{ cursor: isPanning ? 'grabbing' : 'default' }}
+        style={{ cursor: isPanning ? 'grabbing' : isDraggingSprite ? 'grabbing' : 'default' }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
       >
+        {/* Nền Pixel Background chuẩn theo chế độ map */}
+        <div className="absolute inset-0 pointer-events-none z-0">
+          <PixelBackground
+            name={currentBg}
+            fit="cover"
+            style={{ width: '100%', height: '100%', imageRendering: 'pixelated' }}
+            overlay={mapMode === 'backdrop' ? undefined : (mapMode === 'empty' ? 'rgba(15, 23, 42, 0.45)' : undefined)}
+          />
+        </div>
+
         <div
           style={{
             position: 'absolute',
@@ -435,18 +624,24 @@ export default function ScratchStage({
             activeDecorations={activeDecorations}
             mapMode={mapMode}
             onSpriteClick={() => {
+              if (justDraggedRef.current) return;
               handleCelebrate();
               if (onSpriteClick) onSpriteClick();
             }}
+            onSpritePointerDown={handleSpritePointerDown}
+            onSpritePointerMove={handleSpritePointerMove}
+            onSpritePointerUp={handleSpritePointerUp}
+            isDragging={isDraggingSprite}
           />
 
-          {/* Lưới Canvas Overlay 1x1 */}
+          {/* Lưới Canvas Overlay Scratch / RPG */}
           <StageCanvasGrid
             stageWidth={stageDimensions.width}
             stageHeight={stageDimensions.height}
             showGrid={showGrid}
             renderCamX={renderCamX}
             renderCamY={renderCamY}
+            mapMode={mapMode}
           />
         </div>
       </div>

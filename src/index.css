@@ -1,9 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Plus+Jakarta+Sans:wght@300..800&family=JetBrains+Mono:wght@400;500;700&family=VT323&display=swap');
 @import "tailwindcss";
 
 @font-face {
   font-family: "PixelVN";
-  src: url("/assets/fonts/PixelVN_16.ttf") format("truetype");
+  src: url("@ngochoinct/ui-builder/assets/fonts/PixelVN_16.ttf") format("truetype"),
+       url("/assets/fonts/PixelVN_16.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -11,7 +11,8 @@
 
 @font-face {
   font-family: "PixelVN";
-  src: url("/assets/fonts/PixelVN_24.ttf") format("truetype");
+  src: url("@ngochoinct/ui-builder/assets/fonts/PixelVN_24.ttf") format("truetype"),
+       url("/assets/fonts/PixelVN_24.ttf") format("truetype");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -19,7 +20,8 @@
 
 @font-face {
   font-family: "PixelVN16";
-  src: url("/assets/fonts/PixelVN_16.ttf") format("truetype");
+  src: url("@ngochoinct/ui-builder/assets/fonts/PixelVN_16.ttf") format("truetype"),
+       url("/assets/fonts/PixelVN_16.ttf") format("truetype");
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -27,7 +29,17 @@
 
 @font-face {
   font-family: "PixelVN24";
-  src: url("/assets/fonts/PixelVN_24.ttf") format("truetype");
+  src: url("@ngochoinct/ui-builder/assets/fonts/PixelVN_24.ttf") format("truetype"),
+       url("/assets/fonts/PixelVN_24.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "PixelVN8";
+  src: url("@ngochoinct/ui-builder/assets/fonts/PixelVN_8x8.ttf") format("truetype"),
+       url("/assets/fonts/PixelVN_8x8.ttf") format("truetype");
   font-weight: normal;
   font-style: normal;
   font-display: swap;

@@ -246,6 +246,36 @@ export const ScratchPage: React.FC = () => {
     return c.course_type === 'scratch_studio';
   });
 
+  const renderCourseThumbnail = (course: ScratchCourse) => {
+    const thumb = course.thumbnail;
+    const isUrl = thumb && (thumb.startsWith('http://') || thumb.startsWith('https://') || thumb.startsWith('/'));
+    if (isUrl) {
+      return (
+        <img
+          src={thumb}
+          alt={course.title}
+          className="w-8 h-8 object-contain"
+          onError={(e) => {
+            (e.currentTarget as HTMLElement).style.display = 'none';
+          }}
+        />
+      );
+    }
+    if (course.id === 'sc1' || course.title.includes('Tinh Vân') || course.title.includes('Vũ trụ')) {
+      return <Mascot pose="superhero" size={36} />;
+    }
+    if (course.id === 'sc2' || course.title.includes('Mê Cung')) {
+      return <PixelIcon name="brain-pink" size={32} />;
+    }
+    if (course.id === 'sc3' || course.title.includes('Khối Lệnh')) {
+      return <PixelIcon name="trophy-gold" size={32} />;
+    }
+    if (course.id === 'sc4' || course.title.includes('Scratch Studio') || course.course_type === 'scratch_studio') {
+      return <Mascot pose="laptop" size={36} />;
+    }
+    return <PixelIcon name="book-open" size={32} />;
+  };
+
   const getEngineBadge = (engineType?: string) => {
     switch (engineType) {
       case 'scratch_studio':
@@ -465,11 +495,7 @@ export const ScratchPage: React.FC = () => {
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-2xl bg-indigo-50 flex items-center justify-center border border-indigo-100 p-1 shrink-0">
-                      {course.thumbnail && course.thumbnail.length > 2 ? (
-                        <img src={course.thumbnail} alt="" className="w-8 h-8 object-contain" />
-                      ) : (
-                        <PixelIcon name="brain-pink" size={32} />
-                      )}
+                      {renderCourseThumbnail(course)}
                     </div>
                     <div>
                       <h3 className="text-base font-black text-slate-800">{course.title}</h3>
@@ -802,11 +828,7 @@ export const ScratchPage: React.FC = () => {
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-100">
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-2xl bg-orange-50 flex items-center justify-center border border-orange-100 p-1 shrink-0">
-                        {course.thumbnail && course.thumbnail.length > 2 ? (
-                          <img src={course.thumbnail} alt="" className="w-8 h-8 object-contain" />
-                        ) : (
-                          <PixelIcon name="book-open" size={30} />
-                        )}
+                        {renderCourseThumbnail(course)}
                       </div>
                       <div>
                         <h3 className="text-base font-black text-slate-800">{course.title}</h3>

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { 
   HelpCircle, CheckCircle2, XCircle, Award, 
-  Sparkles, ArrowRight, BrainCircuit 
+  Sparkles, ArrowRight, ArrowLeft, BrainCircuit 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Mascot, PixelIcon } from '@ngochoinct/ui-builder/react';
 import { playSynthSound } from '../game-engines/soundUtils';
 
 export interface BlockQuizExerciseProps {
@@ -56,10 +57,10 @@ export default function BlockQuizExercise({
       });
     }
     return [
-      { code: 'move_10_steps', label: 'Di chuyển 10 bước ➡️', blockCategory: 'motion' },
-      { code: 'turn_right_15', label: 'Quay phải 15 độ ↪️', blockCategory: 'motion' },
-      { code: 'say_hello', label: 'Nói "Xin chào!" trong 2 giây 💬', blockCategory: 'looks' },
-      { code: 'play_sound_meow', label: 'Phát âm thanh vui nhộn 🐒🎶', blockCategory: 'sound' },
+      { code: 'move_10_steps', label: 'Di chuyển 10 bước', blockCategory: 'motion' },
+      { code: 'turn_right_15', label: 'Quay phải 15 độ', blockCategory: 'motion' },
+      { code: 'say_hello', label: 'Nói "Xin chào!" trong 2 giây', blockCategory: 'looks' },
+      { code: 'play_sound_meow', label: 'Phát âm thanh vui nhộn', blockCategory: 'sound' },
     ];
   })();
 
@@ -118,9 +119,10 @@ export default function BlockQuizExercise({
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5"
           >
-            ↩️ Trở Lại
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Trở Lại</span>
           </button>
           <div>
             <span className="text-[10px] font-bold text-sky-600 uppercase tracking-wider flex items-center gap-1">
@@ -139,63 +141,49 @@ export default function BlockQuizExercise({
       </div>
 
       {/* Question Prompt */}
-      <div className="bg-sky-50/70 border border-sky-200 rounded-2xl p-5 mb-6">
-        <h4 className="text-xs font-black text-sky-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-          <HelpCircle className="w-4 h-4 text-sky-600" />
-          <span>CÂU HỎI THỬ THÁCH:</span>
+      <div className="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 mb-6">
+        <h4 className="text-xs font-black text-sky-900 uppercase tracking-wider mb-1">
+          CÂU HỎI TRẮC NGHIỆM
         </h4>
-        <p className="text-sm md:text-base font-bold text-slate-800 leading-relaxed">
-          {lesson.content || 'Khối lệnh nào dưới đây thực hiện đúng nhiệm vụ được yêu cầu?'}
+        <p className="text-sm font-bold text-slate-800 leading-relaxed">
+          {lesson.content || 'Hãy chọn khối lệnh tương ứng để hoàn thành hành vi mong muốn bên dưới:'}
         </p>
-
-        {/* Optional code snippet illustration */}
-        {sceneData.code_snippet && Array.isArray(sceneData.code_snippet) && (
-          <div className="mt-4 p-4 bg-slate-900 rounded-xl max-w-md border border-slate-800 space-y-1.5">
-            <span className="text-[10px] font-mono text-slate-400 block uppercase mb-1">Đoạn mã kịch bản:</span>
-            {sceneData.code_snippet.map((snippet: string, idx: number) => (
-              <div key={idx} className="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-mono font-bold shadow-xs">
-                {snippet}
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* Options List */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+      {/* Code Options Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
         {options.map((opt, idx) => {
           const isSelected = selectedChoice === opt.code;
-          const showSuccess = isSubmitted && isCorrect && isSelected;
-          const showError = isSubmitted && !isCorrect && isSelected;
+          const isRightAnswer = isSubmitted && opt.code.trim().toLowerCase() === correctAnswer.trim().toLowerCase();
+          const isWrongChosen = isSubmitted && isSelected && !isRightAnswer;
 
           return (
             <button
-              key={opt.code}
+              key={opt.code + idx}
               type="button"
+              disabled={isSubmitted && isCorrect}
               onClick={() => handleSelectChoice(opt.code)}
-              className={`p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center justify-between shadow-xs ${
-                showSuccess
-                  ? 'bg-emerald-50 border-emerald-500 text-emerald-900 ring-4 ring-emerald-100'
-                  : showError
-                  ? 'bg-rose-50 border-rose-500 text-rose-900 animate-shake'
+              className={`p-4 rounded-2xl border-2 text-left font-bold text-xs sm:text-sm flex items-center justify-between transition-all cursor-pointer shadow-xs active:scale-98 ${
+                isRightAnswer
+                  ? 'bg-emerald-500 border-emerald-600 text-white ring-2 ring-emerald-300'
+                  : isWrongChosen
+                  ? 'bg-rose-500 border-rose-600 text-white'
                   : isSelected
-                  ? 'border-indigo-600 bg-indigo-50/50 shadow-md scale-101'
-                  : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-slate-50'
+                  ? 'bg-indigo-50 border-indigo-500 text-indigo-900 ring-2 ring-indigo-200'
+                  : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
               }`}
             >
               <div className="flex items-center gap-3">
-                <span className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
-                  isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-mono font-black ${
+                  isSelected || isRightAnswer || isWrongChosen ? 'bg-black/20 text-white' : 'bg-slate-200 text-slate-700'
                 }`}>
                   {String.fromCharCode(65 + idx)}
                 </span>
-                <span className="text-xs md:text-sm font-bold text-slate-800">
-                  {opt.label}
-                </span>
+                <span>{opt.label}</span>
               </div>
 
-              {showSuccess && <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />}
-              {showError && <XCircle className="w-5 h-5 text-rose-600 shrink-0" />}
+              {isRightAnswer && <CheckCircle2 className="w-5 h-5 text-white" />}
+              {isWrongChosen && <XCircle className="w-5 h-5 text-white" />}
             </button>
           );
         })}
@@ -203,15 +191,18 @@ export default function BlockQuizExercise({
 
       {/* Explanation Banner when answered */}
       {isSubmitted && (
-        <div className={`p-4 rounded-2xl border mb-6 text-xs leading-relaxed ${
+        <div className={`p-4 rounded-2xl border mb-6 text-xs leading-relaxed flex items-center gap-3 ${
           isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
         }`}>
-          <p className="font-bold mb-1">
-            {isCorrect ? '🎉 CHÍNH XÁC!' : '⚠️ CHƯA ĐÚNG RỒI!'}
-          </p>
-          <p>
-            {sceneData.explanation || (isCorrect ? 'Bạn đã phân tích đúng chức năng của khối lệnh!' : 'Hãy thử lại với một phương án khác nhé!')}
-          </p>
+          <Mascot pose={isCorrect ? 'celebrate' : 'cry'} size={40} />
+          <div>
+            <p className="font-bold mb-0.5">
+              {isCorrect ? 'CHÍNH XÁC!' : 'CHƯA ĐÚNG RỒI!'}
+            </p>
+            <p>
+              {sceneData.explanation || (isCorrect ? 'Bạn đã phân tích đúng chức năng của khối lệnh!' : 'Hãy thử lại với một phương án khác nhé!')}
+            </p>
+          </div>
         </div>
       )}
 
@@ -223,7 +214,7 @@ export default function BlockQuizExercise({
           disabled={!selectedChoice}
           className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-95 text-white font-black text-xs md:text-sm rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
         >
-          <span>KIỂM TRA ĐÁP ÁN 🎯</span>
+          <span>KIỂM TRA ĐÁP ÁN</span>
         </button>
       ) : (
         <button
@@ -232,7 +223,7 @@ export default function BlockQuizExercise({
           className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs md:text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
         >
           <Award className="w-5 h-5" />
-          <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH 🎉</span>
+          <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH</span>
         </button>
       )}
     </div>

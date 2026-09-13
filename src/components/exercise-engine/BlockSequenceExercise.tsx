@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Play, RotateCcw, Plus, Trash2, ArrowRight, 
+  Play, RotateCcw, Plus, Trash2, ArrowRight, ArrowLeft,
   Award, BrainCircuit, Flag, Sparkles, CheckCircle2, ChevronUp, ChevronDown 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Mascot, PixelIcon } from '@ngochoinct/ui-builder/react';
 import { playSynthSound } from '../game-engines/soundUtils';
 
 export interface BlockSequenceExerciseProps {
@@ -27,18 +28,18 @@ interface BlockDefinition {
 }
 
 const DEFAULT_BLOCKS_MAP: Record<string, BlockDefinition> = {
-  when_flag: { code: 'when_flag', label: 'Khi bấm Cờ Xanh ⛳', color: 'bg-amber-500 border-amber-600', category: 'event' },
-  when_clicked: { code: 'when_clicked', label: 'Khi bấm vào Nhân Vật 🐒', color: 'bg-amber-500 border-amber-600', category: 'event' },
-  move_forward: { code: 'move_forward', label: 'Di chuyển 1 bước ➡️', color: 'bg-blue-600 border-blue-700', category: 'motion' },
-  move_10_steps: { code: 'move_10_steps', label: 'Di chuyển 10 bước ➡️', color: 'bg-blue-600 border-blue-700', category: 'motion' },
-  turn_right: { code: 'turn_right', label: 'Quay phải 90° ↪️', color: 'bg-indigo-600 border-indigo-700', category: 'motion' },
-  turn_left: { code: 'turn_left', label: 'Quay trái 90° ↩️', color: 'bg-purple-600 border-purple-700', category: 'motion' },
-  say_hello: { code: 'say_hello', label: 'Nói "Xin chào!" trong 2 giây 💬', color: 'bg-violet-600 border-violet-700', category: 'looks' },
-  say_meow: { code: 'say_meow', label: 'Phát tiếng kêu vui nhộn 🐒🎶', color: 'bg-pink-600 border-pink-700', category: 'sound' },
-  play_drum: { code: 'play_drum', label: 'Đánh trống nhịp 1 🥁', color: 'bg-pink-600 border-pink-700', category: 'sound' },
-  repeat_2: { code: 'repeat_2', label: 'Lặp lại 2 lần 🔄', color: 'bg-orange-500 border-orange-600', category: 'control' },
-  repeat_3: { code: 'repeat_3', label: 'Lặp lại 3 lần 🔄', color: 'bg-orange-500 border-orange-600', category: 'control' },
-  wait_1_sec: { code: 'wait_1_sec', label: 'Đợi 1 giây ⏳', color: 'bg-amber-600 border-amber-700', category: 'control' },
+  when_flag: { code: 'when_flag', label: 'Khi bấm Cờ Xanh', color: 'bg-amber-500 border-amber-600', category: 'event' },
+  when_clicked: { code: 'when_clicked', label: 'Khi bấm vào Nhân Vật', color: 'bg-amber-500 border-amber-600', category: 'event' },
+  move_forward: { code: 'move_forward', label: 'Di chuyển 1 bước', color: 'bg-blue-600 border-blue-700', category: 'motion' },
+  move_10_steps: { code: 'move_10_steps', label: 'Di chuyển 10 bước', color: 'bg-blue-600 border-blue-700', category: 'motion' },
+  turn_right: { code: 'turn_right', label: 'Quay phải 90°', color: 'bg-indigo-600 border-indigo-700', category: 'motion' },
+  turn_left: { code: 'turn_left', label: 'Quay trái 90°', color: 'bg-purple-600 border-purple-700', category: 'motion' },
+  say_hello: { code: 'say_hello', label: 'Nói "Xin chào!" trong 2 giây', color: 'bg-violet-600 border-violet-700', category: 'looks' },
+  say_meow: { code: 'say_meow', label: 'Phát tiếng kêu vui nhộn', color: 'bg-pink-600 border-pink-700', category: 'sound' },
+  play_drum: { code: 'play_drum', label: 'Đánh trống nhịp 1', color: 'bg-pink-600 border-pink-700', category: 'sound' },
+  repeat_2: { code: 'repeat_2', label: 'Lặp lại 2 lần', color: 'bg-orange-500 border-orange-600', category: 'control' },
+  repeat_3: { code: 'repeat_3', label: 'Lặp lại 3 lần', color: 'bg-orange-500 border-orange-600', category: 'control' },
+  wait_1_sec: { code: 'wait_1_sec', label: 'Đợi 1 giây', color: 'bg-amber-600 border-amber-700', category: 'control' },
 };
 
 export default function BlockSequenceExercise({
@@ -195,9 +196,10 @@ export default function BlockSequenceExercise({
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5"
           >
-            ↩️ Trở Lại
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Trở Lại</span>
           </button>
           <div>
             <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider flex items-center gap-1">
@@ -345,8 +347,9 @@ export default function BlockSequenceExercise({
           {/* Feedback & Actions */}
           <div className="pt-4 mt-4 border-t border-purple-100">
             {errorMessage && (
-              <div className="mb-3 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium animate-shake">
-                ⚠️ {errorMessage}
+              <div className="mb-3 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium animate-shake flex items-center gap-2">
+                <Mascot pose="cry" size={24} />
+                <span>{errorMessage}</span>
               </div>
             )}
 
@@ -358,7 +361,7 @@ export default function BlockSequenceExercise({
                 className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
               >
                 <Flag className="w-4 h-4 fill-white" />
-                <span>{isVerifying ? 'Đang Chạy Thử Nghiệm…' : 'CHẠY THỬ & KIỂM TRA THỨ TỰ ⛳'}</span>
+                <span>{isVerifying ? 'Đang Chạy Thử Nghiệm…' : 'CHẠY THỬ & KIỂM TRA THỨ TỰ'}</span>
               </button>
             ) : (
               <button
@@ -367,7 +370,7 @@ export default function BlockSequenceExercise({
                 className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
               >
                 <Award className="w-5 h-5" />
-                <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH 🎉</span>
+                <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH</span>
               </button>
             )}
           </div>

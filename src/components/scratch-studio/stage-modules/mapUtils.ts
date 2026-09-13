@@ -63,8 +63,8 @@ export function checkTileCollision(
   customDecorations: ObstacleItem[] = [],
   customLayout?: TileCode[][]
 ): { blocked: boolean; obstacleName?: string } {
-  // 1. Ở chế độ Empty: Sân phẳng tự do để học lập trình Scratch, tuyệt đối KHÔNG CÓ TƯỜNG hay vật cản!
-  if (mapMode === 'empty') {
+  // 1. Ở chế độ Backdrop / Empty: Sân phẳng tự do để học lập trình Scratch, tuyệt đối KHÔNG CÓ TƯỜNG hay vật cản!
+  if (mapMode === 'empty' || mapMode === 'backdrop') {
     return { blocked: false };
   }
 

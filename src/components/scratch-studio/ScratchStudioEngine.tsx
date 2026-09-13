@@ -4,13 +4,15 @@ import {
   Play, Square, RotateCcw, Award, Sparkles, ArrowLeft, 
   Layers, Code2, Download, Upload, CheckCircle2, Flag, 
   HelpCircle, Trash2, Maximize2, Save, Copy, ChevronDown,
-  Check, Loader2, FileDown, FolderOpen
+  Check, Loader2, FileDown, FolderOpen, FileCode2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import ScratchStage, { 
-  SpriteState, STAGE_WIDTH, STAGE_HEIGHT, MapMode, checkTileCollision, MAP_PRESETS, ObstacleItem 
+  SpriteState, STAGE_WIDTH, STAGE_HEIGHT, MapMode, checkTileCollision, MAP_PRESETS, ObstacleItem,
+  PixelStageDefinition
 } from './ScratchStage';
-import { Mascot, PixelIcon } from '@ngochoinct/ui-builder/react';
+import { Mascot, PixelIcon, BackgroundName } from '@ngochoinct/ui-builder/react';
+import { CharacterSprite } from '../game-engines/CharacterSprite';
 import { 
   registerScratchBlocks, 
   SCRATCH_TOOLBOX_XML, 
@@ -76,10 +78,12 @@ export default function ScratchStudioEngine({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [mobileStudioTab, setMobileStudioTab] = useState<'workspace' | 'stage'>('workspace');
 
-  // Stardew Map Mode, Preset & Collision Toast State
+  // Stardew Map Mode, Preset, Stage Selection & Collision Toast State
+  const [selectedStageId, setSelectedStageId] = useState<string>('stage-skyday');
+  const [selectedBackground, setSelectedBackground] = useState<BackgroundName>('bg-01-skyday');
   const [presetIndex, setPresetIndex] = useState<number>(() => Math.floor(Math.random() * MAP_PRESETS.length));
-  const [mapMode, setMapMode] = useState<MapMode>('natural');
-  const [decorations, setDecorations] = useState<ObstacleItem[]>(() => MAP_PRESETS[presetIndex]?.decorations || MAP_PRESETS[0].decorations);
+  const [mapMode, setMapMode] = useState<MapMode>('backdrop');
+  const [decorations, setDecorations] = useState<ObstacleItem[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [celebrateTrigger, setCelebrateTrigger] = useState<number>(0);
 
@@ -88,8 +92,8 @@ export default function ScratchStudioEngine({
   }, []);
 
   const presetIndexRef = useRef<number>(presetIndex);
-  const mapModeRef = useRef<MapMode>('natural');
-  const decorationsRef = useRef<ObstacleItem[]>(MAP_PRESETS[presetIndex]?.decorations || MAP_PRESETS[0].decorations);
+  const mapModeRef = useRef<MapMode>('backdrop');
+  const decorationsRef = useRef<ObstacleItem[]>([]);
 
   useEffect(() => {
     presetIndexRef.current = presetIndex;
@@ -103,14 +107,125 @@ export default function ScratchStudioEngine({
     decorationsRef.current = decorations;
   }, [decorations]);
 
+  const handleSelectStage = useCallback((stage: PixelStageDefinition) => {
+    setSelectedStageId(stage.id);
+    setSelectedBackground(stage.backgroundName);
+    if (stage.type === 'tilemap') {
+      setMapMode('natural');
+      mapModeRef.current = 'natural';
+      const idx = stage.presetIndex ?? 0;
+      setPresetIndex(idx);
+      presetIndexRef.current = idx;
+      const selectedPreset = MAP_PRESETS[idx] || MAP_PRESETS[0];
+      setDecorations(selectedPreset.decorations);
+      decorationsRef.current = selectedPreset.decorations;
+    } else {
+      setMapMode('backdrop');
+      mapModeRef.current = 'backdrop';
+      setDecorations([]);
+      decorationsRef.current = [];
+    }
+    setStatusMessage(`Đã đổi sân khấu: ${stage.name}!`);
+  }, []);
+
   const handleSelectPreset = useCallback((idx: number) => {
     setPresetIndex(idx);
     presetIndexRef.current = idx;
+    setMapMode('natural');
+    mapModeRef.current = 'natural';
     const selectedPreset = MAP_PRESETS[idx] || MAP_PRESETS[0];
     setDecorations(selectedPreset.decorations);
     decorationsRef.current = selectedPreset.decorations;
-    setStatusMessage(`Đã chuyển sang ${selectedPreset.name} ${selectedPreset.icon}! 🗺️`);
+    setSelectedBackground(selectedPreset.backgroundName);
+    setSelectedStageId(`tilemap-${idx}`);
+    setStatusMessage(`Đã chuyển sang ${selectedPreset.name}!`);
   }, []);
+
+  // Tự động nạp chướng ngại vật và điểm xuất phát từ bài học (nếu có start_scene_json)
+  useEffect(() => {
+    if (!lesson?.start_scene_json) return;
+    try {
+      const parsed = typeof lesson.start_scene_json === 'string'
+        ? JSON.parse(lesson.start_scene_json)
+        : lesson.start_scene_json;
+
+      const sz = parsed.grid_size || 4;
+      const cellW = 380 / sz;
+      const cellH = 280 / sz;
+
+      // 1. Tọa độ khởi điểm của nhân vật
+      if (parsed.cat_pos && Array.isArray(parsed.cat_pos) && parsed.cat_pos.length >= 2) {
+        const sx = Math.round(-190 + parsed.cat_pos[0] * cellW + cellW / 2);
+        const sy = Math.round(140 - parsed.cat_pos[1] * cellH - cellH / 2);
+        const costume = parsed.character_sprite || parsed.sprite_theme || 'monkey';
+        setSprite((prev) => ({
+          ...prev,
+          x: sx,
+          y: sy,
+          costume: costume,
+          direction: parsed.cat_dir === 'down' ? 180 : parsed.cat_dir === 'left' ? 270 : parsed.cat_dir === 'up' ? 0 : 90,
+        }));
+      }
+
+      // 2. Chướng ngại vật từ bài học
+      const rawObs: any[] = Array.isArray(parsed.obstacles) ? parsed.obstacles : [];
+      const rawDetails: any[] = Array.isArray(parsed.obstacle_details) ? parsed.obstacle_details : [];
+
+      const allCoords: { x: number; y: number; type: string }[] = [];
+
+      rawObs.forEach((o: any) => {
+        const ox = Array.isArray(o) ? o[0] : (o.x ?? o.col);
+        const oy = Array.isArray(o) ? o[1] : (o.y ?? o.row);
+        if (ox !== undefined && oy !== undefined) {
+          allCoords.push({ x: Number(ox), y: Number(oy), type: 'rock' });
+        }
+      });
+
+      rawDetails.forEach((d: any) => {
+        const p = d.pos || [d.x ?? d.col, d.y ?? d.row];
+        if (p && p.length >= 2) {
+          const [dx, dy] = [Number(p[0]), Number(p[1])];
+          const existing = allCoords.find((c) => c.x === dx && c.y === dy);
+          if (existing) {
+            existing.type = d.type || 'rock';
+          } else {
+            allCoords.push({ x: dx, y: dy, type: d.type || 'rock' });
+          }
+        }
+      });
+
+      const lessonDecs: ObstacleItem[] = [];
+
+      allCoords.forEach((item) => {
+        const type = String(item.type).toLowerCase().trim();
+        let assetName = 'obj-stone-001';
+        if (type.includes('tree') || type.includes('cay')) assetName = 'obj-tree-002';
+        else if (type.includes('river') || type.includes('water') || type.includes('song')) assetName = 'water/water_00';
+        else if (type.includes('grass') || type.includes('co')) assetName = 'obj-grass-03';
+        else if (type.includes('flower') || type.includes('hoa')) assetName = 'obj-flower-02';
+        else if (type.startsWith('obj-')) assetName = type;
+
+        const scratchX = Math.round(-190 + item.x * cellW + cellW / 2);
+        const scratchY = Math.round(140 - item.y * cellH - cellH / 2);
+
+        lessonDecs.push({
+          row: item.y,
+          col: item.x,
+          name: assetName,
+          size: Math.max(30, Math.min(52, Math.round(cellW * 0.65))),
+          offsetX: scratchX,
+          offsetY: scratchY,
+        });
+      });
+
+      if (lessonDecs.length > 0) {
+        setDecorations(lessonDecs);
+        decorationsRef.current = lessonDecs;
+      }
+    } catch (e) {
+      console.warn('Lỗi parse obstacles từ start_scene_json trong ScratchStudioEngine:', e);
+    }
+  }, [lesson]);
 
   const monkeySpeechTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -486,6 +601,21 @@ export default function ScratchStudioEngine({
     setStatusMessage('Đã đưa Chú Khỉ về tâm sân khấu (0, 0).');
   };
 
+  // Kéo thả thay đổi vị trí xuất phát tùy ý của Chú Khỉ
+  const handleSpritePositionChange = useCallback(
+    (x: number, y: number, worldX?: number, worldY?: number) => {
+      setSprite((prev) => ({
+        ...prev,
+        x,
+        y,
+        ...(worldX !== undefined ? { worldX } : {}),
+        ...(worldY !== undefined ? { worldY } : {}),
+      }));
+      setStatusMessage(`📍 Điểm bắt đầu mới: X = ${x}, Y = ${y}`);
+    },
+    []
+  );
+
   // Helper chờ theo mili giây có hỗ trợ hủy
   const waitMs = (ms: number): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -508,7 +638,10 @@ export default function ScratchStudioEngine({
     const type = condBlock.type;
     if (type === 'scratch_touching_edge') {
       const s = currentSpriteRef.current;
-      return Math.abs(s.x) >= 180 || Math.abs(s.y) >= 130;
+      const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
+      const edgeX = isBackdrop ? 210 : 180;
+      const edgeY = isBackdrop ? 150 : 130;
+      return Math.abs(s.x) >= edgeX || Math.abs(s.y) >= edgeY;
     }
     if (type === 'scratch_touching_mouse') {
       return true;
@@ -531,72 +664,108 @@ export default function ScratchStudioEngine({
       if (type === 'scratch_move_steps') {
         const steps = Number(curr.getFieldValue('STEPS')) || 10;
         telemetryRef.current.actions.total_steps += Math.abs(steps);
-        
-        const absSteps = Math.abs(steps);
-        const sign = Math.sign(steps) || 1;
-        // Scratch: 0° = Lên, 90° = Phải, 180° = Xuống, 270° = Trái
-        const rad = (currentSpriteRef.current.direction * Math.PI) / 180;
-        const unitDx = sign * Math.sin(rad);
-        const unitDy = sign * Math.cos(rad);
 
-        // Tốc độ di chuyển nhanh và mượt mà: 6 sub-frames x 10ms = 60ms cho 1 bước ô (~3x nhanh hơn)
-        const SUB_STEPS = 6;
-        const subFrameDelay = 10; // 10ms/frame
+        const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
 
-        for (let s = 0; s < absSteps; s++) {
-          if (isCancelledRef.current) break;
+        if (isBackdrop) {
+          // ── CHẾ ĐỘ PHÔNG NỀN SCRATCH: 1 bước = 1 đơn vị Scratch pixel trên sân khấu 480x360 ──
+          // Scratch: 0° = Lên, 90° = Phải, 180° = Xuống, 270° = Trái
+          const rad = (currentSpriteRef.current.direction * Math.PI) / 180;
+          const deltaX = steps * Math.sin(rad);
+          const deltaY = steps * Math.cos(rad);
 
           const startX = currentSpriteRef.current.x;
           const startY = currentSpriteRef.current.y;
-          const targetStepX = Math.round(startX + unitDx);
-          const targetStepY = Math.round(startY + unitDy);
+          const targetX = startX + deltaX;
+          const targetY = startY + deltaY;
 
-          // Kiểm tra va chạm Tile cho bước ô nguyên tiếp theo
-          const colCheck = checkTileCollision(
-            targetStepX,
-            targetStepY,
-            mapModeRef.current,
-            decorationsRef.current,
-            MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
-          );
+          // Lướt êm ái qua 8 sub-frames (~100ms) tạo cảm giác chuyển động mượt mà như Scratch thật
+          const SUB_FRAMES = 8;
+          const frameDelay = 12;
 
-          if (colCheck.blocked) {
-            playSynthSound('incorrect');
-            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi! 💥`);
-            break; // Dừng chuyển động ngay lập tức, không đi xuyên vật cản!
-          }
-
-          // Lướt êm qua 10 frame nhỏ 0.1 cho 1 bước ô
-          for (let sub = 1; sub <= SUB_STEPS; sub++) {
+          for (let f = 1; f <= SUB_FRAMES; f++) {
             if (isCancelledRef.current) break;
-            const progress = sub / SUB_STEPS;
-            const isLastSub = sub === SUB_STEPS;
-
-            const nextX = isLastSub
-              ? targetStepX
-              : Number((startX + (targetStepX - startX) * progress).toFixed(2));
-            const nextY = isLastSub
-              ? targetStepY
-              : Number((startY + (targetStepY - startY) * progress).toFixed(2));
-
-            const clampedX = Math.max(-1000, Math.min(1000, nextX));
-            const clampedY = Math.max(-1000, Math.min(1000, nextY));
+            const progress = f / SUB_FRAMES;
+            const curX = Number((startX + (targetX - startX) * progress).toFixed(1));
+            const curY = Number((startY + (targetY - startY) * progress).toFixed(1));
+            const clampedX = Math.max(-240, Math.min(240, curX));
+            const clampedY = Math.max(-180, Math.min(180, curY));
 
             currentSpriteRef.current.x = clampedX;
             currentSpriteRef.current.y = clampedY;
-
             setSprite((prev) => ({
               ...prev,
               x: clampedX,
               y: clampedY,
             }));
 
-            const cont = await waitMs(subFrameDelay);
+            const cont = await waitMs(frameDelay);
             if (!cont) break;
           }
+          playSynthSound('click');
+        } else {
+          // ── CHẾ ĐỘ BẢN ĐỒ 2D RPG (Địa hình ô gạch có kiểm tra va chạm) ──
+          const absSteps = Math.abs(steps);
+          const sign = Math.sign(steps) || 1;
+          const rad = (currentSpriteRef.current.direction * Math.PI) / 180;
+          const unitDx = sign * Math.sin(rad);
+          const unitDy = sign * Math.cos(rad);
+          const SUB_STEPS = 6;
+          const subFrameDelay = 10;
 
-          if (s % 3 === 0 || s === absSteps - 1) {
-            playSynthSound('click');
+          for (let s = 0; s < absSteps; s++) {
+            if (isCancelledRef.current) break;
+
+            const startX = currentSpriteRef.current.x;
+            const startY = currentSpriteRef.current.y;
+            const targetStepX = Math.round(startX + unitDx);
+            const targetStepY = Math.round(startY + unitDy);
+
+            const colCheck = checkTileCollision(
+              targetStepX,
+              targetStepY,
+              mapModeRef.current,
+              decorationsRef.current,
+              MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+            );
+
+            if (colCheck.blocked) {
+              playSynthSound('incorrect');
+              triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
+              break;
+            }
+
+            for (let sub = 1; sub <= SUB_STEPS; sub++) {
+              if (isCancelledRef.current) break;
+              const progress = sub / SUB_STEPS;
+              const isLastSub = sub === SUB_STEPS;
+
+              const nextX = isLastSub
+                ? targetStepX
+                : Number((startX + (targetStepX - startX) * progress).toFixed(2));
+              const nextY = isLastSub
+                ? targetStepY
+                : Number((startY + (targetStepY - startY) * progress).toFixed(2));
+
+              const clampedX = Math.max(-1000, Math.min(1000, nextX));
+              const clampedY = Math.max(-1000, Math.min(1000, nextY));
+
+              currentSpriteRef.current.x = clampedX;
+              currentSpriteRef.current.y = clampedY;
+
+              setSprite((prev) => ({
+                ...prev,
+                x: clampedX,
+                y: clampedY,
+              }));
+
+              const cont = await waitMs(subFrameDelay);
+              if (!cont) break;
+            }
+
+            if (s % 3 === 0 || s === absSteps - 1) {
+              playSynthSound('click');
+            }
           }
         }
       } else if (type === 'scratch_turn_right') {
@@ -622,40 +791,78 @@ export default function ScratchStudioEngine({
       } else if (type === 'scratch_goto_xy') {
         const targetX = Number(curr.getFieldValue('X')) || 0;
         const targetY = Number(curr.getFieldValue('Y')) || 0;
-        const startX = currentSpriteRef.current.x;
-        const startY = currentSpriteRef.current.y;
-        const dist = Math.hypot(targetX - startX, targetY - startY);
-        
-        if (dist < 0.2) {
-          currentSpriteRef.current.x = targetX;
-          currentSpriteRef.current.y = targetY;
-          setSprite((prev) => ({ ...prev, x: targetX, y: targetY }));
-          playSynthSound('click');
-          await waitMs(100);
-        } else {
-          // Tăng tốc độ lướt tới điểm: 6 frame cho mỗi đơn vị khoảng cách, 10ms/frame
-          const stepsCount = Math.max(12, Math.min(45, Math.ceil(dist * 6)));
-          const stepDelay = 10;
-          for (let i = 1; i <= stepsCount; i++) {
-            if (isCancelledRef.current) break;
-            const t = i / stepsCount;
-            const isLast = i === stepsCount;
-            const curX = isLast ? targetX : Number((startX + (targetX - startX) * t).toFixed(2));
-            const curY = isLast ? targetY : Number((startY + (targetY - startY) * t).toFixed(2));
+        const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
 
-            const colCheck = checkTileCollision(curX, curY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
-            if (colCheck.blocked) {
-              playSynthSound('incorrect');
-              triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi! 💥`);
-              break;
+        if (isBackdrop) {
+          const clampedX = Math.max(-240, Math.min(240, targetX));
+          const clampedY = Math.max(-180, Math.min(180, targetY));
+          const startX = currentSpriteRef.current.x;
+          const startY = currentSpriteRef.current.y;
+          const dist = Math.hypot(clampedX - startX, clampedY - startY);
+
+          if (dist < 2) {
+            currentSpriteRef.current.x = clampedX;
+            currentSpriteRef.current.y = clampedY;
+            setSprite((prev) => ({ ...prev, x: clampedX, y: clampedY }));
+            playSynthSound('click');
+            await waitMs(100);
+          } else {
+            const stepsCount = Math.max(8, Math.min(24, Math.ceil(dist / 15)));
+            const stepDelay = 12;
+            for (let i = 1; i <= stepsCount; i++) {
+              if (isCancelledRef.current) break;
+              const t = i / stepsCount;
+              const curX = Number((startX + (clampedX - startX) * t).toFixed(1));
+              const curY = Number((startY + (clampedY - startY) * t).toFixed(1));
+              currentSpriteRef.current.x = curX;
+              currentSpriteRef.current.y = curY;
+              setSprite((prev) => ({ ...prev, x: curX, y: curY }));
+              if (i % 6 === 0 || i === stepsCount) playSynthSound('click');
+              const cont = await waitMs(stepDelay);
+              if (!cont) break;
             }
+          }
+        } else {
+          const startX = currentSpriteRef.current.x;
+          const startY = currentSpriteRef.current.y;
+          const dist = Math.hypot(targetX - startX, targetY - startY);
 
-            currentSpriteRef.current.x = curX;
-            currentSpriteRef.current.y = curY;
-            setSprite((prev) => ({ ...prev, x: curX, y: curY }));
-            if (i % 10 === 0 || isLast) playSynthSound('click');
-            const cont = await waitMs(stepDelay);
-            if (!cont) break;
+          if (dist < 0.2) {
+            currentSpriteRef.current.x = targetX;
+            currentSpriteRef.current.y = targetY;
+            setSprite((prev) => ({ ...prev, x: targetX, y: targetY }));
+            playSynthSound('click');
+            await waitMs(100);
+          } else {
+            const stepsCount = Math.max(12, Math.min(45, Math.ceil(dist * 6)));
+            const stepDelay = 10;
+            for (let i = 1; i <= stepsCount; i++) {
+              if (isCancelledRef.current) break;
+              const t = i / stepsCount;
+              const isLast = i === stepsCount;
+              const curX = isLast ? targetX : Number((startX + (targetX - startX) * t).toFixed(2));
+              const curY = isLast ? targetY : Number((startY + (targetY - startY) * t).toFixed(2));
+
+              const colCheck = checkTileCollision(
+                curX,
+                curY,
+                mapModeRef.current,
+                decorationsRef.current,
+                MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+              );
+              if (colCheck.blocked) {
+                playSynthSound('incorrect');
+                triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
+                break;
+              }
+
+              currentSpriteRef.current.x = curX;
+              currentSpriteRef.current.y = curY;
+              setSprite((prev) => ({ ...prev, x: curX, y: curY }));
+              if (i % 10 === 0 || isLast) playSynthSound('click');
+              const cont = await waitMs(stepDelay);
+              if (!cont) break;
+            }
           }
         }
       } else if (type === 'scratch_point_direction') {
@@ -667,100 +874,150 @@ export default function ScratchStudioEngine({
       } else if (type === 'scratch_change_x_by') {
         const dx = Number(curr.getFieldValue('DX')) || 10;
         telemetryRef.current.actions.total_steps += Math.abs(dx);
-        
-        const absDx = Math.abs(dx);
-        const sign = Math.sign(dx) || 1;
-        const SUB_STEPS = 6;
-        const subFrameDelay = 10;
+        const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
 
-        for (let s = 0; s < absDx; s++) {
-          if (isCancelledRef.current) break;
-
+        if (isBackdrop) {
           const startX = currentSpriteRef.current.x;
-          const targetStepX = Math.round(startX + sign);
-          const curY = currentSpriteRef.current.y;
-
-          const colCheck = checkTileCollision(targetStepX, curY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
-          if (colCheck.blocked) {
-            playSynthSound('incorrect');
-            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi! 💥`);
-            break;
-          }
-
-          for (let sub = 1; sub <= SUB_STEPS; sub++) {
+          const targetX = Math.max(-240, Math.min(240, startX + dx));
+          const SUB_FRAMES = 6;
+          for (let f = 1; f <= SUB_FRAMES; f++) {
             if (isCancelledRef.current) break;
-            const progress = sub / SUB_STEPS;
-            const isLastSub = sub === SUB_STEPS;
-            const nextX = isLastSub
-              ? targetStepX
-              : Number((startX + (targetStepX - startX) * progress).toFixed(2));
-            const clampedX = Math.max(-1000, Math.min(1000, nextX));
-
-            currentSpriteRef.current.x = clampedX;
-            setSprite((prev) => ({
-              ...prev,
-              x: clampedX,
-            }));
-            const cont = await waitMs(subFrameDelay);
+            const t = f / SUB_FRAMES;
+            const curX = Number((startX + (targetX - startX) * t).toFixed(1));
+            currentSpriteRef.current.x = curX;
+            setSprite((prev) => ({ ...prev, x: curX }));
+            const cont = await waitMs(12);
             if (!cont) break;
           }
+          playSynthSound('click');
+        } else {
+          const absDx = Math.abs(dx);
+          const sign = Math.sign(dx) || 1;
+          const SUB_STEPS = 6;
+          const subFrameDelay = 10;
 
-          if (s % 3 === 0 || s === absDx - 1) {
-            playSynthSound('click');
+          for (let s = 0; s < absDx; s++) {
+            if (isCancelledRef.current) break;
+
+            const startX = currentSpriteRef.current.x;
+            const targetStepX = Math.round(startX + sign);
+            const curY = currentSpriteRef.current.y;
+
+            const colCheck = checkTileCollision(
+              targetStepX,
+              curY,
+              mapModeRef.current,
+              decorationsRef.current,
+              MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+            );
+            if (colCheck.blocked) {
+              playSynthSound('incorrect');
+              triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
+              break;
+            }
+
+            for (let sub = 1; sub <= SUB_STEPS; sub++) {
+              if (isCancelledRef.current) break;
+              const progress = sub / SUB_STEPS;
+              const isLastSub = sub === SUB_STEPS;
+              const nextX = isLastSub
+                ? targetStepX
+                : Number((startX + (targetStepX - startX) * progress).toFixed(2));
+              const clampedX = Math.max(-1000, Math.min(1000, nextX));
+
+              currentSpriteRef.current.x = clampedX;
+              setSprite((prev) => ({
+                ...prev,
+                x: clampedX,
+              }));
+              const cont = await waitMs(subFrameDelay);
+              if (!cont) break;
+            }
+
+            if (s % 3 === 0 || s === absDx - 1) {
+              playSynthSound('click');
+            }
           }
         }
       } else if (type === 'scratch_change_y_by') {
         const dy = Number(curr.getFieldValue('DY')) || 10;
         telemetryRef.current.actions.total_steps += Math.abs(dy);
-        
-        const absDy = Math.abs(dy);
-        const sign = Math.sign(dy) || 1;
-        const SUB_STEPS = 6;
-        const subFrameDelay = 10;
+        const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
 
-        for (let s = 0; s < absDy; s++) {
-          if (isCancelledRef.current) break;
-
-          const curX = currentSpriteRef.current.x;
+        if (isBackdrop) {
           const startY = currentSpriteRef.current.y;
-          const targetStepY = Math.round(startY + sign);
-
-          const colCheck = checkTileCollision(curX, targetStepY, mapModeRef.current, decorationsRef.current, MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout);
-          if (colCheck.blocked) {
-            playSynthSound('incorrect');
-            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi! 💥`);
-            break;
-          }
-
-          for (let sub = 1; sub <= SUB_STEPS; sub++) {
+          const targetY = Math.max(-180, Math.min(180, startY + dy));
+          const SUB_FRAMES = 6;
+          for (let f = 1; f <= SUB_FRAMES; f++) {
             if (isCancelledRef.current) break;
-            const progress = sub / SUB_STEPS;
-            const isLastSub = sub === SUB_STEPS;
-            const nextY = isLastSub
-              ? targetStepY
-              : Number((startY + (targetStepY - startY) * progress).toFixed(2));
-            const clampedY = Math.max(-1000, Math.min(1000, nextY));
-
-            currentSpriteRef.current.y = clampedY;
-            setSprite((prev) => ({
-              ...prev,
-              y: clampedY,
-            }));
-            const cont = await waitMs(subFrameDelay);
+            const t = f / SUB_FRAMES;
+            const curY = Number((startY + (targetY - startY) * t).toFixed(1));
+            currentSpriteRef.current.y = curY;
+            setSprite((prev) => ({ ...prev, y: curY }));
+            const cont = await waitMs(12);
             if (!cont) break;
           }
+          playSynthSound('click');
+        } else {
+          const absDy = Math.abs(dy);
+          const sign = Math.sign(dy) || 1;
+          const SUB_STEPS = 6;
+          const subFrameDelay = 10;
 
-          if (s % 3 === 0 || s === absDy - 1) {
-            playSynthSound('click');
+          for (let s = 0; s < absDy; s++) {
+            if (isCancelledRef.current) break;
+
+            const curX = currentSpriteRef.current.x;
+            const startY = currentSpriteRef.current.y;
+            const targetStepY = Math.round(startY + sign);
+
+            const colCheck = checkTileCollision(
+              curX,
+              targetStepY,
+              mapModeRef.current,
+              decorationsRef.current,
+              MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+            );
+            if (colCheck.blocked) {
+              playSynthSound('incorrect');
+              triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
+              break;
+            }
+
+            for (let sub = 1; sub <= SUB_STEPS; sub++) {
+              if (isCancelledRef.current) break;
+              const progress = sub / SUB_STEPS;
+              const isLastSub = sub === SUB_STEPS;
+              const nextY = isLastSub
+                ? targetStepY
+                : Number((startY + (targetStepY - startY) * progress).toFixed(2));
+              const clampedY = Math.max(-1000, Math.min(1000, nextY));
+
+              currentSpriteRef.current.y = clampedY;
+              setSprite((prev) => ({
+                ...prev,
+                y: clampedY,
+              }));
+              const cont = await waitMs(subFrameDelay);
+              if (!cont) break;
+            }
+
+            if (s % 3 === 0 || s === absDy - 1) {
+              playSynthSound('click');
+            }
           }
         }
       } else if (type === 'scratch_bounce_on_edge') {
+        const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
+        const edgeX = isBackdrop ? 210 : 990;
+        const edgeY = isBackdrop ? 150 : 990;
+
         setSprite((prev) => {
           let newDir = prev.direction;
-          if (prev.x >= 990 || prev.x <= -990) {
+          if (Math.abs(prev.x) >= edgeX) {
             newDir = (360 - newDir) % 360;
           }
-          if (prev.y >= 990 || prev.y <= -990) {
+          if (Math.abs(prev.y) >= edgeY) {
             newDir = (180 - newDir + 360) % 360;
           }
           return { ...prev, direction: newDir };
@@ -977,7 +1234,7 @@ export default function ScratchStudioEngine({
     setCelebrateTrigger(0);
     // Đánh dấu đã chạy kịch bản
     telemetryRef.current.has_run = true;
-    setStatusMessage('Đang thực thi kịch bản Scratch... 🚀');
+    setStatusMessage('Đang thực thi kịch bản Scratch...');
     playSynthSound('powerup');
 
     try {
@@ -986,7 +1243,7 @@ export default function ScratchStudioEngine({
         flagBlocks.map((fb) => executeBlockChain(fb.getNextBlock()))
       );
       if (!isCancelledRef.current) {
-        setStatusMessage('Hoàn thành kịch bản! 🎉');
+        setStatusMessage('Hoàn thành kịch bản xuất sắc!');
         playSynthSound('victory');
         triggerCelebrate();
       }
@@ -1183,7 +1440,7 @@ export default function ScratchStudioEngine({
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       playSynthSound('victory');
-      setStatusMessage('Đã xuất file cấu trúc Scratch Studio (.json)! 📄');
+      setStatusMessage('Đã xuất file cấu trúc Scratch Studio (.json)!');
     } catch (err: any) {
       setStatusMessage(`Lỗi xuất JSON: ${err.message || 'Thử lại sau'}`);
     }
@@ -1214,7 +1471,7 @@ export default function ScratchStudioEngine({
           }
         }
         playSynthSound('victory');
-        setStatusMessage('Đã nhập và mở file Scratch 3.0 (.sb3) thành công! 🎉');
+        setStatusMessage('Đã nhập và mở file Scratch 3.0 (.sb3) thành công!');
       } else if (file.name.endsWith('.json')) {
         const text = await file.text();
         const parsed = JSON.parse(text);
@@ -1229,7 +1486,7 @@ export default function ScratchStudioEngine({
           loadWorkspaceXml(parsed.blocklyXml);
         }
         playSynthSound('victory');
-        setStatusMessage('Đã nhập cấu trúc dự án JSON thành công! 📄');
+        setStatusMessage('Đã nhập cấu trúc dự án JSON thành công!');
       }
     } catch (err: any) {
       setStatusMessage(`Lỗi nhập file: ${err.message || 'Định dạng không hợp lệ'}`);
@@ -1253,7 +1510,7 @@ export default function ScratchStudioEngine({
       projectTitleRef.current = dup.title;
       if (onProjectChange) onProjectChange(dup);
       playSynthSound('victory');
-      setStatusMessage(`Đã nhân bản thành công: "${dup.title}"! 👯`);
+      setStatusMessage(`Đã nhân bản thành công: "${dup.title}"!`);
     } catch (err: any) {
       setStatusMessage(`Lỗi nhân bản: ${err.message || 'Thử lại sau'}`);
     }
@@ -1275,8 +1532,12 @@ export default function ScratchStudioEngine({
           )}
 
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center shadow-xs select-none shrink-0 overflow-hidden" title="Linh vật Khỉ Thông Thái">
-              <Mascot pose="cheer" size={40} style={{ imageRendering: 'pixelated' }} />
+            <div className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center shadow-xs select-none shrink-0 overflow-hidden" title="Nhân vật bài học">
+              {sprite.costume && sprite.costume !== 'monkey' ? (
+                <CharacterSprite theme={sprite.costume} size={30} />
+              ) : (
+                <Mascot pose="cheer" size={40} style={{ imageRendering: 'pixelated' }} />
+              )}
             </div>
             <div>
               {lesson ? (
@@ -1318,7 +1579,7 @@ export default function ScratchStudioEngine({
                     )}
                     {saveStatus === 'unsaved' && (
                       <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
-                        ⚪ Chưa lưu
+                        Chưa lưu
                       </span>
                     )}
                   </div>
@@ -1350,80 +1611,72 @@ export default function ScratchStudioEngine({
           {!lesson && projectId && (
             <button
               onClick={handleDuplicate}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
-              title="Nhân bản dự án này thành bản sao mới"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+              title="Tạo bản sao từ dự án này"
             >
               <Copy className="w-3.5 h-3.5 text-slate-500" />
-              <span>Nhân Bản</span>
+              <span className="hidden sm:inline">Nhân Bản</span>
             </button>
           )}
 
-          {/* Nút Xuất Menu (.sb3 / .json) */}
-          <div className="relative">
-            <button
-              onClick={() => setIsExportMenuOpen((prev) => !prev)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
-              title="Tùy chọn xuất file"
-            >
-              <Download className="w-3.5 h-3.5 text-slate-500" />
-              <span>Xuất File</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
-            </button>
+          {/* Nút xuất .sb3 */}
+          <button
+            onClick={handleExportSb3}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+            title="Tải về file dự án .sb3 chuẩn Scratch 3.0"
+          >
+            <Download className="w-3.5 h-3.5 text-slate-500" />
+            <span className="hidden sm:inline">Xuất .sb3</span>
+          </button>
 
-            {isExportMenuOpen && (
-              <div className="absolute right-0 mt-1.5 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs text-left">
-                <button
-                  onClick={() => {
-                    setIsExportMenuOpen(false);
-                    handleExportSb3();
-                  }}
-                  className="w-full text-left px-4 py-2.5 hover:bg-amber-50 flex items-center gap-2.5 font-bold text-slate-700 hover:text-amber-900 cursor-pointer"
-                >
-                  <div className="w-6 h-6 flex items-center justify-center shrink-0">
-                    <PixelIcon name="trophy-gold" size={20} />
-                  </div>
-                  <div>
-                    <div className="font-extrabold">Xuất file .sb3 (Scratch 3.0)</div>
-                    <div className="text-[10px] text-slate-400 font-normal">Mở được trên scratch.mit.edu</div>
-                  </div>
-                </button>
-                <button
-                  onClick={() => {
-                    setIsExportMenuOpen(false);
-                    handleExportJson();
-                  }}
-                  className="w-full text-left px-4 py-2.5 hover:bg-indigo-50 flex items-center gap-2.5 font-bold text-slate-700 hover:text-indigo-900 cursor-pointer border-t border-slate-100"
-                >
-                  <div className="w-6 h-6 flex items-center justify-center shrink-0">
-                    <PixelIcon name="book-open" size={20} />
-                  </div>
-                  <div>
-                    <div className="font-extrabold">Xuất file .json (Studio)</div>
-                    <div className="text-[10px] text-slate-400 font-normal">Định dạng JSON gọn nhẹ</div>
-                  </div>
-                </button>
-              </div>
-            )}
-          </div>
+          {/* Nút xuất JSON */}
+          <button
+            onClick={handleExportJson}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+            title="Lưu cấu trúc dạng tệp .json"
+          >
+            <FileCode2 className="w-3.5 h-3.5 text-slate-500" />
+            <span className="hidden sm:inline">Lưu JSON</span>
+          </button>
 
-          {/* Nút Nhập File (.sb3 / .json) */}
-          <div>
+          {/* Nút nhập file */}
+          <label
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+            title="Tải lên tệp .sb3 hoặc .json từ máy tính"
+          >
+            <Upload className="w-3.5 h-3.5 text-slate-500" />
+            <span className="hidden sm:inline">Mở File</span>
             <input
               type="file"
-              ref={fileInputRef}
               accept=".sb3,.json"
               onChange={handleFileImport}
               className="hidden"
             />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
-              title="Nhập file .sb3 hoặc .json từ máy tính của bạn"
-            >
-              <Upload className="w-3.5 h-3.5 text-slate-500" />
-              <span>Nhập File</span>
-            </button>
-          </div>
+          </label>
+
+          {/* Nút chạy kịch bản chính */}
+          <button
+            onClick={handleRun}
+            disabled={isRunning}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-extrabold text-xs shadow-md transition-all cursor-pointer ${
+              isRunning
+                ? 'bg-emerald-600 opacity-80 animate-pulse'
+                : 'bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 active:scale-95'
+            }`}
+            title="Kích hoạt khối 'Khi bấm cờ xanh'"
+          >
+            <Play className="w-4 h-4 fill-white" />
+            <span>Chạy Cờ Xanh</span>
+          </button>
+
+          {/* Nút dừng */}
+          <button
+            onClick={handleStop}
+            className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 border border-rose-200 transition-all cursor-pointer shadow-2xs active:scale-95"
+            title="Dừng toàn bộ chuyển động ngay lập tức"
+          >
+            <Square className="w-4 h-4 fill-rose-600" />
+          </button>
 
           {/* Nút Nộp Bài nếu là Lesson */}
           {lesson && onLessonComplete && (
@@ -1478,7 +1731,7 @@ export default function ScratchStudioEngine({
           }`}
         >
           <Code2 className="w-4 h-4" />
-          <span>🧱 Khối Lệnh (Code)</span>
+          <span>Khối Lệnh (Code)</span>
         </button>
         <button
           type="button"
@@ -1490,7 +1743,7 @@ export default function ScratchStudioEngine({
           }`}
         >
           <Play className="w-4 h-4" />
-          <span>🎬 Sân Khấu (Stage)</span>
+          <span>Sân Khấu (Stage)</span>
         </button>
       </div>
 
@@ -1543,12 +1796,16 @@ export default function ScratchStudioEngine({
             onStop={handleStop}
             onReset={handleResetStage}
             onSpriteClick={handleSpriteClick}
+            onSpritePositionChange={handleSpritePositionChange}
             showGrid={showGrid}
             onToggleGrid={() => setShowGrid(!showGrid)}
             mapMode={mapMode}
             onMapModeChange={setMapMode}
             presetIndex={presetIndex}
             onSelectPreset={handleSelectPreset}
+            selectedStageId={selectedStageId}
+            selectedBackground={selectedBackground}
+            onSelectStage={handleSelectStage}
             decorations={decorations}
             toastMessage={toastMessage}
             triggerCelebrate={celebrateTrigger}
