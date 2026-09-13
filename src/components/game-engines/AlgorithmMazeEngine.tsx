@@ -1,11 +1,26 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
-  Play, RotateCcw, Plus, Trash2, ArrowRight, 
+  Play, RotateCcw, Plus, Trash2, ArrowRight, ArrowLeft,
   Award, BrainCircuit, Flag, Octagon, Sparkles, Volume2, HelpCircle,
-  Compass, Bot, Cat, Rocket
+  Compass, Bot, Cat, Rocket, Grid3X3
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Mascot, PixelIcon, PixelBackground, PixelTile, BackgroundName, MascotPose } from '@ngochoinct/ui-builder/react';
 import { playSynthSound } from './soundUtils';
+import { CharacterSprite } from './CharacterSprite';
+
+export const MAZE_THEMES: {
+  id: string;
+  name: string;
+  bg: BackgroundName;
+  icon: string;
+  category?: 'icons' | 'obstacles';
+}[] = [
+  { id: 'space', name: 'Vũ trụ', bg: 'bg-11', icon: 'medal-rank-1', category: 'icons' },
+  { id: 'forest', name: 'Rừng xanh', bg: 'bg-04-forest', icon: 'obj-tree-002', category: 'obstacles' },
+  { id: 'sunset', name: 'Hoàng hôn', bg: 'bg-02-sunset', icon: 'coin-gold', category: 'icons' },
+  { id: 'castle', name: 'Lâu đài', bg: 'bg-16', icon: 'crown-gold', category: 'icons' },
+];
 
 export interface AlgorithmMazeLesson {
   lesson_num: number;
@@ -34,49 +49,49 @@ interface ToolboxItem {
 const TOOLBOX: ToolboxItem[] = [
   {
     code: 'move_forward',
-    label: 'Tiến 1 bước ➡️',
+    label: 'Tiến 1 bước',
     category: 'motion',
     color: 'bg-blue-600 border-blue-700 hover:bg-blue-500',
     desc: 'Đi thẳng 1 ô về phía trước',
   },
   {
     code: 'turn_right',
-    label: 'Quay phải 90° ↪️',
+    label: 'Quay phải 90°',
     category: 'turn',
     color: 'bg-indigo-600 border-indigo-700 hover:bg-indigo-500',
     desc: 'Xoay hướng sang phải theo chiều kim đồng hồ',
   },
   {
     code: 'turn_left',
-    label: 'Quay trái 90° ↩️',
+    label: 'Quay trái 90°',
     category: 'turn',
     color: 'bg-purple-600 border-purple-700 hover:bg-purple-500',
     desc: 'Xoay hướng sang trái 90°',
   },
   {
     code: 'jump_forward',
-    label: 'Nhảy vọt 2 bước 🦘',
+    label: 'Nhảy vọt 2 bước',
     category: 'motion',
     color: 'bg-cyan-600 border-cyan-700 hover:bg-cyan-500',
     desc: 'Nhảy qua 2 ô thẳng hàng',
   },
   {
     code: 'repeat_2[move_forward]',
-    label: 'Lặp lại 2 lần [Đi thẳng] 🔄',
+    label: 'Lặp lại 2 lần [Tiến]',
     category: 'control',
     color: 'bg-orange-500 border-orange-600 hover:bg-orange-400',
     desc: 'Thực hiện 2 bước tiến liên tiếp',
   },
   {
     code: 'repeat_3[move_forward]',
-    label: 'Lặp lại 3 lần [Đi thẳng] 🔄',
+    label: 'Lặp lại 3 lần [Tiến]',
     category: 'control',
     color: 'bg-amber-500 border-amber-600 hover:bg-amber-400',
     desc: 'Thực hiện 3 bước tiến liên tiếp',
   },
   {
     code: 'meow_sound',
-    label: 'Phát tín hiệu vui nhộn 🔔',
+    label: 'Phát tín hiệu vui nhộn',
     category: 'action',
     color: 'bg-pink-600 border-pink-700 hover:bg-pink-500',
     desc: 'Nhân vật phát âm thanh chào mừng',
@@ -102,34 +117,79 @@ export default function AlgorithmMazeEngine({
   }
 
   const GRID_SIZE = initialScene.grid_size || 4; // 4x4
-  const obstacles: [number, number][] = initialScene.obstacles || [];
-  const starPos: [number, number] = initialScene.star_pos || [3, 3];
+  const starPos: [number, number] = initialScene.star_pos || [GRID_SIZE - 1, 0];
 
+  // Chuẩn hóa danh sách vật cản từ dữ liệu bài học (hỗ trợ cả [x, y], {x, y}, {pos: [x, y]})
+  const rawObstacles: any[] = Array.isArray(initialScene.obstacles) ? initialScene.obstacles : [];
+  const rawObstacleDetails: any[] = Array.isArray(initialScene.obstacle_details) ? initialScene.obstacle_details : [];
+
+  const normalizedObstacles: [number, number][] = rawObstacles
+    .map((obs: any) => {
+      if (Array.isArray(obs) && obs.length >= 2) return [Number(obs[0]), Number(obs[1])];
+      if (obs && typeof obs === 'object') {
+        if (Array.isArray(obs.pos) && obs.pos.length >= 2) return [Number(obs.pos[0]), Number(obs.pos[1])];
+        if (obs.x !== undefined && obs.y !== undefined) return [Number(obs.x), Number(obs.y)];
+        if (obs.col !== undefined && obs.row !== undefined) return [Number(obs.col), Number(obs.row)];
+      }
+      return null;
+    })
+    .filter((pos): pos is [number, number] => pos !== null);
+
+  // Bổ sung các vật cản chặn đường từ obstacle_details nếu chưa có trong obstacles
+  rawObstacleDetails.forEach((d: any) => {
+    const pos = d.pos || [d.x ?? d.col, d.y ?? d.row];
+    if (pos && pos.length >= 2 && d.type !== 'grass') {
+      const [ox, oy] = [Number(pos[0]), Number(pos[1])];
+      if (!normalizedObstacles.some(([x, y]) => x === ox && y === oy)) {
+        normalizedObstacles.push([ox, oy]);
+      }
+    }
+  });
+
+  const obstacles: [number, number][] = normalizedObstacles;
+
+  // Lấy chi tiết thông tin và ảnh render của chướng ngại vật
   const getObstacleInfo = (x: number, y: number) => {
-    const details = initialScene.obstacle_details || [];
-    const item = details.find((d: any) => {
-      const pos = d.pos || [d.x, d.y];
+    const item = rawObstacleDetails.find((d: any) => {
+      const pos = d.pos || [d.x ?? d.col, d.y ?? d.row];
       return pos?.[0] === x && pos?.[1] === y;
     });
 
-    const type = item?.type || 'rock';
-    switch (type) {
-      case 'tree':
-        return { emoji: '🌲', label: 'Rừng cây', bg: 'bg-emerald-950/70 border-emerald-700/60' };
-      case 'river':
-      case 'water':
-        return { emoji: '🌊', label: 'Dòng sông', bg: 'bg-sky-950/70 border-sky-600/60' };
-      case 'mountain':
-      case 'rock':
-        return { emoji: '🪨', label: 'Tảng đá', bg: 'bg-slate-800 border-slate-700' };
-      case 'grass':
-        return { emoji: '🌿', label: 'Bãi cỏ', bg: 'bg-lime-950/40 border-lime-800/40' };
-      default:
-        return { emoji: '🪨', label: 'Vật cản', bg: 'bg-slate-800 border-slate-700' };
+    const rawType = String(item?.type || item?.name || 'rock').toLowerCase().trim();
+
+    if (rawType.includes('tree') || rawType.includes('cay')) {
+      return { type: 'tree', name: 'obj-tree-002', label: 'Rừng cây', bg: 'bg-emerald-500/10 border-emerald-400/40' };
     }
+    if (rawType.includes('river') || rawType.includes('water') || rawType.includes('song') || rawType.includes('suoi')) {
+      return { type: 'river', name: 'water/water_00', label: 'Dòng sông', bg: 'bg-sky-500/15 border-sky-400/40' };
+    }
+    if (rawType.includes('grass') || rawType.includes('co')) {
+      return { type: 'grass', name: 'obj-grass-03', label: 'Bãi cỏ', bg: 'bg-lime-500/10 border-lime-400/30' };
+    }
+    if (rawType.includes('flower') || rawType.includes('hoa')) {
+      return { type: 'flower', name: 'obj-flower-02', label: 'Bụi hoa', bg: 'bg-pink-500/10 border-pink-400/30' };
+    }
+    if (rawType.includes('stump') || rawType.includes('goc')) {
+      return { type: 'stump', name: 'obj-stump-01', label: 'Gốc cây', bg: 'bg-amber-800/15 border-amber-700/40' };
+    }
+    if (rawType.startsWith('obj-')) {
+      return { type: 'custom', name: rawType, label: 'Vật cản', bg: 'bg-white/5 border-white/20' };
+    }
+    return { type: 'rock', name: 'obj-stone-001', label: 'Tảng đá', bg: 'bg-white/5 border-white/20' };
   };
 
-  const [spriteTheme, setSpriteTheme] = useState<'monkey' | 'cat' | 'robot' | 'spaceship'>(defaultTheme);
+  // Kiểm tra ô có cỏ trang trí (đi qua được)
+  const isDecorativeGrassAt = (x: number, y: number) => {
+    return rawObstacleDetails.some((d: any) => {
+      const pos = d.pos || [d.x ?? d.col, d.y ?? d.row];
+      return pos?.[0] === x && pos?.[1] === y && (d.type === 'grass' || String(d.type).includes('co'));
+    });
+  };
+
+  const [spriteTheme, setSpriteTheme] = useState<'monkey' | 'cat' | 'robot' | 'spaceship'>(
+    initialScene.character_sprite || initialScene.sprite_theme || defaultTheme || 'monkey'
+  );
+  const [mazeThemeBg, setMazeThemeBg] = useState<BackgroundName>('bg-11');
   const [characterPos, setCharacterPos] = useState<[number, number]>(initialScene.cat_pos || [0, 0]);
   const [characterDir, setCharacterDir] = useState<'right' | 'down' | 'left' | 'up'>(initialScene.cat_dir || 'right');
   const [blocksWorkplace, setBlocksWorkplace] = useState<string[]>([]);
@@ -138,6 +198,7 @@ export default function AlgorithmMazeEngine({
   const [message, setMessage] = useState<string>('Bấm chọn các khối lệnh bên trái rồi nhấn Chạy Thuật Toán ⛳!');
   const [success, setSuccess] = useState(false);
   const [isHitObstacle, setIsHitObstacle] = useState(false);
+  const [showCoordinates, setShowCoordinates] = useState(false);
 
   // Cancellation guard for async loop
   const isCancelledRef = useRef(false);
@@ -200,7 +261,7 @@ export default function AlgorithmMazeEngine({
     isCancelledRef.current = false;
     setIsRunning(true);
     setIsHitObstacle(false);
-    setMessage('🚀 Đang thực thi từng bước thuật toán...');
+    setMessage('Đang thực thi từng bước thuật toán...');
     playSynthSound('click');
 
     // Reset position
@@ -259,20 +320,23 @@ export default function AlgorithmMazeEngine({
         playSynthSound('correct');
         const soundMsg =
           spriteTheme === 'monkey'
-            ? 'Chú Khỉ con: "Khẹc Khẹc! 🐒🍌"'
+            ? 'Nhân vật phát âm thanh: "Khẹc Khẹc!"'
             : spriteTheme === 'cat'
-            ? 'Chú Mèo kêu: "Meo Meo! 🐱"'
+            ? 'Nhân vật kêu: "Meo Meo!"'
             : spriteTheme === 'robot'
-            ? 'Robot phát tín hiệu: "Bíp Bíp! 🤖"'
-            : 'Phi thuyền phát tín hiệu sonar! 🚀';
+            ? 'Robot phát tín hiệu: "Bíp Bíp!"'
+            : 'Phi thuyền phát tín hiệu sonar!';
         setMessage(soundMsg);
       }
 
       // Check wall bounds
       if (curX < 0 || curX >= GRID_SIZE || curY < 0 || curY >= GRID_SIZE) {
+        const clampedX = Math.max(0, Math.min(GRID_SIZE - 1, curX));
+        const clampedY = Math.max(0, Math.min(GRID_SIZE - 1, curY));
+        setCharacterPos([clampedX, clampedY]);
         setIsHitObstacle(true);
         playSynthSound('incorrect');
-        setMessage('⚠️ Ôi không! Nhân vật bị đâm vào tường! Hãy sửa lại lệnh nhé!');
+        setMessage('Ôi không! Nhân vật bị đâm vào tường mép sân khấu! Bé hãy sửa lại lệnh nhé!');
         setIsRunning(false);
         setActiveStepIndex(-1);
         return;
@@ -281,10 +345,11 @@ export default function AlgorithmMazeEngine({
       // Check obstacles
       const isObstacle = obstacles.some(([ox, oy]) => ox === curX && oy === curY);
       if (isObstacle) {
+        setCharacterPos([curX, curY]);
         setIsHitObstacle(true);
         playSynthSound('incorrect');
         const obs = getObstacleInfo(curX, curY);
-        setMessage(`${obs.emoji} Ôi không! Đã va phải ${obs.label}! Hãy thử rẽ đường khác nhé!`);
+        setMessage(`Ôi không! Đã va phải ${obs.label}! Bé hãy rẽ sang đường khác nhé!`);
         setIsRunning(false);
         setActiveStepIndex(-1);
         return;
@@ -300,10 +365,10 @@ export default function AlgorithmMazeEngine({
     if (isTargetReached) {
       setSuccess(true);
       playSynthSound('victory');
-      setMessage('🎉 XUẤT SẮC! Nhân vật đã vượt qua mê cung và chạm tới Ngôi Sao Vàng!');
+      setMessage('XUẤT SẮC! Nhân vật đã vượt qua mê cung và chạm tới Ngôi Sao Vàng!');
     } else {
       playSynthSound('incorrect');
-      setMessage('Chưa đến được Ngôi Sao 🌟. Hãy bổ sung thêm các bước đi nhé!');
+      setMessage('Chưa đến được Ngôi Sao. Hãy bổ sung thêm các bước đi nhé!');
     }
 
     setIsRunning(false);
@@ -315,119 +380,24 @@ export default function AlgorithmMazeEngine({
     onLessonComplete(blocksWorkplace);
   };
 
+  const getSpritePose = (): MascotPose => {
+    if (isHitObstacle) return 'cry';
+    if (success) return 'celebrate';
+    if (characterDir === 'up') return 'back';
+    if (isRunning) return 'run';
+    return 'cheer';
+  };
+
   const renderSprite = (theme: 'monkey' | 'cat' | 'robot' | 'spaceship') => {
-    if (theme === 'monkey') {
-      return (
-        <div className="relative w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center select-none" title="Chú Khỉ Con Hướng Đi">
-          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-md">
-            {/* Tail curled at back (left) */}
-            <path
-              d="M 18 36 C 8 38 4 28 8 20 C 12 15 18 18 16 23 C 14 26 12 26 11 29"
-              stroke="#92400E"
-              strokeWidth="4"
-              strokeLinecap="round"
-              fill="none"
-            />
-            {/* Back Feet */}
-            <ellipse cx="22" cy="46" rx="4.5" ry="3" fill="#78350F" />
-            <ellipse cx="36" cy="46" rx="4.5" ry="3" fill="#78350F" />
-
-            {/* Monkey Body */}
-            <ellipse cx="28" cy="35" rx="13" ry="11" fill="#B45309" />
-            {/* Belly */}
-            <ellipse cx="30" cy="36" rx="8" ry="6" fill="#FDE68A" />
-
-            {/* Head facing forward right */}
-            <circle cx="41" cy="24" r="12" fill="#B45309" />
-
-            {/* Ears */}
-            <circle cx="34" cy="14" r="5" fill="#B45309" />
-            <circle cx="34" cy="14" r="2.5" fill="#FDE68A" />
-            <circle cx="45" cy="14" r="5" fill="#B45309" />
-            <circle cx="45" cy="14" r="2.5" fill="#FDE68A" />
-
-            {/* Face Mask */}
-            <ellipse cx="43" cy="25" rx="8.5" ry="7.5" fill="#FDE68A" />
-
-            {/* Eyes */}
-            <circle cx="42" cy="22" r="1.8" fill="#1E293B" />
-            <circle cx="42.6" cy="21.4" r="0.6" fill="#FFFFFF" />
-            <circle cx="47.5" cy="22" r="1.8" fill="#1E293B" />
-            <circle cx="48.1" cy="21.4" r="0.6" fill="#FFFFFF" />
-
-            {/* Snout & Smile */}
-            <ellipse cx="46.5" cy="27.5" rx="3.8" ry="2.2" fill="#FCD34D" />
-            <circle cx="46" cy="26.8" r="0.6" fill="#78350F" />
-            <circle cx="48" cy="26.8" r="0.6" fill="#78350F" />
-            <path d="M 44.5 28.5 Q 46.5 30.5 48.5 28.5" stroke="#78350F" strokeWidth="1" strokeLinecap="round" fill="none" />
-
-            {/* Hands holding Banana pointing forward */}
-            <path
-              d="M 40 37 C 46 34 52 38 57 33 C 55 38 48 42 41 40 Z"
-              fill="#FACC15"
-              stroke="#CA8A04"
-              strokeWidth="0.8"
-            />
-            <circle cx="39" cy="38" r="2.8" fill="#B45309" />
-            <circle cx="44" cy="39" r="2.4" fill="#B45309" />
-
-            {/* Forward Direction Sight Arrow (Mũi tên chỉ hướng nhìn) */}
-            <polygon points="57,32 63,35 57,38" fill="#EF4444" />
-          </svg>
-          {/* Subtle directional beacon dot */}
-          <span className="absolute -right-1 top-1/2 -translate-y-1/2 flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-          </span>
-        </div>
-      );
-    }
-    if (theme === 'robot') {
-      return (
-        <div className="relative w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center select-none" title="Robot">
-          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-md">
-            <rect x="14" y="24" width="26" height="24" rx="6" fill="#0284C7" stroke="#0369A1" strokeWidth="2" />
-            <circle cx="27" cy="36" r="6" fill="#38BDF8" />
-            <rect x="36" y="26" width="18" height="18" rx="4" fill="#0284C7" stroke="#0369A1" strokeWidth="2" />
-            <circle cx="46" cy="35" r="3" fill="#38BDF8" />
-            <circle cx="47" cy="34" r="1" fill="#FFFFFF" />
-            <line x1="45" y1="26" x2="45" y2="18" stroke="#0369A1" strokeWidth="2" />
-            <circle cx="45" cy="17" r="2.5" fill="#EF4444" />
-            <polygon points="56,32 62,35 56,38" fill="#38BDF8" />
-          </svg>
-        </div>
-      );
-    }
-    if (theme === 'spaceship') {
-      return (
-        <div className="relative w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center select-none" title="Phi Thuyền">
-          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-md">
-            <polygon points="12,32 6,28 8,32 6,36" fill="#F97316" />
-            <polygon points="14,32 8,29 10,32 8,35" fill="#FACC15" />
-            <path d="M 16 26 L 40 26 C 50 26 58 32 58 32 C 58 32 50 38 40 38 L 16 38 Z" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="2" />
-            <polygon points="16,26 24,18 28,26" fill="#EF4444" />
-            <polygon points="16,38 24,46 28,38" fill="#EF4444" />
-            <ellipse cx="40" cy="32" rx="5" ry="3.5" fill="#0284C7" stroke="#38BDF8" strokeWidth="1" />
-          </svg>
-        </div>
-      );
-    }
-    // Cat theme
     return (
-      <div className="relative w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center select-none" title="Mèo Con">
-        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full drop-shadow-md">
-          <path d="M 18 36 C 10 38 6 28 10 22 C 14 18 18 22 14 26" stroke="#EA580C" strokeWidth="3.5" strokeLinecap="round" fill="none" />
-          <ellipse cx="28" cy="36" rx="13" ry="11" fill="#F97316" />
-          <circle cx="41" cy="26" r="12" fill="#F97316" />
-          <polygon points="34,16 38,10 40,16" fill="#EA580C" />
-          <polygon points="43,16 47,10 49,16" fill="#EA580C" />
-          <circle cx="43" cy="24" r="1.8" fill="#1E293B" />
-          <circle cx="48" cy="24" r="1.8" fill="#1E293B" />
-          <circle cx="47" cy="28" r="1.2" fill="#BE123C" />
-          <line x1="47" y1="28" x2="55" y2="26" stroke="#1E293B" strokeWidth="1" />
-          <line x1="47" y1="29" x2="55" y2="30" stroke="#1E293B" strokeWidth="1" />
-        </svg>
-      </div>
+      <CharacterSprite
+        theme={theme}
+        direction={characterDir}
+        isHit={isHitObstacle}
+        isGoal={success}
+        isRunning={isRunning}
+        size={42}
+      />
     );
   };
 
@@ -443,11 +413,13 @@ export default function AlgorithmMazeEngine({
             }}
             className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5"
           >
-            ↩️ Trở Lại
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Trở Lại</span>
           </button>
           <div>
-            <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
-              <BrainCircuit className="w-3.5 h-3.5" /> TƯ DUY THUẬT TOÁN & MÊ CUNG CHÚ KHỈ 🐒
+            <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1.5">
+              <BrainCircuit className="w-3.5 h-3.5" /> TƯ DUY THUẬT TOÁN & MÊ CUNG CHÚ KHỈ
+              <Mascot pose="banana" size={18} />
             </span>
             <h3 className="text-lg md:text-xl font-black text-slate-800">
               Bài {lesson.lesson_num}: {lesson.title}
@@ -460,31 +432,51 @@ export default function AlgorithmMazeEngine({
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold text-slate-600 border border-slate-200">
             <button
               onClick={() => setSpriteTheme('monkey')}
-              className={`px-2 py-1 rounded-lg transition-all ${spriteTheme === 'monkey' ? 'bg-amber-100 shadow-xs text-amber-800 font-black' : 'hover:bg-slate-200'}`}
+              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+                spriteTheme === 'monkey'
+                  ? 'bg-amber-100 shadow-xs text-amber-900 font-black'
+                  : 'hover:bg-slate-200 text-slate-600'
+              }`}
               title="Nhân vật Chú Khỉ Thông Minh (Mặc định)"
             >
-              🐒 Khỉ Con
+              <CharacterSprite theme="monkey" size={18} />
+              <span>Khỉ Con</span>
             </button>
             <button
               onClick={() => setSpriteTheme('cat')}
-              className={`px-2 py-1 rounded-lg transition-all ${spriteTheme === 'cat' ? 'bg-white shadow-xs text-indigo-600' : 'hover:bg-slate-200'}`}
-              title="Nhân vật Mèo"
+              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+                spriteTheme === 'cat'
+                  ? 'bg-amber-500 text-white shadow-xs font-black'
+                  : 'hover:bg-slate-200 text-slate-600'
+              }`}
+              title="Nhân vật Mèo Con"
             >
-              🐱 Mèo
+              <CharacterSprite theme="cat" size={18} />
+              <span>Mèo</span>
             </button>
             <button
               onClick={() => setSpriteTheme('robot')}
-              className={`px-2 py-1 rounded-lg transition-all ${spriteTheme === 'robot' ? 'bg-white shadow-xs text-indigo-600' : 'hover:bg-slate-200'}`}
-              title="Nhân vật Robot"
+              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+                spriteTheme === 'robot'
+                  ? 'bg-sky-600 text-white shadow-xs font-black'
+                  : 'hover:bg-slate-200 text-slate-600'
+              }`}
+              title="Nhân vật Robot Trí Tuệ"
             >
-              🤖 Robot
+              <CharacterSprite theme="robot" size={18} />
+              <span>Robot</span>
             </button>
             <button
               onClick={() => setSpriteTheme('spaceship')}
-              className={`px-2 py-1 rounded-lg transition-all ${spriteTheme === 'spaceship' ? 'bg-white shadow-xs text-indigo-600' : 'hover:bg-slate-200'}`}
+              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+                spriteTheme === 'spaceship'
+                  ? 'bg-rose-600 text-white shadow-xs font-black'
+                  : 'hover:bg-slate-200 text-slate-600'
+              }`}
               title="Nhân vật Phi Thuyền"
             >
-              🚀 Tàu
+              <CharacterSprite theme="spaceship" size={18} />
+              <span>Tàu</span>
             </button>
           </div>
 
@@ -604,7 +596,7 @@ export default function AlgorithmMazeEngine({
                   className="flex-1 py-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
                 >
                   <Flag className="w-4 h-4 fill-white" />
-                  <span>{isRunning ? 'Đang Chạy...' : 'CHẠY THUẬT TOÁN ⛳'}</span>
+                  <span>{isRunning ? 'Đang Chạy...' : 'CHẠY THUẬT TOÁN'}</span>
                 </button>
                 <button
                   type="button"
@@ -623,7 +615,7 @@ export default function AlgorithmMazeEngine({
                 className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
               >
                 <Award className="w-5 h-5" />
-                <span>NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH 🎉</span>
+                <span>NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH</span>
               </button>
             )}
           </div>
@@ -631,79 +623,210 @@ export default function AlgorithmMazeEngine({
 
         {/* Column 3: Live 2D Stage Canvas Arena (4 Cols) */}
         <div className="lg:col-span-4 order-1 lg:order-3 bg-slate-900 rounded-3xl p-4 sm:p-5 border-4 border-slate-800 text-white flex flex-col items-center">
-          <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-1">
-            <span>SÂN KHẤU MÊ CUNG 2D ({GRID_SIZE}x{GRID_SIZE})</span>
+          <div className="w-full flex items-center justify-between mb-2">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+              <Compass className="w-3.5 h-3.5 text-indigo-400" />
+              <span>SÂN KHẤU MÊ CUNG 2D ({GRID_SIZE}x{GRID_SIZE})</span>
+            </div>
+
+            {/* Toggle Coordinate Grid Mode */}
+            <button
+              type="button"
+              onClick={() => setShowCoordinates(!showCoordinates)}
+              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 border ${
+                showCoordinates
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-xs'
+                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
+              }`}
+              title="Bật/Tắt hiển thị số tọa độ (X, Y) trên từng ô"
+            >
+              <Grid3X3 className="w-3 h-3" />
+              <span>{showCoordinates ? 'Ẩn Tọa Độ' : 'Hiện Tọa Độ'}</span>
+            </button>
           </div>
 
-          {/* Grid Stage */}
-          <div
-            className="relative w-full aspect-square max-w-[260px] bg-slate-950 rounded-2xl p-2 border border-slate-700 grid gap-1.5"
-            style={{
-              gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
-              gridTemplateRows: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
-            }}
-          >
-            {Array.from({ length: GRID_SIZE * GRID_SIZE }).map((_, i) => {
-              const x = i % GRID_SIZE;
-              const y = Math.floor(i / GRID_SIZE);
-              const isCharHere = characterPos[0] === x && characterPos[1] === y;
-              const isStarHere = starPos[0] === x && starPos[1] === y;
-              const isObstacleHere = obstacles.some(([ox, oy]) => ox === x && oy === y);
+          {/* Theme Selector Pills */}
+          <div className="w-full flex items-center justify-center gap-1 mb-3 p-1 bg-slate-950/80 border border-slate-800 rounded-xl">
+            {MAZE_THEMES.map((theme) => (
+              <button
+                key={theme.id}
+                type="button"
+                onClick={() => setMazeThemeBg(theme.bg)}
+                className={`flex-1 px-1.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  mazeThemeBg === theme.bg
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                }`}
+                title={`Đổi phông nền sân khấu sang ${theme.name}`}
+              >
+                {theme.id === 'space' ? (
+                  <Rocket className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                ) : (
+                  <PixelIcon
+                    name={theme.icon}
+                    category={theme.category || 'icons'}
+                    size={14}
+                    style={{ imageRendering: 'pixelated' }}
+                  />
+                )}
+                <span className="hidden sm:inline">{theme.name}</span>
+              </button>
+            ))}
+          </div>
 
-              const rotationClass =
-                characterDir === 'right'
-                  ? 'rotate-0'
-                  : characterDir === 'down'
-                  ? 'rotate-90'
-                  : characterDir === 'left'
-                  ? 'rotate-180'
-                  : 'rotate-270';
+          {/* Grid Stage with Pixel Art Backdrop */}
+          <div className="relative w-full aspect-square max-w-[340px] sm:max-w-[400px] rounded-2xl overflow-hidden border-2 border-indigo-500/40 shadow-2xl p-2.5 select-none bg-slate-950/20">
+            {/* Background Pixel Art */}
+            <div className="absolute inset-0 pointer-events-none z-0">
+              <PixelBackground
+                name={mazeThemeBg}
+                fit="cover"
+                overlay="rgba(0, 0, 0, 0.1)"
+                style={{ width: '100%', height: '100%', imageRendering: 'pixelated' }}
+              />
+            </div>
 
-              const obsInfo = isObstacleHere ? getObstacleInfo(x, y) : null;
+            {/* Grid Cells */}
+            <div
+              className="relative z-10 w-full h-full grid gap-1.5"
+              style={{
+                gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
+              }}
+            >
+              {Array.from({ length: GRID_SIZE * GRID_SIZE }).map((_, i) => {
+                const x = i % GRID_SIZE;
+                const y = Math.floor(i / GRID_SIZE);
+                const isCharHere = characterPos[0] === x && characterPos[1] === y;
+                const isStarHere = starPos[0] === x && starPos[1] === y;
+                const isStartHere = (initialScene.cat_pos?.[0] ?? 0) === x && (initialScene.cat_pos?.[1] ?? 0) === y;
+                const isObstacleHere = obstacles.some(([ox, oy]) => ox === x && oy === y);
+                const isGrassHere = !isObstacleHere && !isCharHere && !isStarHere && isDecorativeGrassAt(x, y);
+                const obsInfo = isObstacleHere ? getObstacleInfo(x, y) : isGrassHere ? { type: 'grass', name: 'obj-grass-03', label: 'Bụi cỏ', bg: 'bg-lime-500/10 border-lime-400/30' } : null;
 
-              return (
-                <div
-                  key={i}
-                  className={`relative rounded-xl flex items-center justify-center border transition-all overflow-hidden ${
-                    isCharHere
-                      ? isHitObstacle
-                        ? 'bg-rose-950 border-rose-500 animate-shake'
-                        : 'bg-indigo-950/80 border-indigo-500'
-                      : isStarHere
-                      ? 'bg-amber-950/60 border-amber-500/60'
-                      : isObstacleHere
-                      ? obsInfo?.bg || 'bg-slate-800 border-slate-700'
-                      : 'bg-slate-900/80 border-slate-800'
-                  }`}
-                >
-                  {/* Star Goal */}
-                  {isStarHere && (
-                    <span className="text-2xl select-none animate-pulse">🌟</span>
-                  )}
+                return (
+                  <div
+                    key={i}
+                    className={`relative rounded-xl flex items-center justify-center border transition-all overflow-hidden ${
+                      isCharHere && isHitObstacle
+                        ? 'bg-rose-950/80 border-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.6)] animate-shake'
+                        : isStarHere
+                        ? 'bg-amber-500/15 border-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.3)]'
+                        : isObstacleHere
+                        ? obsInfo?.bg || 'bg-white/5 border-white/15'
+                        : isGrassHere
+                        ? 'bg-lime-500/10 border-lime-400/30'
+                        : isStartHere
+                        ? 'bg-emerald-500/10 border-emerald-400/40 shadow-xs'
+                        : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/15'
+                    }`}
+                  >
+                    {/* Star Goal: Trophy gold PixelIcon with glowing effect */}
+                    {isStarHere && (
+                      <div className="flex items-center justify-center animate-bounce select-none">
+                        <PixelIcon name="trophy-gold" size={32} style={{ imageRendering: 'pixelated' }} />
+                      </div>
+                    )}
 
-                  {/* Obstacle Icon (Rock, Tree, River, Grass) */}
-                  {isObstacleHere && !isCharHere && (
-                    <span className="text-xl select-none">{obsInfo?.emoji || '🪨'}</span>
-                  )}
+                    {/* Obstacle Representation */}
+                    {isObstacleHere && (
+                      <div className="flex items-center justify-center select-none">
+                        {obsInfo?.type === 'river' ? (
+                          <PixelTile
+                            name="water/water_00"
+                            size={34}
+                            className="rounded-lg shadow-inner"
+                            style={{ imageRendering: 'pixelated' }}
+                          />
+                        ) : obsInfo?.type === 'tree' ? (
+                          <PixelIcon
+                            name={obsInfo.name || 'obj-tree-002'}
+                            category="obstacles"
+                            size={32}
+                            style={{ imageRendering: 'pixelated' }}
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                            }}
+                          />
+                        ) : obsInfo?.type === 'grass' ? (
+                          <PixelIcon
+                            name={obsInfo.name || 'obj-grass-03'}
+                            category="obstacles"
+                            size={26}
+                            style={{ imageRendering: 'pixelated' }}
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                            }}
+                          />
+                        ) : (
+                          <PixelIcon
+                            name={obsInfo?.name || 'obj-stone-001'}
+                            category="obstacles"
+                            size={30}
+                            style={{ imageRendering: 'pixelated' }}
+                            onError={(e) => {
+                              (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                            }}
+                          />
+                        )}
+                      </div>
+                    )}
 
-                  {/* Character Avatar with direction rotation */}
-                  {isCharHere && (
-                    <motion.div
-                      layout
-                      transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-                      className={`select-none transition-transform duration-200 inline-block ${rotationClass}`}
-                    >
-                      {renderSprite(spriteTheme)}
-                    </motion.div>
-                  )}
+                    {/* Decorative grass (walkable) */}
+                    {isGrassHere && (
+                      <div className="flex items-center justify-center select-none opacity-80 pointer-events-none">
+                        <PixelIcon
+                          name="obj-grass-03"
+                          category="obstacles"
+                          size={24}
+                          style={{ imageRendering: 'pixelated' }}
+                          onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                          }}
+                        />
+                      </div>
+                    )}
 
-                  {/* Cell Coordinate overlay for kids */}
-                  <span className="absolute bottom-0.5 right-1 text-[8px] font-mono text-slate-600 select-none">
-                    {x},{y}
-                  </span>
-                </div>
-              );
-            })}
+                    {/* Start Indicator Dot (subtle) */}
+                    {isStartHere && !isStarHere && !isObstacleHere && (
+                      <div className="w-2 h-2 rounded-full bg-emerald-400/70 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
+                    )}
+
+                    {/* Optional Coordinate Badge */}
+                    {showCoordinates && (
+                      <span className="absolute bottom-0.5 right-1 text-[8px] font-mono font-bold text-white/80 bg-black/60 px-1 rounded select-none border border-white/10">
+                        {x},{y}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Smooth Gliding Mascot Layer */}
+            <motion.div
+              className="absolute z-20 pointer-events-none flex items-center justify-center"
+              animate={{
+                left: `${(characterPos[0] / GRID_SIZE) * 100}%`,
+                top: `${(characterPos[1] / GRID_SIZE) * 100}%`,
+                width: `${100 / GRID_SIZE}%`,
+                height: `${100 / GRID_SIZE}%`,
+              }}
+              transition={{
+                type: 'spring',
+                stiffness: 300,
+                damping: 25,
+                mass: 0.7,
+              }}
+            >
+              <div
+                className={`relative flex items-center justify-center transition-transform duration-200 ${
+                  isHitObstacle ? 'animate-shake' : ''
+                }`}
+              >
+                {renderSprite(spriteTheme)}
+              </div>
+            </motion.div>
           </div>
 
           {/* Console / Status Message */}

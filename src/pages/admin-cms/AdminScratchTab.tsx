@@ -6,10 +6,12 @@ import {
   Bot, Rocket, Eye
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Mascot, PixelIcon, PixelBackground, PixelTile, MascotPose } from '@ngochoinct/ui-builder/react';
 import { ScratchCourse, ScratchLesson } from '../../types';
 import { api } from '../../services/api';
 import { paths } from '../../routes/paths';
 import { playSynthSound } from '../../components/game-engines/soundUtils';
+import { CharacterSprite } from '../../components/game-engines/CharacterSprite';
 
 type ToolMode = 'character' | 'star' | 'rock' | 'tree' | 'river' | 'grass' | 'erase';
 type Direction = 'right' | 'down' | 'left' | 'up';
@@ -38,10 +40,10 @@ const DIR_ROTATION: Record<Direction, string> = {
 };
 
 const DIR_LABEL: Record<Direction, string> = {
-  right: '➡️ Đông (Phải)',
-  down: '⬇️ Nam (Dưới)',
-  left: '⬅️ Tây (Trái)',
-  up: '⬆️ Bắc (Trên)',
+  right: 'Đông (Phải)',
+  down: 'Nam (Dưới)',
+  left: 'Tây (Trái)',
+  up: 'Bắc (Trên)',
 };
 
 function turnRight(d: Direction): Direction {
@@ -54,13 +56,13 @@ function turnLeft(d: Direction): Direction {
 
 // Available command toolbox blocks
 const AVAILABLE_BLOCKS = [
-  { code: 'move_forward', label: 'Tiến 1 bước ➡️', color: 'bg-blue-600 hover:bg-blue-500 border-blue-700' },
-  { code: 'turn_right', label: 'Quay phải 90° ↪️', color: 'bg-indigo-600 hover:bg-indigo-500 border-indigo-700' },
-  { code: 'turn_left', label: 'Quay trái 90° ↩️', color: 'bg-purple-600 hover:bg-purple-500 border-purple-700' },
-  { code: 'jump_forward', label: 'Nhảy vọt 2 bước 🦘', color: 'bg-cyan-600 hover:bg-cyan-500 border-cyan-700' },
-  { code: 'repeat_2[move_forward]', label: 'Lặp 2 lần [Tiến] 🔄', color: 'bg-orange-500 hover:bg-orange-400 border-orange-600' },
-  { code: 'repeat_3[move_forward]', label: 'Lặp 3 lần [Tiến] 🔄', color: 'bg-amber-500 hover:bg-amber-400 border-amber-600' },
-  { code: 'meow_sound', label: 'Phát tín hiệu 🔔', color: 'bg-pink-600 hover:bg-pink-500 border-pink-700' },
+  { code: 'move_forward', label: 'Tiến 1 bước', color: 'bg-blue-600 hover:bg-blue-500 border-blue-700' },
+  { code: 'turn_right', label: 'Quay phải 90°', color: 'bg-indigo-600 hover:bg-indigo-500 border-indigo-700' },
+  { code: 'turn_left', label: 'Quay trái 90°', color: 'bg-purple-600 hover:bg-purple-500 border-purple-700' },
+  { code: 'jump_forward', label: 'Nhảy vọt 2 bước', color: 'bg-cyan-600 hover:bg-cyan-500 border-cyan-700' },
+  { code: 'repeat_2[move_forward]', label: 'Lặp 2 lần [Tiến]', color: 'bg-orange-500 hover:bg-orange-400 border-orange-600' },
+  { code: 'repeat_3[move_forward]', label: 'Lặp 3 lần [Tiến]', color: 'bg-amber-500 hover:bg-amber-400 border-amber-600' },
+  { code: 'meow_sound', label: 'Phát tín hiệu âm thanh', color: 'bg-pink-600 hover:bg-pink-500 border-pink-700' },
 ];
 
 export const AdminScratchTab: React.FC = () => {
@@ -348,13 +350,39 @@ export const AdminScratchTab: React.FC = () => {
       setGridSize(size);
       setCharacterPos(parsed.cat_pos || [0, 0]);
       setCharacterDir(parsed.cat_dir || 'right');
+      setCharacterSprite(parsed.character_sprite || parsed.sprite_theme || 'monkey');
       setStarPos(parsed.star_pos || [size - 1, 0]);
-      const obs = parsed.obstacles || [];
-      setObstacles(obs);
-      setObstacleDetails(
-        parsed.obstacle_details ||
-          obs.map(([x, y]: [number, number]) => ({ pos: [x, y], type: 'rock' as ObstacleType }))
-      );
+      const rawObs = parsed.obstacles || [];
+      const normalizedObs: [number, number][] = rawObs
+        .map((o: any) => {
+          if (Array.isArray(o) && o.length >= 2) return [Number(o[0]), Number(o[1])];
+          if (o && typeof o === 'object') {
+            if (Array.isArray(o.pos)) return [Number(o.pos[0]), Number(o.pos[1])];
+            if (o.x !== undefined && o.y !== undefined) return [Number(o.x), Number(o.y)];
+            if (o.col !== undefined && o.row !== undefined) return [Number(o.col), Number(o.row)];
+          }
+          return null;
+        })
+        .filter((p): p is [number, number] => p !== null);
+
+      setObstacles(normalizedObs);
+
+      const rawDetails = parsed.obstacle_details || [];
+      const normalizedDetails: ObstacleItem[] = rawDetails.map((d: any) => {
+        const p = d.pos || [d.x ?? d.col, d.y ?? d.row];
+        return {
+          pos: [Number(p?.[0] ?? 0), Number(p?.[1] ?? 0)] as [number, number],
+          type: (d.type || 'rock') as ObstacleType,
+        };
+      });
+
+      if (normalizedDetails.length === 0 && normalizedObs.length > 0) {
+        normalizedObs.forEach(([x, y]) => {
+          normalizedDetails.push({ pos: [x, y], type: 'rock' });
+        });
+      }
+
+      setObstacleDetails(normalizedDetails);
     } catch (e) {
       console.warn('Lỗi parse start_scene_json:', e);
     }
@@ -519,6 +547,7 @@ export const AdminScratchTab: React.FC = () => {
       grid_size: gridSize,
       cat_pos: characterPos,
       cat_dir: characterDir,
+      character_sprite: characterSprite,
       star_pos: starPos,
       obstacles: obstacles,
       obstacle_details: obstacleDetails,
@@ -592,7 +621,7 @@ export const AdminScratchTab: React.FC = () => {
     setSimPos(characterPos);
     setSimDir(characterDir);
     setSimActiveStep(-1);
-    setSimStatusMsg('🚀 Đang chạy thử nghiệm từng bước...');
+    setSimStatusMsg('Đang chạy thử nghiệm từng bước...');
     playSynthSound('click');
 
     let curX = characterPos[0];
@@ -645,7 +674,7 @@ export const AdminScratchTab: React.FC = () => {
       if (curX < 0 || curX >= gridSize || curY < 0 || curY >= gridSize) {
         setSimHitObstacle(true);
         playSynthSound('incorrect');
-        setSimStatusMsg('💥 Ôi không! Nhân vật bị đâm ra ngoài đường biên!');
+        setSimStatusMsg('Ôi không! Nhân vật bị đâm ra ngoài đường biên!');
         setIsSimulating(false);
         return;
       }
@@ -653,11 +682,12 @@ export const AdminScratchTab: React.FC = () => {
       // Check obstacles
       const hit = obstacles.some(([ox, oy]) => ox === curX && oy === curY);
       if (hit) {
+        setSimPos([curX, curY]);
         setSimHitObstacle(true);
         playSynthSound('incorrect');
         const d = obstacleDetails.find((o) => o.pos[0] === curX && o.pos[1] === curY);
-        const name = d?.type === 'tree' ? 'cây cối 🌲' : d?.type === 'river' ? 'dòng sông 🌊' : 'tảng đá 🪨';
-        setSimStatusMsg(`💥 Ôi không! Nhân vật đã va phải ${name}!`);
+        const name = d?.type === 'tree' ? 'cây cối' : d?.type === 'river' ? 'dòng sông' : 'tảng đá';
+        setSimStatusMsg(`Ôi không! Nhân vật đã va phải ${name}!`);
         setIsSimulating(false);
         return;
       }
@@ -669,10 +699,10 @@ export const AdminScratchTab: React.FC = () => {
 
     if (curX === starPos[0] && curY === starPos[1]) {
       playSynthSound('victory');
-      setSimStatusMsg('🎉 THÀNH CÔNG RỰC RỠ! Nhân vật đã đến đúng đích!');
+      setSimStatusMsg('THÀNH CÔNG RỰC RỠ! Nhân vật đã đến đúng đích!');
     } else {
       playSynthSound('incorrect');
-      setSimStatusMsg('Chưa đến được đích 🌟. Hãy kiểm tra và bổ sung khối lệnh nhé!');
+      setSimStatusMsg('Chưa đến được đích. Hãy kiểm tra và bổ sung khối lệnh nhé!');
     }
     setIsSimulating(false);
   };
@@ -687,32 +717,35 @@ export const AdminScratchTab: React.FC = () => {
   };
 
   // Helper to render character avatar
-  const renderCharacterEmoji = (theme: SpriteTheme) => {
-    switch (theme) {
-      case 'monkey':
-        return '🐒';
-      case 'cat':
-        return '🐱';
-      case 'robot':
-        return '🤖';
-      case 'spaceship':
-        return '🚀';
-      default:
-        return '🐒';
-    }
+  const renderCharacterAvatar = (
+    theme: SpriteTheme,
+    size: number = 28,
+    dir: Direction = 'right',
+    isHit: boolean = false,
+    isGoal: boolean = false
+  ) => {
+    return (
+      <CharacterSprite
+        theme={theme}
+        size={size}
+        direction={dir}
+        isHit={isHit}
+        isGoal={isGoal}
+      />
+    );
   };
 
-  // Helper to render goal emoji
-  const renderGoalEmoji = (theme: GoalTheme) => {
+  // Helper to render goal icon
+  const renderGoalIcon = (theme: GoalTheme, size: number = 24) => {
     switch (theme) {
       case 'star':
-        return '🌟';
+        return <PixelIcon name="trophy-gold" size={size} />;
       case 'flag':
-        return '⛳';
+        return <PixelIcon name="crown-gold" size={size} />;
       case 'banana':
-        return '🍌';
+        return <PixelIcon name="coin-gold" size={size} />;
       default:
-        return '🌟';
+        return <PixelIcon name="trophy-gold" size={size} />;
     }
   };
 
@@ -805,7 +838,7 @@ export const AdminScratchTab: React.FC = () => {
                   : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80'
               }`}
             >
-              <span>{c.thumbnail || '🐒'}</span>
+              <span>{c.thumbnail ? c.thumbnail : <PixelIcon name="book-open" size={18} />}</span>
               <span>{c.title}</span>
               <span
                 className={`px-2 py-0.5 rounded-md text-[10px] ${
@@ -1015,17 +1048,17 @@ export const AdminScratchTab: React.FC = () => {
               {/* Tools Selection Palette (Drag or Click) */}
               <div className="space-y-2">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
-                  🛠️ CÔNG CỤ DÁN VẬT THỂ & THỬ THÁCH (Kéo thả hoặc Bấm chọn để dán):
+                  CÔNG CỤ DÁN VẬT THỂ & THỬ THÁCH (Kéo thả hoặc Bấm chọn để dán):
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   {([
-                    { id: 'character', emoji: renderCharacterEmoji(characterSprite), label: 'Nhân vật (Khởi điểm)', bg: 'bg-indigo-900/60 border-indigo-500 text-indigo-200' },
-                    { id: 'star', emoji: renderGoalEmoji(starIcon), label: 'Đích đến', bg: 'bg-amber-900/60 border-amber-500 text-amber-200' },
-                    { id: 'rock', emoji: '🪨', label: 'Núi đá', bg: 'bg-slate-800 border-slate-600 text-slate-200' },
-                    { id: 'tree', emoji: '🌲', label: 'Cây cối', bg: 'bg-emerald-900/60 border-emerald-500 text-emerald-200' },
-                    { id: 'river', emoji: '🌊', label: 'Sông suối', bg: 'bg-sky-900/60 border-sky-500 text-sky-200' },
-                    { id: 'grass', emoji: '🌿', label: 'Bãi cỏ', bg: 'bg-lime-900/50 border-lime-500 text-lime-200' },
-                    { id: 'erase', emoji: '🧹', label: 'Tẩy ô', bg: 'bg-rose-900/40 border-rose-500 text-rose-200' },
+                    { id: 'character', icon: renderCharacterAvatar(characterSprite, 22), label: 'Nhân vật (Khởi điểm)', bg: 'bg-indigo-900/60 border-indigo-500 text-indigo-200' },
+                    { id: 'star', icon: renderGoalIcon(starIcon, 20), label: 'Đích đến', bg: 'bg-amber-900/60 border-amber-500 text-amber-200' },
+                    { id: 'rock', icon: <PixelIcon name="obj-stone-001" category="obstacles" size={20} />, label: 'Núi đá', bg: 'bg-slate-800 border-slate-600 text-slate-200' },
+                    { id: 'tree', icon: <PixelIcon name="obj-tree-002" category="obstacles" size={20} />, label: 'Cây cối', bg: 'bg-emerald-900/60 border-emerald-500 text-emerald-200' },
+                    { id: 'river', icon: <PixelTile name="water/water_00" size={20} className="rounded-md" style={{ imageRendering: 'pixelated' }} />, label: 'Dòng sông', bg: 'bg-sky-900/60 border-sky-500 text-sky-200' },
+                    { id: 'grass', icon: <PixelIcon name="obj-grass-03" category="obstacles" size={20} />, label: 'Bụi cỏ', bg: 'bg-lime-900/50 border-lime-500 text-lime-200' },
+                    { id: 'erase', icon: <Eraser className="w-4 h-4 text-rose-300" />, label: 'Tẩy ô', bg: 'bg-rose-900/40 border-rose-500 text-rose-200' },
                   ] as const).map((tool) => (
                     <button
                       key={tool.id}
@@ -1042,7 +1075,7 @@ export const AdminScratchTab: React.FC = () => {
                       }`}
                       title={`Chọn ${tool.label} (Có thể kéo thả vào ô)`}
                     >
-                      <span className="text-base select-none">{tool.emoji}</span>
+                      <span className="flex items-center justify-center shrink-0">{tool.icon}</span>
                       <span>{tool.label}</span>
                     </button>
                   ))}
@@ -1069,20 +1102,27 @@ export const AdminScratchTab: React.FC = () => {
                       ))}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
                       <span className="text-slate-400 font-bold">Avatar:</span>
-                      {(['monkey', 'cat', 'robot', 'spaceship'] as const).map((s) => (
+                      {([
+                        { id: 'monkey', label: 'Khỉ' },
+                        { id: 'cat', label: 'Mèo' },
+                        { id: 'robot', label: 'Robot' },
+                        { id: 'spaceship', label: 'Tàu' },
+                      ] as const).map((s) => (
                         <button
-                          key={s}
+                          key={s.id}
                           type="button"
-                          onClick={() => setCharacterSprite(s)}
-                          className={`px-2 py-1 rounded-xl border text-sm transition ${
-                            characterSprite === s
-                              ? 'bg-indigo-600 text-white border-indigo-500'
-                              : 'bg-slate-900 text-slate-400 border-slate-800'
+                          onClick={() => setCharacterSprite(s.id)}
+                          className={`px-2 py-1 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ${
+                            characterSprite === s.id
+                              ? 'bg-indigo-600 text-white border-indigo-400 shadow-xs'
+                              : 'bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-800'
                           }`}
+                          title={`Chọn nhân vật ${s.label}`}
                         >
-                          {renderCharacterEmoji(s)}
+                          {renderCharacterAvatar(s.id, 18)}
+                          <span>{s.label}</span>
                         </button>
                       ))}
                     </div>
@@ -1092,13 +1132,24 @@ export const AdminScratchTab: React.FC = () => {
 
               {/* Grid 2D Stage Canvas Arena */}
               <div className="flex flex-col items-center justify-center py-2">
-                <div
-                  className="relative w-full max-w-[340px] aspect-square bg-slate-950 rounded-2xl p-2 border-2 border-slate-700 grid gap-1.5 select-none"
-                  style={{
-                    gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
-                    gridTemplateRows: `repeat(${gridSize}, minmax(0, 1fr))`,
-                  }}
-                >
+                <div className="relative w-full max-w-[340px] aspect-square rounded-2xl overflow-hidden border-2 border-slate-700/90 shadow-2xl p-2 select-none">
+                  {/* Pixel Background Backdrop */}
+                  <div className="absolute inset-0 pointer-events-none z-0">
+                    <PixelBackground
+                      name="bg-04-forest"
+                      fit="cover"
+                      overlay="rgba(15, 23, 42, 0.75)"
+                      style={{ width: '100%', height: '100%', imageRendering: 'pixelated' }}
+                    />
+                  </div>
+
+                  <div
+                    className="relative z-10 w-full h-full grid gap-1.5"
+                    style={{
+                      gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
+                      gridTemplateRows: `repeat(${gridSize}, minmax(0, 1fr))`,
+                    }}
+                  >
                   {Array.from({ length: gridSize * gridSize }).map((_, i) => {
                     const x = i % gridSize;
                     const y = Math.floor(i / gridSize);
@@ -1114,9 +1165,8 @@ export const AdminScratchTab: React.FC = () => {
                     const pathIndex = pathfindingResult.pathCoords.findIndex(([px, py]) => px === x && py === y);
                     const isOnPath = pathIndex > 0 && !isChar && !isGoal;
 
-                    // Direction rotation for avatar
+                    // Direction for avatar
                     const dirToUse = isSimulating ? simDir : characterDir;
-                    const rotClass = DIR_ROTATION[dirToUse];
 
                     return (
                       <div
@@ -1145,32 +1195,67 @@ export const AdminScratchTab: React.FC = () => {
                             ? 'bg-lime-950/40 border-lime-800/40'
                             : isOnPath
                             ? 'bg-indigo-950/30 border-indigo-800/60'
-                            : 'bg-slate-900/80 border-slate-800 hover:border-slate-600 hover:bg-slate-850'
+                            : 'bg-slate-900/50 backdrop-blur-[2px] border-slate-700/60 hover:border-slate-500 hover:bg-slate-800/60'
                         }`}
                       >
                         {/* Goal */}
                         {isGoal && (
-                          <span className="text-2xl select-none animate-bounce">
-                            {renderGoalEmoji(starIcon)}
-                          </span>
+                          <div className="select-none animate-bounce flex items-center justify-center">
+                            {renderGoalIcon(starIcon, 28)}
+                          </div>
                         )}
 
                         {/* Obstacle */}
                         {isObs && !isChar && (
-                          <span className="text-xl select-none">
-                            {obsDetail?.type === 'tree' ? '🌲' : obsDetail?.type === 'river' ? '🌊' : '🪨'}
-                          </span>
+                          <div className="select-none flex items-center justify-center">
+                            {obsDetail?.type === 'tree' ? (
+                              <PixelIcon
+                                name="obj-tree-002"
+                                category="obstacles"
+                                size={26}
+                                style={{ imageRendering: 'pixelated' }}
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                                }}
+                              />
+                            ) : obsDetail?.type === 'river' || obsDetail?.type === 'water' ? (
+                              <PixelTile
+                                name="water/water_00"
+                                size={26}
+                                className="rounded-lg shadow-inner"
+                                style={{ imageRendering: 'pixelated' }}
+                              />
+                            ) : (
+                              <PixelIcon
+                                name="obj-stone-001"
+                                category="obstacles"
+                                size={26}
+                                style={{ imageRendering: 'pixelated' }}
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                                }}
+                              />
+                            )}
+                          </div>
                         )}
 
                         {/* Decorative grass */}
                         {!isObs && !isChar && !isGoal && obsDetail?.type === 'grass' && (
-                          <span className="text-base select-none opacity-80">🌿</span>
+                          <div className="select-none opacity-80 flex items-center justify-center">
+                            <PixelIcon name="obj-grass-03" category="obstacles" size={22} />
+                          </div>
                         )}
 
                         {/* Character Avatar */}
                         {isChar && (
-                          <div className={`text-2xl select-none transition-transform duration-200 ${rotClass}`}>
-                            {renderCharacterEmoji(characterSprite)}
+                          <div className="select-none transition-all duration-200 flex items-center justify-center">
+                            {renderCharacterAvatar(
+                              characterSprite,
+                              32,
+                              dirToUse,
+                              simHitObstacle,
+                              simPos[0] === starPos[0] && simPos[1] === starPos[1]
+                            )}
                           </div>
                         )}
 
@@ -1184,12 +1269,13 @@ export const AdminScratchTab: React.FC = () => {
                         )}
 
                         {/* Coordinates */}
-                        <span className="absolute bottom-0.5 right-1 text-[8px] font-mono text-slate-500 select-none">
+                        <span className="absolute bottom-0.5 right-1 text-[8px] font-mono text-slate-400 select-none">
                           {x},{y}
                         </span>
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               </div>
 
@@ -1241,9 +1327,9 @@ export const AdminScratchTab: React.FC = () => {
                   <div className="bg-rose-950/40 border border-rose-700/60 p-3 rounded-xl text-rose-300 text-xs flex items-center gap-2">
                     <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
                     <div>
-                      <p className="font-bold">⚠️ BỊ BÍT ĐƯỜNG: Không có lối đi hợp lệ từ Nhân Vật đến Đích!</p>
+                      <p className="font-bold">BỊ BÍT ĐƯỜNG: Không có lối đi hợp lệ từ Nhân Vật đến Đích!</p>
                       <p className="text-[11px] text-rose-400/80 mt-0.5">
-                        Hãy dùng công cụ Tẩy ô 🧹 hoặc bấm "Dọn vật cản" để mở lối thoát.
+                        Hãy dùng công cụ Tẩy ô hoặc bấm "Dọn vật cản" để mở lối thoát.
                       </p>
                     </div>
                   </div>
@@ -1254,17 +1340,18 @@ export const AdminScratchTab: React.FC = () => {
               <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-black uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                    <span>📑 KỊCH BẢN KHỐI LỆNH MẪU ({targetBlocks.length} khối lệnh)</span>
+                    <span>KỊCH BẢN KHỐI LỆNH MẪU ({targetBlocks.length} khối lệnh)</span>
                   </span>
 
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={handleCompressLoops}
-                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] border border-slate-700"
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] border border-slate-700 flex items-center gap-1"
                       title="Nén 2-3 bước đi thẳng thành vòng lặp repeat_2/repeat_3"
                     >
-                      🔄 Rút gọn bằng Vòng lặp
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Rút gọn bằng Vòng lặp</span>
                     </button>
                     <button
                       type="button"

@@ -4,6 +4,7 @@ import {
   Sparkles, ArrowRight, BrainCircuit, Wrench, RotateCcw, AlertTriangle 
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Mascot, PixelIcon } from '@ngochoinct/ui-builder';
 import { playSynthSound } from '../game-engines/soundUtils';
 
 export interface BlockDebugExerciseProps {
@@ -38,17 +39,17 @@ export default function BlockDebugExercise({
   // Initial buggy script
   const initialBuggyScript: string[] = Array.isArray(sceneData.buggy_script)
     ? sceneData.buggy_script
-    : ['Khi bấm cờ xanh ⛳', 'Di chuyển 10 bước ➡️', 'Quay trái 180° ↩️', 'Nói "Chào bạn!" 💬'];
+    : ['Khi bấm cờ xanh', 'Di chuyển 10 bước', 'Quay trái 180°', 'Nói "Chào bạn!"'];
 
   // Target fixed script
   const targetScript: string[] = Array.isArray(sceneData.target_sequence)
     ? sceneData.target_sequence
-    : ['Khi bấm cờ xanh ⛳', 'Di chuyển 10 bước ➡️', 'Quay phải 90° ↪️', 'Nói "Chào bạn!" 💬'];
+    : ['Khi bấm cờ xanh', 'Di chuyển 10 bước', 'Quay phải 90°', 'Nói "Chào bạn!"'];
 
   // Replacement candidates for the bug
   const replacements: string[] = Array.isArray(sceneData.replacements)
     ? sceneData.replacements
-    : ['Quay phải 90° ↪️', 'Quay trái 90° ↩️', 'Nhảy 50 bước 🦘'];
+    : ['Quay phải 90°', 'Quay trái 90°', 'Nhảy 50 bước'];
 
   const bugIndex: number = typeof sceneData.bug_index === 'number' ? sceneData.bug_index : 2;
 
@@ -118,9 +119,10 @@ export default function BlockDebugExercise({
         <div className="flex items-center gap-3">
           <button
             onClick={onBack}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5"
           >
-            ↩️ Trở Lại
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Trở lại</span>
           </button>
           <div>
             <span className="text-[10px] font-bold text-rose-600 uppercase tracking-wider flex items-center gap-1">
@@ -155,7 +157,7 @@ export default function BlockDebugExercise({
         <div className="md:col-span-6 bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200">
             <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">
-              📑 KỊCH BẢN CẦN KIỂM TRA
+              KỊCH BẢN CẦN KIỂM TRA
             </h4>
             {!isFixed && (
               <button
@@ -200,8 +202,8 @@ export default function BlockDebugExercise({
                   </div>
 
                   {isSelected && !isFixed && (
-                    <span className="text-[10px] font-bold bg-black/20 px-2 py-0.5 rounded-full">
-                      Đang chọn sửa 🛠️
+                    <span className="text-[10px] font-bold bg-black/20 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Wrench className="w-2.5 h-2.5" /> Đang chọn sửa
                     </span>
                   )}
                   {isFixed && <CheckCircle2 className="w-4 h-4 text-white shrink-0" />}
@@ -216,7 +218,7 @@ export default function BlockDebugExercise({
           <div>
             <div className="pb-3 mb-3 border-b border-indigo-100">
               <h4 className="text-xs font-black text-indigo-900 uppercase tracking-wider">
-                🔧 KHO KHỐI LỆNH THAY THẾ
+                KHO KHỐI LỆNH THAY THẾ
               </h4>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 {selectedBlockIdx !== null
@@ -241,17 +243,19 @@ export default function BlockDebugExercise({
             </div>
           </div>
 
-          {/* Feedback & Actions */}
+          {/* Feedback & Actions with Mascot */}
           <div className="pt-4 mt-4 border-t border-indigo-100">
             {errorMessage && (
-              <div className="mb-3 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium animate-shake">
-                ⚠️ {errorMessage}
+              <div className="mb-3 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium animate-shake flex items-center gap-3">
+                <Mascot pose="cry" size={44} className="shrink-0" />
+                <span>{errorMessage}</span>
               </div>
             )}
 
             {isFixed && (
-              <div className="mb-3 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-medium">
-                🎉 TUYỆT VỜI! Kịch bản đã được gỡ lỗi và phục hồi hoạt động chính xác!
+              <div className="mb-3 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-medium flex items-center gap-3">
+                <Mascot pose="celebrate" size={44} className="shrink-0" />
+                <span className="font-bold">TUYỆT VỜI! Kịch bản đã được gỡ lỗi và phục hồi hoạt động chính xác!</span>
               </div>
             )}
 
@@ -263,7 +267,7 @@ export default function BlockDebugExercise({
                 className="w-full py-3.5 bg-gradient-to-r from-rose-600 to-indigo-600 hover:opacity-95 text-white font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
               >
                 <Wrench className="w-4 h-4 fill-white" />
-                <span>KIỂM TRA GỠ LỖI 🔍</span>
+                <span>KIỂM TRA GỠ LỖI</span>
               </button>
             ) : (
               <button
@@ -272,7 +276,7 @@ export default function BlockDebugExercise({
                 className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
               >
                 <Award className="w-5 h-5" />
-                <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH 🎉</span>
+                <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH</span>
               </button>
             )}
           </div>

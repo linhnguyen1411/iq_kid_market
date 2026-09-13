@@ -1,4 +1,6 @@
 import { CharacterAction, CharacterDirection, CharacterState } from '../../../lib/assets';
+import { BackgroundName } from '@ngochoinct/ui-builder/react';
+import type { PixelStageDefinition } from './presets/pixelStages';
 
 export interface SpriteState {
   x: number; // -7 to +7 (or relative unit from spawn)
@@ -6,6 +8,7 @@ export interface SpriteState {
   direction: number; // 0=up, 90=right, 180=down, 270/-90=left
   size: number; // Percentage, 100 is default
   visible: boolean;
+  costume?: 'monkey' | 'cat' | 'robot' | 'spaceship';
   speechBubble: {
     text: string;
     type?: 'say' | 'think' | 'error' | 'warning';
@@ -19,7 +22,7 @@ export interface SpriteState {
   frameIndex?: number;
 }
 
-export type MapMode = 'empty' | 'natural';
+export type MapMode = 'empty' | 'natural' | 'backdrop';
 
 export type TileCode = 'G' | 'D' | 'W' | 'B';
 
@@ -36,6 +39,7 @@ export interface MapPreset {
   id: number;
   name: string;
   icon: string;
+  backgroundName: BackgroundName;
   matrix: number[][];
   layout: TileCode[][];
   decorations: ObstacleItem[];
@@ -49,12 +53,18 @@ export interface ScratchStageProps {
   onReset: () => void;
   onSpriteClick?: () => void;
   onCelebrate?: () => void;
+  onSpritePositionChange?: (x: number, y: number, worldX?: number, worldY?: number) => void;
   showGrid?: boolean;
   onToggleGrid?: () => void;
   mapMode?: MapMode;
   onMapModeChange?: (mode: MapMode) => void;
   presetIndex?: number;
   onSelectPreset?: (index: number) => void;
+  selectedStageId?: string;
+  onSelectStageId?: (stageId: string) => void;
+  selectedBackground?: BackgroundName;
+  onSelectBackground?: (bg: BackgroundName) => void;
+  onSelectStage?: (stage: PixelStageDefinition) => void;
   decorations?: ObstacleItem[];
   toastMessage?: string | null;
   triggerCelebrate?: number;

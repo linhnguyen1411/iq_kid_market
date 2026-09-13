@@ -10,12 +10,14 @@ export * from './map2_rung_nguyen_sinh';
 export * from './map3_thung_lung_ho_ngoc';
 export * from './map4_cao_nguyen_thac_khoi';
 export * from './randomDecorations';
+export * from './pixelStages';
 
 export const MAP_PRESETS: MapPreset[] = [
   {
     id: 1,
     name: 'Cánh Đồng Hoa Xuân',
-    icon: '🌾',
+    icon: 'obj-flower-84',
+    backgroundName: 'bg-15',
     matrix: MATRIX_PRESET_1,
     layout: matrixToLayout(MATRIX_PRESET_1),
     decorations: DECORATIONS_PRESET_1,
@@ -23,7 +25,8 @@ export const MAP_PRESETS: MapPreset[] = [
   {
     id: 2,
     name: 'Rừng Nguyên Sinh Xích Đạo',
-    icon: '🌲',
+    icon: 'obj-tree-002',
+    backgroundName: 'bg-04-forest',
     matrix: MATRIX_PRESET_2,
     layout: matrixToLayout(MATRIX_PRESET_2),
     decorations: DECORATIONS_PRESET_2,
@@ -31,7 +34,8 @@ export const MAP_PRESETS: MapPreset[] = [
   {
     id: 3,
     name: 'Thung Lũng Hồ Ngọc',
-    icon: '🏞️',
+    icon: 'obj-mushroom-05',
+    backgroundName: 'bg-05',
     matrix: MATRIX_PRESET_3,
     layout: matrixToLayout(MATRIX_PRESET_3),
     decorations: DECORATIONS_PRESET_3,
@@ -39,7 +43,8 @@ export const MAP_PRESETS: MapPreset[] = [
   {
     id: 4,
     name: 'Cao Nguyên Thác Khói',
-    icon: '⛰️',
+    icon: 'obj-stone-001',
+    backgroundName: 'bg-16',
     matrix: MATRIX_PRESET_4,
     layout: matrixToLayout(MATRIX_PRESET_4),
     decorations: DECORATIONS_PRESET_4,

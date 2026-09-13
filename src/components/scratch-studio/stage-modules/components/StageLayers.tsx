@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PixelTile, PixelIcon, Mascot, getBlobAutotileIndex } from '@ngochoinct/ui-builder/react';
 import { SpriteState, TileCode, ObstacleItem, MapMode } from '../types';
+import { CharacterSprite } from '../../../game-engines/CharacterSprite';
 import {
   STAGE_WIDTH,
   STAGE_HEIGHT,
@@ -18,8 +19,7 @@ import {
   CharacterAction,
   CharacterDirection,
   CharacterState,
-  getCharacterFrame,
-  directionToWalkAction,
+  getMascotPoseForCharacter,
   CHARACTER_BASE_SCALE,
 } from '../../../../lib/assets';
 
@@ -41,6 +41,10 @@ interface StageLayersProps {
   activeDecorations: ObstacleItem[];
   mapMode?: MapMode;
   onSpriteClick?: () => void;
+  onSpritePointerDown?: (e: React.PointerEvent) => void;
+  onSpritePointerMove?: (e: React.PointerEvent) => void;
+  onSpritePointerUp?: (e: React.PointerEvent) => void;
+  isDragging?: boolean;
 }
 
 export default function StageLayers({
@@ -61,6 +65,10 @@ export default function StageLayers({
   activeDecorations,
   mapMode = 'natural',
   onSpriteClick,
+  onSpritePointerDown,
+  onSpritePointerMove,
+  onSpritePointerUp,
+  isDragging = false,
 }: StageLayersProps) {
   const isModeEmpty = mapMode === 'empty';
   const scale = ((sprite.size || 100) / 100) * CHARACTER_BASE_SCALE;
@@ -69,21 +77,25 @@ export default function StageLayers({
   const centerX = stageWidth / 2;
   const centerY = stageHeight / 2;
 
-  // 1. Xác định action và frame hiện tại từ Asset Registry
-  let currentAction: CharacterAction;
-  if (animState === 'CELEBRATE') {
-    currentAction = 'celebrate';
-  } else {
-    // WALK hoặc IDLE: lấy action theo hướng đối ứng ('walk-up', 'walk-down', 'walk-left', 'walk-right')
-    currentAction = directionToWalkAction(facing);
-  }
+  // 1. Xác định Mascot pose và hướng xoay từ Asset Registry
+  const bubbleType = sprite.speechBubble?.type;
+  const isMoving = animState === 'WALK';
+  const mascotPose = getMascotPoseForCharacter(animState, facing, bubbleType);
+  const isFacingLeft = facing === 'LEFT';
 
-  // Lấy frame từ Registry
-  const frameToRender = getCharacterFrame('monkey', currentAction, frameIndex);
+  // 2. Tính toán Screen Position cho Player
+  // Ở chế độ Backdrop / Empty: Sử dụng trực tiếp hệ tọa độ Scratch 480x360 (Tâm 0,0 ở giữa sân khấu)
+  const isScratchBackdrop = mapMode === 'backdrop' || isModeEmpty;
+  const scaleX = stageWidth / 480;
+  const scaleY = stageHeight / 360;
 
-  // 2. Tính toán Screen Position cho Player (chỉ Screen Position được làm tròn round(world - camera))
-  const playerScreenX = Math.round(playerWorldX - camX + centerX);
-  const playerScreenY = Math.round(playerWorldY - camY + centerY);
+  const playerScreenX = isScratchBackdrop
+    ? Math.round(centerX + sprite.x * scaleX)
+    : Math.round(playerWorldX - camX + centerX);
+
+  const playerScreenY = isScratchBackdrop
+    ? Math.round(centerY - sprite.y * scaleY)
+    : Math.round(playerWorldY - camY + centerY);
 
   // Dynamic Y-sorting: Player Feet Y trong thế giới quyết định z-index
   const playerFeetWorldY = playerWorldY;
@@ -97,6 +109,12 @@ export default function StageLayers({
     <>
       {/* ── LAYER 1: GROUND LAYER (z-index: 100) ── */}
       {(() => {
+        // Khi ở chế độ Phông Nền Sân Khấu (backdrop / empty), không phủ gạch lên
+        // để hiển thị trọn vẹn 100% hình nền PixelBackground sắc nét phía sau
+        if (mapMode === 'backdrop' || isModeEmpty) {
+          return null;
+        }
+
         const tiles = [];
         // Luôn bao phủ toàn bộ khung nhìn màn hình tràn viền (không để lộ bất kỳ pixel đen nào)
         const halfCols = Math.ceil(stageWidth / (2 * TILE_SIZE)) + 4;
@@ -158,6 +176,8 @@ export default function StageLayers({
 
       {/* ── LAYER 2: GROUND DETAIL LAYER (z-index: 200 - Cờ Xuất Phát 0,0 & Hoa cỏ dẹt) ── */}
       {(() => {
+        if (isScratchBackdrop) return null;
+
         const spawnWorldX = SPAWN_WORLD_COL * TILE_SIZE;
         const spawnWorldY = SPAWN_WORLD_ROW * TILE_SIZE;
         const flagScreenX = Math.round(spawnWorldX - camX + centerX);
@@ -201,29 +221,58 @@ export default function StageLayers({
 
       {/* ── LAYER 3: OBJECTS & DECORATIONS WITH DYNAMIC Y-SORTING ── */}
       {(() => {
+        if (isScratchBackdrop && (!activeDecorations || activeDecorations.length === 0)) return null;
+
         const decElements = [];
 
         for (const dec of activeDecorations) {
-          const decWorldX = dec.col * TILE_SIZE + (dec.offsetX ?? 0);
-          const decWorldY = dec.row * TILE_SIZE + (dec.offsetY ?? 0);
+          let decScreenX: number;
+          let decScreenY: number;
 
-          const decScreenX = Math.round(decWorldX - camX + centerX);
-          const decScreenY = Math.round(decWorldY - camY + centerY);
+          if (isScratchBackdrop) {
+            decScreenX = Math.round(centerX + (dec.offsetX ?? 0) * scaleX - dec.size / 2);
+            decScreenY = Math.round(centerY - (dec.offsetY ?? 0) * scaleY - dec.size / 2);
+          } else {
+            const decWorldX = dec.col * TILE_SIZE + (dec.offsetX ?? 0);
+            const decWorldY = dec.row * TILE_SIZE + (dec.offsetY ?? 0);
+            decScreenX = Math.round(decWorldX - camX + centerX);
+            decScreenY = Math.round(decWorldY - camY + centerY);
+          }
 
           // Culling ngoài màn hình
           if (
-            decScreenX < -dec.size ||
-            decScreenX > stageWidth + dec.size ||
-            decScreenY < -dec.size ||
-            decScreenY > stageHeight + dec.size
+            decScreenX < -dec.size * 2 ||
+            decScreenX > stageWidth + dec.size * 2 ||
+            decScreenY < -dec.size * 2 ||
+            decScreenY > stageHeight + dec.size * 2
           ) {
             continue;
           }
 
+          const isRiver = dec.name.includes('water') || dec.name.includes('river');
           const isTree = dec.name.includes('tree');
           const isFlower = dec.name.includes('flower');
 
-          if (isFlower) {
+          if (isRiver) {
+            // Sông / Nước: Render dạng tile nước pixel
+            decElements.push(
+              <PixelTile
+                key={`river_${dec.row}_${dec.col}_${dec.name}`}
+                name={dec.name.includes('water') ? dec.name : 'water/water_00'}
+                size={dec.size}
+                className="rounded-lg shadow-inner"
+                style={{
+                  position: 'absolute',
+                  left: `${decScreenX}px`,
+                  top: `${decScreenY}px`,
+                  imageRendering: 'pixelated',
+                  display: 'block',
+                  pointerEvents: 'none',
+                  zIndex: 200,
+                }}
+              />
+            );
+          } else if (isFlower) {
             // Hoa: Thuộc nhóm Ground Detail (thấp hơn Player)
             decElements.push(
               <PixelIcon
@@ -231,6 +280,9 @@ export default function StageLayers({
                 name={dec.name}
                 category="obstacles"
                 size={dec.size}
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                }}
                 style={{
                   position: 'absolute',
                   left: `${decScreenX}px`,
@@ -244,7 +296,7 @@ export default function StageLayers({
             );
           } else if (isTree) {
             // Split Tree Rule: Thân cây (Base) và Tán cây (Top Canopy)
-            const trunkBaseWorldY = decWorldY + dec.size;
+            const trunkBaseWorldY = dec.row * TILE_SIZE + dec.size;
             const treeBaseZIndex = 1000 + Math.floor(trunkBaseWorldY);
             // Tán cây luôn ở trên cùng (layer 5: Tree Canopy)
             const treeTopZIndex = 5000 + Math.floor(trunkBaseWorldY);
@@ -269,6 +321,9 @@ export default function StageLayers({
                   name={dec.name}
                   category="obstacles"
                   size={dec.size}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                  }}
                   style={{ imageRendering: 'pixelated', display: 'block' }}
                 />
               </div>,
@@ -291,13 +346,16 @@ export default function StageLayers({
                   name={dec.name}
                   category="obstacles"
                   size={dec.size}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                  }}
                   style={{ imageRendering: 'pixelated', display: 'block' }}
                 />
               </div>
             );
           } else {
             // Chướng ngại vật khác: Hòn đá (Stone), Gốc cây (Stump)
-            const obstacleBaseWorldY = decWorldY + dec.size * 0.85;
+            const obstacleBaseWorldY = dec.row * TILE_SIZE + dec.size * 0.85;
             const itemZIndex = 1000 + Math.floor(obstacleBaseWorldY);
 
             decElements.push(
@@ -306,6 +364,9 @@ export default function StageLayers({
                 name={dec.name}
                 category="obstacles"
                 size={dec.size}
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
+                }}
                 style={{
                   position: 'absolute',
                   left: `${decScreenX}px`,
@@ -326,31 +387,49 @@ export default function StageLayers({
       {/* ── LAYER 4: PLAYER ENTITY WITH BOUNDING BOX 120x135 & CENTER-BOTTOM ANCHOR ── */}
       {sprite.visible && (
         <div
+          data-sprite="true"
           onClick={onSpriteClick}
+          onPointerDown={onSpritePointerDown}
+          onPointerMove={onSpritePointerMove}
+          onPointerUp={onSpritePointerUp}
+          onPointerCancel={onSpritePointerUp}
           style={{
             position: 'absolute',
             left: `${playerScreenX}px`,
             top: `${playerScreenY}px`,
             width: `${BOUNDING_BOX_WIDTH}px`,
             height: `${BOUNDING_BOX_HEIGHT}px`,
-            // Anchor: center-bottom (tọa độ tại chân nhân vật)
-            transform: `translate(-50%, -100%) scale(${scale})`,
-            transformOrigin: 'bottom center',
-            cursor: 'pointer',
-            zIndex: playerZIndex,
+            // Anchor: Scratch chuẩn là center (0,0 tại tâm nhân vật), RPG là bottom center (chân trên ô gạch)
+            transform: isScratchBackdrop
+              ? `translate(-50%, -50%) scale(${isDragging ? scale * 1.08 : scale})`
+              : `translate(-50%, -100%) scale(${isDragging ? scale * 1.08 : scale})`,
+            transformOrigin: isScratchBackdrop ? 'center center' : 'bottom center',
+            cursor: isDragging ? 'grabbing' : isRunning ? 'pointer' : 'grab',
+            zIndex: isDragging ? 999999 : playerZIndex,
             pointerEvents: 'auto',
+            touchAction: 'none',
           }}
-          title="Chú Khỉ Thông Thái — Lập trình để di chuyển!"
+          title={isRunning ? "Chú Khỉ đang chạy kịch bản!" : "Bấm giữ và kéo thả Chú Khỉ đến vị trí bắt đầu mới tuỳ ý!"}
         >
+          {/* Badge hiển thị tọa độ thời gian thực khi đang kéo thả */}
+          {isDragging && (
+            <div
+              className="absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-slate-950/90 text-amber-300 font-mono font-black text-[11px] whitespace-nowrap border border-amber-400/80 shadow-xl pointer-events-none z-50 flex items-center gap-1.5 animate-pulse"
+            >
+              <span>X: {sprite.x}</span>
+              <span className="text-slate-500">|</span>
+              <span>Y: {sprite.y}</span>
+            </div>
+          )}
           {/* Bóng đổ chuẩn tại chân (Shadow at center-bottom) */}
           <div
             style={{
               position: 'absolute',
-              bottom: '-3px',
+              bottom: '-2px',
               left: '50%',
               transform: 'translateX(-50%)',
-              width: '56px',
-              height: '14px',
+              width: '44px',
+              height: '12px',
               backgroundColor: 'rgba(0, 0, 0, 0.35)',
               borderRadius: '9999px',
               filter: 'blur(1px)',
@@ -359,31 +438,45 @@ export default function StageLayers({
             }}
           />
 
-          {/* Frame ảnh từ Manifest: Căn đáy (bottom: 0), không scale từng frame, không flip ảnh */}
-          <img
-            src={frameToRender.url}
-            width={frameToRender.width}
-            height={frameToRender.height}
-            alt={frameToRender.id}
+          {/* Render Mascot hoặc CharacterSprite (Khỉ, Mèo, Phi thuyền, Robot) */}
+          <div
             style={{
               position: 'absolute',
               bottom: 0,
               left: '50%',
-              transform: 'translateX(-50%)',
-              width: `${frameToRender.width}px`,
-              height: `${frameToRender.height}px`,
-              maxWidth: 'none',
-              maxHeight: 'none',
-              imageRendering: 'pixelated',
-              display: 'block',
-              userSelect: 'none',
-              pointerEvents: 'auto',
+              transform: `translateX(-50%) ${sprite.costume && sprite.costume !== 'monkey' ? '' : isFacingLeft ? 'scaleX(-1)' : ''} ${isMoving ? 'translateY(-3px)' : ''}`,
+              transformOrigin: 'center bottom',
+              transition: 'transform 0.08s ease-out',
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'center',
             }}
-          />
+          >
+            {sprite.costume && sprite.costume !== 'monkey' ? (
+              <CharacterSprite
+                theme={sprite.costume}
+                size={64}
+                direction={facing.toLowerCase() as any}
+                isRunning={isMoving}
+                isGoal={animState === 'CELEBRATE'}
+              />
+            ) : (
+              <Mascot
+                pose={mascotPose}
+                size={64}
+                style={{
+                  imageRendering: 'pixelated',
+                  display: 'block',
+                  userSelect: 'none',
+                  pointerEvents: 'auto',
+                }}
+              />
+            )}
+          </div>
         </div>
       )}
 
-      {/* ── LAYER 5: SPEECH & DIALOGUE BUBBLE (PixelVN 1:1 Scale, Balanced Width) ── */}
+      {/* ── LAYER 5: SPEECH & DIALOGUE BUBBLE (Clean, Legible Vector Font for Kids) ── */}
       {sprite.visible && sprite.speechBubble && (() => {
         const bubbleType = sprite.speechBubble.type || 'say';
         const isError = bubbleType === 'error';
@@ -404,7 +497,9 @@ export default function StageLayers({
           : 'bg-white text-slate-900 border-indigo-600';
 
         const playerVisualHeight = Math.round(BOUNDING_BOX_HEIGHT * scale);
-        const bubbleTop = playerScreenY - playerVisualHeight - 6;
+        const bubbleTop = isScratchBackdrop
+          ? playerScreenY - Math.round(playerVisualHeight / 2) - 8
+          : playerScreenY - playerVisualHeight - 6;
 
         return (
           <div
@@ -426,11 +521,10 @@ export default function StageLayers({
                 transition={{ type: 'spring', stiffness: 380, damping: 24 }}
               >
                 <div
-                  className={`relative ${bgGradient} font-pixel text-[13px] sm:text-[14px] leading-snug px-3.5 py-1.5 rounded-xl shadow-lg border-2 text-center min-w-[130px] max-w-[260px] sm:max-w-[300px] break-words`}
+                  className={`relative ${bgGradient} text-[13px] sm:text-[14px] font-bold leading-snug px-3.5 py-2 rounded-2xl shadow-xl border-2 text-center min-w-[130px] max-w-[260px] sm:max-w-[320px] break-words`}
                   style={{
-                    fontFamily: '"PixelVN", "PixelVN16", monospace',
-                    boxShadow: '0 4px 14px rgba(0,0,0,0.25), 0 2px 0 rgba(0,0,0,0.12)',
-                    imageRendering: 'pixelated',
+                    fontFamily: '"Plus Jakarta Sans", "Fredoka", system-ui, -apple-system, sans-serif',
+                    boxShadow: '0 4px 14px rgba(0,0,0,0.18), 0 2px 0 rgba(0,0,0,0.08)',
                   }}
                 >
                   {isError && (
@@ -445,7 +539,7 @@ export default function StageLayers({
                       <span>GỢI Ý!</span>
                     </div>
                   )}
-                  <div className="tracking-wide">
+                  <div className="tracking-normal font-bold">
                     {sprite.speechBubble.text}
                   </div>
 

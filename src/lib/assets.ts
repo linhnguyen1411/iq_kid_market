@@ -1,27 +1,31 @@
 /**
  * src/lib/assets.ts
  *
- * Official Asset Registry for Character Animations & World Sprites.
+ * Official Asset Registry & Character State Mapper for IQKids Scratch.
+ * Backed directly by @ngochoinct/ui-builder (23 official Mascot poses).
  * Strict rules:
- * 1. No direct WebP imports outside this registry.
- * 2. No image flipping (separate walk-left and walk-right frames).
- * 3. 38 frames for Monkey: walk-right (8), walk-left (8), walk-down (8), walk-up (8), celebrate (6).
- * 4. Fixed bounding box: 120x135 px, anchor: center-bottom.
- * 5. Timer-based animation at 8 FPS (125ms per frame).
+ * 1. Pixel-perfect rendering: image-rendering: pixelated.
+ * 2. 23 Mascot WebP poses: cheer, run, back, celebrate, cry, think, idea, laptop, etc.
+ * 3. Direction & movement mapping:
+ *    - UP: 'back' pose (rear view)
+ *    - DOWN / RIGHT: 'run' pose (or 'cheer' in idle)
+ *    - LEFT: 'run' pose with scaleX(-1) flip
+ *    - COLLISION / ERROR: 'cry' pose
+ *    - CELEBRATE: 'celebrate' pose
+ *    - HINT / IDEA: 'idea' pose
  */
 
-import charactersManifest from '../../manifest/characters.json';
+import { MascotPose } from '@ngochoinct/ui-builder/react';
 
 export type CharacterAction = 'walk-right' | 'walk-left' | 'walk-down' | 'walk-up' | 'celebrate';
 export type CharacterDirection = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
-export type CharacterState = 'IDLE' | 'WALK' | 'CELEBRATE';
+export type CharacterState = 'IDLE' | 'WALK' | 'CELEBRATE' | 'COLLISION' | 'THINK';
 
 export interface CharacterFrame {
   id: string;
-  category: 'characters';
+  category: 'mascot';
   action: CharacterAction;
-  frame: number;
-  file: string;
+  pose: MascotPose;
   url: string;
   width: number;
   height: number;
@@ -29,61 +33,17 @@ export interface CharacterFrame {
 
 export const ANIMATION_FPS = 8;
 export const FRAME_DURATION_MS = 1000 / ANIMATION_FPS; // 125ms
-export const BOUNDING_BOX_WIDTH = 120;
-export const BOUNDING_BOX_HEIGHT = 135;
+export const BOUNDING_BOX_WIDTH = 64;
+export const BOUNDING_BOX_HEIGHT = 68;
 
 /**
- * Base scale factor to fit the 120x135 frame into the 32x32 px tile world
- * 128px * 0.38 ≈ 48px height (~1.5 tiles tall, standard RPG sprite proportions)
+ * Base scale factor: fits neatly into the 32x32 px tile world
+ * 64px * 0.9 ≈ 58px height (~1.8 tiles tall, standard RPG sprite proportions)
  */
-export const CHARACTER_BASE_SCALE = 0.38;
+export const CHARACTER_BASE_SCALE = 0.9;
 
-// Base path for web-served assets (self-contained within project)
-const ASSET_BASE_URL = '/assets/characters';
-
-// Build typed lookup table from manifest
-const typedManifest = charactersManifest as Record<
-  string,
-  {
-    id: string;
-    category: string;
-    action: string;
-    frame: number;
-    file: string;
-    width: number;
-    height: number;
-  }
->;
-
-export const characterRegistry: Record<CharacterAction, CharacterFrame[]> = {
-  'walk-right': [],
-  'walk-left': [],
-  'walk-down': [],
-  'walk-up': [],
-  'celebrate': [],
-};
-
-// Populate the registry ordered by frame number
-for (const [key, item] of Object.entries(typedManifest)) {
-  const action = item.action as CharacterAction;
-  if (characterRegistry[action]) {
-    characterRegistry[action].push({
-      id: item.id,
-      category: 'characters',
-      action,
-      frame: item.frame,
-      file: item.file,
-      url: `${ASSET_BASE_URL}/${item.file}`,
-      width: item.width,
-      height: item.height,
-    });
-  }
-}
-
-// Sort frames sequentially 1..N
-for (const action of Object.keys(characterRegistry) as CharacterAction[]) {
-  characterRegistry[action].sort((a, b) => a.frame - b.frame);
-}
+// Base path for static web-served mascot assets
+const ASSET_BASE_URL = '/assets/mascot';
 
 /**
  * Convert Scratch angle (0=Up, 90=Right, 180=Down, 270=Left) to Direction enum
@@ -113,44 +73,55 @@ export function directionToWalkAction(dir: CharacterDirection): CharacterAction 
 }
 
 /**
- * Retrieve character frame from registry
- * - In IDLE: returns frame 0 (first frame) of corresponding direction
- * - In WALK: returns (frameIndex % 8)
- * - In CELEBRATE: returns Math.min(frameIndex, 5) (clamps to 6 frames, plays once)
+ * Map character runtime state to official @ngochoinct/ui-builder Mascot pose
  */
-export function getCharacterFrame(
-  character: string = 'monkey',
-  action: CharacterAction,
-  frameIndex: number = 0
-): CharacterFrame {
-  const frames = characterRegistry[action];
-  if (!frames || frames.length === 0) {
-    // Fallback if missing
-    return {
-      id: 'default',
-      category: 'characters',
-      action: 'walk-down',
-      frame: 1,
-      file: 'monkey/walk-down-01.webp',
-      url: `${ASSET_BASE_URL}/monkey/walk-down-01.webp`,
-      width: 110,
-      height: 126,
-    };
+export function getMascotPoseForCharacter(
+  state: CharacterState,
+  direction: CharacterDirection,
+  bubbleType?: 'say' | 'think' | 'error' | 'warning' | null
+): MascotPose {
+  if (bubbleType === 'error') return 'cry';
+  if (bubbleType === 'warning') return 'surprise';
+  if (bubbleType === 'think') return 'think';
+
+  if (state === 'CELEBRATE') return 'celebrate';
+  if (state === 'COLLISION') return 'cry';
+  if (state === 'THINK') return 'think';
+
+  if (state === 'WALK') {
+    if (direction === 'UP') return 'back';
+    return 'run';
   }
 
-  const idx = Math.abs(frameIndex) % frames.length;
-  return frames[idx];
+  // IDLE
+  if (direction === 'UP') return 'back';
+  return 'cheer';
 }
 
 /**
- * Total frames verification
+ * Legacy compatibility helper: retrieve character frame pointing to guaranteed official assets
  */
+export function getCharacterFrame(
+  _character: string = 'monkey',
+  action: CharacterAction,
+  _frameIndex: number = 0
+): CharacterFrame {
+  let pose: MascotPose = 'cheer';
+  if (action === 'celebrate') pose = 'celebrate';
+  else if (action === 'walk-up') pose = 'back';
+  else if (action === 'walk-left' || action === 'walk-right' || action === 'walk-down') pose = 'run';
+
+  return {
+    id: pose,
+    category: 'mascot',
+    action,
+    pose,
+    url: `${ASSET_BASE_URL}/${pose}.webp`,
+    width: 64,
+    height: 64,
+  };
+}
+
 export function getTotalFrameCount(): number {
-  return (
-    characterRegistry['walk-right'].length +
-    characterRegistry['walk-left'].length +
-    characterRegistry['walk-down'].length +
-    characterRegistry['walk-up'].length +
-    characterRegistry['celebrate'].length
-  );
+  return 23;
 }
