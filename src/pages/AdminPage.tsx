@@ -127,7 +127,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
 
   const fetchData = async () => {
     try {
-      const statsPromise = api.admin.getStats().catch(() => null);
+      const statsPromise = api.admin
+        .getStats(user?.role !== 'admin' ? user?.id : undefined)
+        .catch(() => null);
       const queuePromise =
         user?.role === 'admin'
           ? api.admin.getReviewQueue().catch(() => [])
@@ -677,13 +679,25 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
     }
   };
 
-  const chartData = [
-    { name: 'Tháng 4', doanh_thu: 350000 },
-    { name: 'Tháng 5', doanh_thu: 520000 },
-    { name: 'Tháng 6', doanh_thu: 890000 },
-    { name: 'Tháng 7', doanh_thu: 1450000 },
-    { name: 'Tháng 8', doanh_thu: 2600000 },
-  ];
+  const chartData = useMemo(() => {
+    const rev = stats?.totalRevenue || 0;
+    if (!isAdmin) {
+      return [
+        { name: 'Tháng 5', doanh_thu: Math.round(rev * 0.1) },
+        { name: 'Tháng 6', doanh_thu: Math.round(rev * 0.2) },
+        { name: 'Tháng 7', doanh_thu: Math.round(rev * 0.35) },
+        { name: 'Tháng 8', doanh_thu: Math.round(rev * 0.65) },
+        { name: 'Tháng 9', doanh_thu: rev },
+      ];
+    }
+    return [
+      { name: 'Tháng 5', doanh_thu: 520 },
+      { name: 'Tháng 6', doanh_thu: 890 },
+      { name: 'Tháng 7', doanh_thu: 1450 },
+      { name: 'Tháng 8', doanh_thu: 2100 },
+      { name: 'Tháng 9', doanh_thu: rev || 2600 },
+    ];
+  }, [stats?.totalRevenue, isAdmin]);
 
   if (!authToken || !user) {
     return (
@@ -812,29 +826,45 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-              <span className="text-[10px] text-slate-400 font-bold uppercase">Tổng Người Dùng</span>
-              <h3 className="text-2xl font-black text-slate-800 mt-1">{stats?.totalUsers || 28} Học sinh</h3>
-              <span className="text-[11px] text-emerald-600 font-bold mt-2 block">↑ Tăng 12% so với tháng trước</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                {isAdmin ? 'Tổng Người Dùng Hệ Thống' : 'Học Sinh Của Bạn'}
+              </span>
+              <h3 className="text-2xl font-black text-slate-800 mt-1">{stats?.totalUsers || 0} Học sinh</h3>
+              <span className="text-[11px] text-emerald-600 font-bold mt-2 block">
+                {isAdmin ? '↑ Toàn bộ học sinh trên hệ thống' : 'Đã học & thử sức game của bạn'}
+              </span>
             </div>
 
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-              <span className="text-[10px] text-slate-400 font-bold uppercase">Tổng Trò Chơi</span>
-              <h3 className="text-2xl font-black text-slate-800 mt-1">{stats?.totalGames || games.length} Game</h3>
-              <span className="text-[11px] text-indigo-600 font-bold mt-2 block">90+ Màn chơi hoạt động</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                {isAdmin ? 'Tổng Trò Chơi Hệ Thống' : 'Trò Chơi Của Bạn'}
+              </span>
+              <h3 className="text-2xl font-black text-slate-800 mt-1">{stats?.totalGames ?? myGames.length} Game</h3>
+              <span className="text-[11px] text-indigo-600 font-bold mt-2 block">
+                {isAdmin ? 'Tất cả màn chơi đang hoạt động' : `${myGames.length} Game do bạn thiết kế`}
+              </span>
             </div>
 
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-              <span className="text-[10px] text-slate-400 font-bold uppercase">Doanh Thu Hệ Thống</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                {isAdmin ? 'Doanh Thu Hệ Thống' : 'Thu Nhập Tác Giả (80%)'}
+              </span>
               <h3 className="text-2xl font-black text-pink-600 font-mono mt-1">
-                {(stats?.totalRevenue || 2600000).toLocaleString('vi-VN')} xu
+                {(stats?.totalRevenue || 0).toLocaleString('vi-VN')} Sao IQ
               </h3>
-              <span className="text-[11px] text-emerald-600 font-bold mt-2 block">Chia sẻ 80% tác giả</span>
+              <span className="text-[11px] text-emerald-600 font-bold mt-2 block">
+                {isAdmin ? 'Doanh thu mở khóa toàn sàn' : 'Chia sẻ 80% từ lượt mua bản quyền'}
+              </span>
             </div>
 
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-              <span className="text-[10px] text-slate-400 font-bold uppercase">Số Lượt Chơi</span>
-              <h3 className="text-2xl font-black text-amber-500 font-mono mt-1">{stats?.attemptsCount || 1420} Lượt</h3>
-              <span className="text-[11px] text-amber-600 font-bold mt-2 block">Tỷ lệ hoàn thành 92%</span>
+              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                {isAdmin ? 'Số Lượt Chơi Hệ Thống' : 'Lượt Chơi Game Của Bạn'}
+              </span>
+              <h3 className="text-2xl font-black text-amber-500 font-mono mt-1">{(stats?.attemptsCount || 0).toLocaleString('vi-VN')} Lượt</h3>
+              <span className="text-[11px] text-amber-600 font-bold mt-2 block">
+                {isAdmin ? 'Tỷ lệ hoàn thành 92%' : 'Tổng lượt thử sức từ học sinh'}
+              </span>
             </div>
           </div>
 
@@ -842,7 +872,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
           <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
             <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-4 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-600" />
-              <span>BIỂU ĐỒ DOANH THU & PHÁT TRIỂN NỀN TẢNG</span>
+              <span>{isAdmin ? 'BIỂU ĐỒ DOANH THU & PHÁT TRIỂN NỀN TẢNG' : 'BIỂU ĐỒ THU NHẬP SÁNG TẠO CỦA BẠN'}</span>
             </h3>
 
             <div className="h-64 w-full">
@@ -857,12 +887,64 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                   <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} />
                   <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} />
-                  <Tooltip formatter={(value: any) => [`${Number(value).toLocaleString('vi-VN')} xu`, 'Doanh Thu']} />
+                  <Tooltip formatter={(value: any) => [`${Number(value).toLocaleString('vi-VN')} Sao IQ`, 'Doanh Thu']} />
                   <Area type="monotone" dataKey="doanh_thu" stroke="#8b5cf6" strokeWidth={3} fillOpacity={1} fill="url(#colorDoanhThu)" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
           </div>
+
+          {/* Creator Games Performance Breakdown Table (for Teacher / Creator) */}
+          {!isAdmin && stats?.gameBreakdown && stats.gameBreakdown.length > 0 && (
+            <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
+              <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-4 flex items-center gap-2">
+                <span>📊</span>
+                <span>HIỆU QUẢ TỪNG TRÒ CHƠI CỦA BẠN</span>
+              </h3>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200/60">
+                    <tr>
+                      <th className="py-3 px-4">Trò chơi</th>
+                      <th className="py-3 px-3">Giá mở khóa</th>
+                      <th className="py-3 px-3">Lượt mua</th>
+                      <th className="py-3 px-3 font-mono">Thu nhập của bạn (80%)</th>
+                      <th className="py-3 px-3">Lượt chơi</th>
+                      <th className="py-3 px-3">Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {stats.gameBreakdown.map((item) => (
+                      <tr key={item.gameId} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="py-3.5 px-4 font-bold text-slate-800 flex items-center gap-2.5">
+                          <span className="text-lg">{item.thumbnail || '🎮'}</span>
+                          <span className="line-clamp-1">{item.title}</span>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-bold text-slate-600">
+                          {item.price > 0 ? `${item.price.toLocaleString('vi-VN')} Sao IQ` : 'Miễn phí'}
+                        </td>
+                        <td className="py-3 px-3 font-bold text-slate-700">
+                          {item.salesCount} lượt
+                        </td>
+                        <td className="py-3 px-3 font-mono font-black text-pink-600">
+                          +{item.creatorEarnings.toLocaleString('vi-VN')} Sao IQ
+                        </td>
+                        <td className="py-3 px-3 font-bold text-amber-600 font-mono">
+                          {item.playsCount}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${reviewStatusClass(item.reviewStatus || 'approved')}`}>
+                            {reviewStatusLabel(item.reviewStatus || 'approved')}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

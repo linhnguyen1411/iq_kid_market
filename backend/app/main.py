@@ -64,6 +64,21 @@ def ensure_scratch_columns(target_engine):
                 if "engine_type" not in lesson_cols:
                     conn.execute(text("ALTER TABLE scratch_lessons ADD COLUMN engine_type VARCHAR(50) DEFAULT 'algorithm_maze'"))
                     conn.commit()
+            if "games" in tables:
+                game_cols = [c["name"] for c in insp.get_columns("games")]
+                if "current_version_num" not in game_cols:
+                    conn.execute(text("ALTER TABLE games ADD COLUMN current_version_num INTEGER DEFAULT 1"))
+                    conn.commit()
+            if "purchases" in tables:
+                pur_cols = [c["name"] for c in insp.get_columns("purchases")]
+                if "game_version_id" not in pur_cols:
+                    conn.execute(text("ALTER TABLE purchases ADD COLUMN game_version_id VARCHAR(80)"))
+                    conn.commit()
+            if "attempts" in tables:
+                att_cols = [c["name"] for c in insp.get_columns("attempts")]
+                if "game_version_id" not in att_cols:
+                    conn.execute(text("ALTER TABLE attempts ADD COLUMN game_version_id VARCHAR(80)"))
+                    conn.commit()
     except Exception as e:
         print(f"[db_compat] Notice: {e}")
 

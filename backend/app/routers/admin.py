@@ -189,9 +189,123 @@ def create_game(
 # ---------- 2. Thống kê tổng quan ----------
 @router.get("/stats")
 def get_stats(
+    creatorId: str | None = None,
     current_user: models.User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
+    """
+    Thống kê tổng quan:
+    - Nếu đăng nhập với role teacher/creator: Chỉ trả về thống kê riêng của tác giả đó
+      (Số học sinh học game của tác giả, số game của tác giả, doanh thu 80%, số lượt chơi).
+    - Nếu là admin và có truyền creatorId: Trả về thống kê của creator được chọn.
+    - Nếu là admin không truyền creatorId: Trả về toàn hệ thống.
+    """
+    target_creator_id: str | None = None
+    if current_user and current_user.role in ["teacher", "creator"]:
+        target_creator_id = current_user.id
+    elif current_user and current_user.role == "admin" and creatorId:
+        target_creator_id = creatorId
+    elif not current_user and creatorId:
+        target_creator_id = creatorId
+
+    if target_creator_id:
+        my_games = (
+            db.query(models.Game)
+            .filter(models.Game.creator_id == target_creator_id)
+            .all()
+        )
+        my_game_ids = [g.id for g in my_games]
+        total_games = len(my_games)
+        custom_games_count = len(my_games)
+
+        if my_game_ids:
+            attempts_count = (
+                db.query(models.Attempt)
+                .filter(models.Attempt.game_id.in_(my_game_ids))
+                .count()
+            )
+        else:
+            attempts_count = 0
+
+        student_ids: set[str] = set()
+        game_breakdown = []
+        calculated_revenue = 0
+
+        if my_game_ids:
+            attempt_user_ids = {
+                r[0]
+                for r in db.query(models.Attempt.user_id)
+                .filter(models.Attempt.game_id.in_(my_game_ids))
+                .all()
+                if r[0]
+            }
+            purchase_user_ids = {
+                r[0]
+                for r in db.query(models.Purchase.user_id)
+                .filter(models.Purchase.game_id.in_(my_game_ids))
+                .all()
+                if r[0]
+            }
+            student_ids = attempt_user_ids.union(purchase_user_ids)
+
+            for g in my_games:
+                p_count = (
+                    db.query(models.Purchase)
+                    .filter(models.Purchase.game_id == g.id)
+                    .count()
+                )
+                g_rev = int(p_count * (g.price or 0) * 0.8)
+                calculated_revenue += g_rev
+                game_breakdown.append({
+                    "gameId": g.id,
+                    "title": g.title,
+                    "thumbnail": g.thumbnail,
+                    "price": g.price or 0,
+                    "salesCount": p_count,
+                    "creatorEarnings": g_rev,
+                    "playsCount": g.plays_count or 0,
+                    "reviewStatus": g.review_status or "approved",
+                })
+
+        total_users = len(student_ids)
+
+        earnings_txs = (
+            db.query(models.WalletTransaction)
+            .filter(
+                models.WalletTransaction.wallet_user_id == target_creator_id,
+                models.WalletTransaction.type == "nhận doanh thu",
+            )
+            .all()
+        )
+        tx_revenue = sum(t.amount for t in earnings_txs)
+        total_revenue_sum = max(tx_revenue, calculated_revenue)
+
+        if student_ids:
+            students = (
+                db.query(models.User)
+                .filter(models.User.id.in_(student_ids))
+                .all()
+            )
+            users_list = [
+                schemas.UserOut.model_validate(u).model_dump()
+                for u in students
+            ]
+        else:
+            users_list = []
+
+        return {
+            "totalUsers": total_users,
+            "totalGames": total_games,
+            "totalRevenue": total_revenue_sum,
+            "attemptsCount": attempts_count,
+            "usersList": users_list,
+            "customGamesCount": custom_games_count,
+            "isCreatorScope": True,
+            "creatorId": target_creator_id,
+            "gameBreakdown": game_breakdown,
+        }
+
+    # ---------- Admin scope (Toàn hệ thống) ----------
     total_users = db.query(models.User).count()
     total_games = db.query(models.Game).count()
     custom_games_count = db.query(models.Game).filter(models.Game.is_seed == False).count()  # noqa: E712
@@ -212,6 +326,7 @@ def get_stats(
         "attemptsCount": attempts_count,
         "usersList": [schemas.UserOut.model_validate(u).model_dump() for u in users_list],
         "customGamesCount": custom_games_count,
+        "isCreatorScope": False,
     }
 
 

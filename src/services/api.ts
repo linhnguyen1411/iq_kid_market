@@ -567,7 +567,8 @@ export const api = {
 
   // ---------- ADMIN & CREATOR STUDIO ----------
   admin: {
-    getStats: () => apiRequest<AdminStats>('/admin/stats'),
+    getStats: (creatorId?: string) =>
+      apiRequest<AdminStats>(`/admin/stats${creatorId ? `?creatorId=${encodeURIComponent(creatorId)}` : ''}`),
 
     createGame: (data: {
       title: string;

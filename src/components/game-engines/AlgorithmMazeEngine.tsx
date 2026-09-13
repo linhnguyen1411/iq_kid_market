@@ -105,6 +105,30 @@ export default function AlgorithmMazeEngine({
   const obstacles: [number, number][] = initialScene.obstacles || [];
   const starPos: [number, number] = initialScene.star_pos || [3, 3];
 
+  const getObstacleInfo = (x: number, y: number) => {
+    const details = initialScene.obstacle_details || [];
+    const item = details.find((d: any) => {
+      const pos = d.pos || [d.x, d.y];
+      return pos?.[0] === x && pos?.[1] === y;
+    });
+
+    const type = item?.type || 'rock';
+    switch (type) {
+      case 'tree':
+        return { emoji: '🌲', label: 'Rừng cây', bg: 'bg-emerald-950/70 border-emerald-700/60' };
+      case 'river':
+      case 'water':
+        return { emoji: '🌊', label: 'Dòng sông', bg: 'bg-sky-950/70 border-sky-600/60' };
+      case 'mountain':
+      case 'rock':
+        return { emoji: '🪨', label: 'Tảng đá', bg: 'bg-slate-800 border-slate-700' };
+      case 'grass':
+        return { emoji: '🌿', label: 'Bãi cỏ', bg: 'bg-lime-950/40 border-lime-800/40' };
+      default:
+        return { emoji: '🪨', label: 'Vật cản', bg: 'bg-slate-800 border-slate-700' };
+    }
+  };
+
   const [spriteTheme, setSpriteTheme] = useState<'monkey' | 'cat' | 'robot' | 'spaceship'>(defaultTheme);
   const [characterPos, setCharacterPos] = useState<[number, number]>(initialScene.cat_pos || [0, 0]);
   const [characterDir, setCharacterDir] = useState<'right' | 'down' | 'left' | 'up'>(initialScene.cat_dir || 'right');
@@ -259,7 +283,8 @@ export default function AlgorithmMazeEngine({
       if (isObstacle) {
         setIsHitObstacle(true);
         playSynthSound('incorrect');
-        setMessage('🪨 Ôi không! Đã va phải chướng ngại vật! Hãy thử rẽ đường khác nhé!');
+        const obs = getObstacleInfo(curX, curY);
+        setMessage(`${obs.emoji} Ôi không! Đã va phải ${obs.label}! Hãy thử rẽ đường khác nhé!`);
         setIsRunning(false);
         setActiveStepIndex(-1);
         return;
@@ -634,6 +659,8 @@ export default function AlgorithmMazeEngine({
                   ? 'rotate-180'
                   : 'rotate-270';
 
+              const obsInfo = isObstacleHere ? getObstacleInfo(x, y) : null;
+
               return (
                 <div
                   key={i}
@@ -645,7 +672,7 @@ export default function AlgorithmMazeEngine({
                       : isStarHere
                       ? 'bg-amber-950/60 border-amber-500/60'
                       : isObstacleHere
-                      ? 'bg-slate-800 border-slate-700'
+                      ? obsInfo?.bg || 'bg-slate-800 border-slate-700'
                       : 'bg-slate-900/80 border-slate-800'
                   }`}
                 >
@@ -654,9 +681,9 @@ export default function AlgorithmMazeEngine({
                     <span className="text-2xl select-none animate-pulse">🌟</span>
                   )}
 
-                  {/* Obstacle Rock */}
+                  {/* Obstacle Icon (Rock, Tree, River, Grass) */}
                   {isObstacleHere && !isCharHere && (
-                    <span className="text-xl select-none">🪨</span>
+                    <span className="text-xl select-none">{obsInfo?.emoji || '🪨'}</span>
                   )}
 
                   {/* Character Avatar with direction rotation */}

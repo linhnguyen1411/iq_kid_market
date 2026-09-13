@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Gamepad2, Tags, BookOpen, Code,
-  ArrowLeft, CheckCircle2, XCircle, RefreshCw, Search, Eye, X, Pencil, Plus, Trash2, ExternalLink
+  ArrowLeft, CheckCircle2, XCircle, RefreshCw, Search, Eye, X, Pencil, Plus, Trash2, ExternalLink,
+  Filter, GraduationCap, SlidersHorizontal
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
@@ -81,6 +82,10 @@ export default function AdminCmsPage() {
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('all');
   const [gameStatusFilter, setGameStatusFilter] = useState('all');
+  const [gameGradeFilter, setGameGradeFilter] = useState('all');
+  const [gameCategoryFilter, setGameCategoryFilter] = useState('all');
+  const [gameSearchQuery, setGameSearchQuery] = useState('');
+  const [gameSortBy, setGameSortBy] = useState<'default' | 'levels_desc' | 'title_asc'>('default');
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [previewLevelIdx, setPreviewLevelIdx] = useState(0);
   const [editCategory, setEditCategory] = useState('iq');
@@ -167,6 +172,55 @@ export default function AdminCmsPage() {
     () => games.find((g) => g.id === selectedGameId) || null,
     [games, selectedGameId],
   );
+
+  const gameCountsByStatus = useMemo(() => {
+    return {
+      all: games.length,
+      pending_review: games.filter((g) => g.review_status === 'pending_review').length,
+      approved: games.filter((g) => g.review_status === 'approved').length,
+      rejected: games.filter((g) => g.review_status === 'rejected').length,
+    };
+  }, [games]);
+
+  const filteredGames = useMemo(() => {
+    let list = [...games];
+
+    if (gameStatusFilter !== 'all') {
+      list = list.filter((g) => g.review_status === gameStatusFilter);
+    }
+
+    if (gameGradeFilter !== 'all') {
+      const targetGrade = parseInt(gameGradeFilter, 10);
+      list = list.filter((g) => {
+        const from = g.grade_from ?? 1;
+        const to = g.grade_to ?? 5;
+        return targetGrade >= from && targetGrade <= to;
+      });
+    }
+
+    if (gameCategoryFilter !== 'all') {
+      list = list.filter((g) => g.category === gameCategoryFilter);
+    }
+
+    if (gameSearchQuery.trim()) {
+      const q = gameSearchQuery.trim().toLowerCase();
+      list = list.filter((g) =>
+        (g.title || '').toLowerCase().includes(q) ||
+        (g.template_code || '').toLowerCase().includes(q) ||
+        (g.creator_name || '').toLowerCase().includes(q) ||
+        (g.description || '').toLowerCase().includes(q) ||
+        (g.id || '').toLowerCase().includes(q)
+      );
+    }
+
+    if (gameSortBy === 'levels_desc') {
+      list.sort((a, b) => (b.levels?.length || 0) - (a.levels?.length || 0));
+    } else if (gameSortBy === 'title_asc') {
+      list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    }
+
+    return list;
+  }, [games, gameStatusFilter, gameGradeFilter, gameCategoryFilter, gameSearchQuery, gameSortBy]);
 
   useEffect(() => {
     setSelectedGameId(null);
@@ -991,27 +1045,178 @@ export default function AdminCmsPage() {
 
       {tab === 'games' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {([
-              { id: 'pending_review', label: 'Chờ duyệt' },
-              { id: 'approved', label: 'Đã duyệt' },
-              { id: 'rejected', label: 'Từ chối' },
-              { id: 'all', label: 'Toàn bộ kho' },
-            ] as const).map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setGameStatusFilter(s.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                  gameStatusFilter === s.id
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
+          {/* 1. Status Filter Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {([
+                { id: 'pending_review', label: 'Chờ duyệt', count: gameCountsByStatus.pending_review },
+                { id: 'approved', label: 'Đã duyệt', count: gameCountsByStatus.approved },
+                { id: 'rejected', label: 'Từ chối', count: gameCountsByStatus.rejected },
+                { id: 'all', label: 'Toàn bộ kho', count: gameCountsByStatus.all },
+              ] as const).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setGameStatusFilter(s.id)}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
+                    gameStatusFilter === s.id
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{s.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${
+                      gameStatusFilter === s.id
+                        ? 'bg-indigo-500 text-white'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {s.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div className="text-xs text-slate-500 font-medium">
+              Hiển thị <strong className="text-indigo-600 font-mono font-bold">{filteredGames.length}</strong> / {games.length} trò chơi
+            </div>
           </div>
+
+          {/* 2. Detailed Multi-Attribute Filter Bar: Grade, Subject, Search, Sort */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+              {/* Search text */}
+              <div className="lg:col-span-4 relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={gameSearchQuery}
+                  onChange={(e) => setGameSearchQuery(e.target.value)}
+                  placeholder="Tìm tên game, mã template, tác giả..."
+                  className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
+                />
+                {gameSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setGameSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Grade Filter */}
+              <div className="lg:col-span-3">
+                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                  <GraduationCap className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <select
+                    value={gameGradeFilter}
+                    onChange={(e) => setGameGradeFilter(e.target.value)}
+                    aria-label="Lọc theo khối lớp"
+                    className="bg-transparent text-xs font-bold text-slate-700 w-full outline-none cursor-pointer"
+                  >
+                    <option value="all">Tất cả khối lớp (Mầm non - Lớp 5)</option>
+                    <option value="0">Khối Mầm non / Tiền TH (Lớp 0)</option>
+                    <option value="1">Khối Lớp 1 (6 tuổi)</option>
+                    <option value="2">Khối Lớp 2 (7 tuổi)</option>
+                    <option value="3">Khối Lớp 3 (8 tuổi)</option>
+                    <option value="4">Khối Lớp 4 (9 tuổi)</option>
+                    <option value="5">Khối Lớp 5 (10 tuổi)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Subject / Category Filter */}
+              <div className="lg:col-span-3">
+                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                  <Filter className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  <select
+                    value={gameCategoryFilter}
+                    onChange={(e) => setGameCategoryFilter(e.target.value)}
+                    aria-label="Lọc theo môn học và thể loại"
+                    className="bg-transparent text-xs font-bold text-slate-700 w-full outline-none cursor-pointer"
+                  >
+                    <option value="all">Tất cả môn học / thể loại</option>
+                    {GAME_CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                    {categories
+                      .filter((c) => !GAME_CATEGORIES.some((gc) => gc.value === c.code))
+                      .map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Sort selector */}
+              <div className="lg:col-span-2">
+                <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <select
+                    value={gameSortBy}
+                    onChange={(e) => setGameSortBy(e.target.value as any)}
+                    aria-label="Sắp xếp danh sách game"
+                    className="bg-transparent text-xs font-bold text-slate-700 w-full outline-none cursor-pointer"
+                  >
+                    <option value="default">Sắp xếp: Mặc định</option>
+                    <option value="levels_desc">Nhiều màn nhất</option>
+                    <option value="title_asc">Tên game A - Z</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter pills & Reset button if active */}
+            {(gameGradeFilter !== 'all' || gameCategoryFilter !== 'all' || gameSearchQuery.trim() || gameSortBy !== 'default') && (
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+                <span className="text-[11px] font-bold text-slate-400">Đang lọc:</span>
+                {gameGradeFilter !== 'all' && (
+                  <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center gap-1">
+                    {gameGradeFilter === '0' ? 'Khối Mầm non' : `Lớp ${gameGradeFilter}`}
+                    <button type="button" onClick={() => setGameGradeFilter('all')} className="hover:text-indigo-900">×</button>
+                  </span>
+                )}
+                {gameCategoryFilter !== 'all' && (
+                  <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center gap-1">
+                    {categoryLabel(gameCategoryFilter, categories)}
+                    <button type="button" onClick={() => setGameCategoryFilter('all')} className="hover:text-indigo-900">×</button>
+                  </span>
+                )}
+                {gameSearchQuery.trim() && (
+                  <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center gap-1">
+                    "{gameSearchQuery}"
+                    <button type="button" onClick={() => setGameSearchQuery('')} className="hover:text-indigo-900">×</button>
+                  </span>
+                )}
+                {gameSortBy !== 'default' && (
+                  <span className="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center gap-1">
+                    {gameSortBy === 'levels_desc' ? 'Nhiều màn nhất' : 'Tên A-Z'}
+                    <button type="button" onClick={() => setGameSortBy('default')} className="hover:text-indigo-900">×</button>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGameGradeFilter('all');
+                    setGameCategoryFilter('all');
+                    setGameSearchQuery('');
+                    setGameSortBy('default');
+                  }}
+                  className="text-[11px] font-bold text-rose-500 hover:text-rose-700 underline ml-auto"
+                >
+                  Xóa tất cả bộ lọc
+                </button>
+              </div>
+            )}
+          </div>
+
           <p className="text-xs text-slate-500">
             Chọn một game để <strong className="text-indigo-700">xem nhanh nội dung</strong>.
             Duyệt / từ chối chỉ đổi trạng thái — game không bị xóa (chuyển sang tab Đã duyệt / Từ chối).
@@ -1019,7 +1224,7 @@ export default function AdminCmsPage() {
 
           <div className={`grid gap-4 ${selectedGame ? 'lg:grid-cols-2' : ''}`}>
             <div className="grid gap-3 min-w-0 content-start">
-              {games.map((g) => {
+              {filteredGames.map((g) => {
                 const isSelected = selectedGameId === g.id;
                 return (
                   <div
@@ -1116,9 +1321,9 @@ export default function AdminCmsPage() {
                   </div>
                 );
               })}
-              {games.length === 0 && (
+              {filteredGames.length === 0 && (
                 <div className="rounded-3xl border border-dashed border-slate-200 bg-white py-12 text-center text-slate-400 text-sm">
-                  Không có game trong bộ lọc này
+                  Không tìm thấy trò chơi nào phù hợp với bộ lọc này.
                 </div>
               )}
             </div>

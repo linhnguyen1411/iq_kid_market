@@ -233,6 +233,17 @@ export interface LeaderboardItem {
   date?: string;
 }
 
+export interface GameSalesBreakdown {
+  gameId: string;
+  title: string;
+  thumbnail?: string;
+  price: number;
+  salesCount: number;
+  creatorEarnings: number;
+  playsCount: number;
+  reviewStatus?: string;
+}
+
 export interface AdminStats {
   totalUsers: number;
   totalGames: number;
@@ -240,6 +251,9 @@ export interface AdminStats {
   attemptsCount: number;
   customGamesCount: number;
   usersList: User[];
+  isCreatorScope?: boolean;
+  creatorId?: string;
+  gameBreakdown?: GameSalesBreakdown[];
 }
 
 export interface ScratchProjectSummary {
