@@ -112,6 +112,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({ username: username.trim(), password }),
         });
         const text = await res.text().catch(() => '');
@@ -134,6 +135,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const res = await fetch('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
           body: JSON.stringify({
             username: username.trim(),
             password,

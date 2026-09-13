@@ -89,7 +89,7 @@ class AuthOut(BaseModel):
 
 
 class TokenRefreshIn(BaseModel):
-    refresh_token: str
+    refresh_token: Optional[str] = None
 
 
 class RefreshTokenOut(BaseModel):

@@ -13,6 +13,7 @@ import { api } from '../services/api';
 import QuestionRenderer from '../components/QuestionRenderer';
 import { playSynthSound } from '../components/game-engines/soundUtils';
 import { TEXT_PACK_TEMPLATES, DEFAULT_LEVEL_COUNT, FREE_LEVEL_COUNT } from '../lib/gameAccess';
+import { SeoHead } from '../components/common/SeoHead';
 
 interface AdminPageProps {
   games: Game[];
@@ -732,6 +733,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
 
   return (
     <div className="flex flex-col gap-6 text-left">
+      <SeoHead title="Studio Sáng Tạo & Quản Trị" noindex={true} />
       {/* 1. Top Header Banner */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
         <div>

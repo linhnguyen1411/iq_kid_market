@@ -1,0 +1,23 @@
+# ==============================================================================
+# ROBOTS.TXT — IQ KIDS MARKET (https://iqkids.odxpo.com)
+# Cho phép Bot tìm kiếm (Googlebot, Bingbot, Zalo) cào dữ liệu công khai.
+# Chặn các trang quản trị nội bộ và endpoints API.
+# ==============================================================================
+
+User-agent: *
+Allow: /
+Allow: /cho-game
+Allow: /scratch
+Allow: /bang-vang
+Allow: /choi/
+
+# Chặn khu vực quản trị & API backend
+Disallow: /admin/
+Disallow: /admin
+Disallow: /studio
+Disallow: /vi-xu
+Disallow: /ho-so
+Disallow: /api/
+
+# Khai báo Sơ đồ trang web chính thức
+Sitemap: https://iqkids.odxpo.com/sitemap.xml

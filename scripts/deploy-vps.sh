@@ -74,7 +74,7 @@ tar -czf "$BUNDLE_FILE" \
   --exclude='.git' \
   --exclude='.idea' \
   --exclude='.vscode' \
-  dist backend public package.json
+  dist backend public package.json scripts/nginx-iqkids.conf
 
 BUNDLE_SIZE=$(ls -lh "$BUNDLE_FILE" | awk '{print $5}')
 echo "   ✓ Đã đóng gói: $BUNDLE_FILE ($BUNDLE_SIZE)"
@@ -104,13 +104,36 @@ rm -f "$BUNDLE_FILE"
 echo "   ✓ Mã nguồn và thư mục dist đã được cập nhật an toàn trên VPS."
 
 # ------------------------------------------------------------------------------
-# BƯỚC 6: RESTART DỊCH VỤ BACKEND TRÊN VPS
+# BƯỚC 6: ZERO-DOWNTIME RELOAD DỊCH VỤ FASTAPI & NGINX TRÊN VPS
 # ------------------------------------------------------------------------------
 echo ""
-echo "--- [6/7] KHỞI ĐỘNG LẠI DỊCH VỤ FASTAPI TRÊN VPS ---"
-ssh "$VPS_HOST" "systemctl restart iqkids-api.service"
-echo "   Chờ 5 giây để FastAPI workers khởi động hoàn tất..."
-sleep 5
+echo "--- [6/7] ZERO-DOWNTIME RELOAD FASTAPI & NGINX TRÊN VPS ---"
+ssh "$VPS_HOST" "bash -c '
+  MAIN_PID=\$(pgrep -f \"uvicorn.*app.main:app\" | head -n 1 || pgrep -f \"uvicorn.*main:app\" | head -n 1 || true)
+  if [ -n \"\$MAIN_PID\" ]; then
+    echo \"   Gửi tín hiệu SIGHUP graceful reload tới Uvicorn (PID: \$MAIN_PID)...\"
+    kill -HUP \"\$MAIN_PID\" 2>/dev/null || systemctl restart iqkids-api.service
+  else
+    echo \"   Khởi động lại iqkids-api.service...\"
+    systemctl restart iqkids-api.service
+  fi
+
+  # Xóa symlink trùng lặp nếu có để tránh cảnh báo conflicting server name
+  rm -f /etc/nginx/sites-enabled/iqkids /etc/nginx/sites-available/iqkids || true
+
+  # Cập nhật cấu hình Nginx tối ưu SEO & bot scrapers cho iqkids.odxpo.com
+  if [ -f \"$REMOTE_APP_DIR/scripts/nginx-iqkids.conf\" ] && [ -d /etc/nginx/sites-available ]; then
+    echo \"   Kiểm tra và cập nhật cấu hình Nginx iqkids.odxpo.com...\"
+    cp \"$REMOTE_APP_DIR/scripts/nginx-iqkids.conf\" /etc/nginx/sites-available/iqkids.odxpo.com
+    ln -sf /etc/nginx/sites-available/iqkids.odxpo.com /etc/nginx/sites-enabled/iqkids.odxpo.com || true
+    nginx -t && systemctl reload nginx || true
+  else
+    echo \"   Reload Nginx web server...\"
+    systemctl reload nginx || true
+  fi
+'"
+echo "   Chờ 3 giây để các worker mới tiếp quản toàn bộ requests..."
+sleep 3
 
 # ------------------------------------------------------------------------------
 # BƯỚC 7: POST-FLIGHT VERIFICATION & KIỂM TRA CÁCH LY AN TOÀN
@@ -148,7 +171,14 @@ echo "👉 Kiểm tra Frontend tại https://iqkids.odxpo.com..."
 HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -k "https://iqkids.odxpo.com" || true)
 echo "   Mã phản hồi HTTP Frontend: $HTTP_CODE"
 
-# 7.4 Kiểm tra an toàn tuyệt đối cho cinnamongo
+# 7.4 Kiểm tra Robots.txt và Sitemap.xml phục vụ tĩnh
+echo "👉 Kiểm tra robots.txt tại https://iqkids.odxpo.com/robots.txt..."
+curl -s -k "https://iqkids.odxpo.com/robots.txt" | head -n 10 || true
+
+echo "👉 Kiểm tra sitemap.xml tại https://iqkids.odxpo.com/sitemap.xml..."
+curl -s -k "https://iqkids.odxpo.com/sitemap.xml" | head -n 12 || true
+
+# 7.5 Kiểm tra an toàn tuyệt đối cho cinnamongo
 echo ""
 echo "🛡️  XÁC MINH AN TOÀN TUYỆT ĐỐI CHO CINNAMONGO:"
 ssh "$VPS_HOST" "docker ps --filter 'name=cinnamongo' --format '   👉 {{.Names}}: {{.Status}}'"

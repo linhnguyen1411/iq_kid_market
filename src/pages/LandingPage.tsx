@@ -8,6 +8,7 @@ import {
 import { Game, LeaderboardItem } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { paths } from '../routes/paths';
+import { SeoHead } from '../components/common/SeoHead';
 
 interface LandingPageProps {
   games: Game[];
@@ -195,6 +196,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   return (
     <div className="flex flex-col gap-10">
+      <SeoHead
+        title="IQ Kids Market — Chợ Game Trí Tuệ & Học Lập Trình Cho Trẻ Em"
+        description="Nền tảng học tập thông minh kết hợp trò chơi trí tuệ, phát triển tư duy logic, toán học và lập trình robot Scratch kéo thả trực quan cho học sinh mầm non và tiểu học."
+        ogType="website"
+      />
       {/* Interactive EdTech 2026 Hero Slider Section */}
       <div 
         className="relative group flex flex-col gap-3"

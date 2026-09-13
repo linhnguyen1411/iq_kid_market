@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..database import get_db
 from ..auth_utils import get_current_user_required, get_current_user_optional
+from ..tx_utils import generate_unique_tx_id
+from ..rate_limiter import rate_limit
 
 router = APIRouter(tags=["wallet"])
 
@@ -18,7 +20,7 @@ DEFAULT_ACCOUNT_NAME = os.getenv("BANK_ACCOUNT_NAME", "NGUYEN PHAN HOANG LINH")
 
 
 # ---------- 1. Nạp tiền trực tiếp (Demo / Fast Topup) ----------
-@router.post("/api/wallet/topup")
+@router.post("/api/wallet/topup", dependencies=[Depends(rate_limit(max_requests=10, window_seconds=60))])
 def topup_wallet(
     body: schemas.TopupIn,
     current_user: models.User = Depends(get_current_user_required),
@@ -49,9 +51,9 @@ def topup_wallet(
         raise HTTPException(status_code=404, detail="Không tìm thấy ví người dùng!")
 
     wallet.balance += body.amount
-    now_ts = int(time.time() * 1000)
+    tx_id = generate_unique_tx_id("TX_TOPUP")
     tx = models.WalletTransaction(
-        id=f"tx_topup_{now_ts}",
+        id=tx_id,
         wallet_user_id=wallet.user_id,
         amount=body.amount,
         type="nạp tiền",
@@ -80,7 +82,7 @@ def topup_wallet(
 
 
 # ---------- 2. Tạo yêu cầu nạp tiền kèm sinh mã VietQR ----------
-@router.post("/api/wallet/create-topup-intent")
+@router.post("/api/wallet/create-topup-intent", dependencies=[Depends(rate_limit(max_requests=10, window_seconds=60))])
 def create_topup_intent(
     body: schemas.CreateTopupIntentIn,
     current_user: models.User = Depends(get_current_user_required),
@@ -102,7 +104,7 @@ def create_topup_intent(
     if not user:
         raise HTTPException(status_code=404, detail="Không tìm thấy người dùng!")
 
-    tx_id = f"topup_{int(time.time() * 1000)}_{uuid.uuid4().hex[:4]}"
+    tx_id = generate_unique_tx_id("TOPUP_QR")
     transfer_content = f"IQKID {user.username} {tx_id[-8:]}"
 
     encoded_content = urllib.parse.quote(transfer_content)

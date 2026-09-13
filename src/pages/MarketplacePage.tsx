@@ -10,6 +10,7 @@ import { GameCard } from '../components/GameCard';
 import { GameDetailModal } from '../components/GameDetailModal';
 import { PurchaseModal } from '../components/PurchaseModal';
 import { playSynthSound } from '../components/game-engines/soundUtils';
+import { SeoHead } from '../components/common/SeoHead';
 
 // Debounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -130,6 +131,11 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
 
   return (
     <div className="flex flex-col gap-6 text-left">
+      <SeoHead
+        title="Chợ Game Giáo Dục & Trò Chơi Trí Tuệ"
+        description="Khám phá hơn 90+ trò chơi phát triển tư duy logic, toán học tương tác, bài học tiếng Việt và lập trình Scratch dành cho học sinh mầm non và tiểu học."
+        ogType="website"
+      />
       {/* 1. Hero Featured Games Banner */}
       {featuredGames.length > 0 && selectedCategory === 'all' && !searchTerm && (
         <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 border border-purple-500/20">

@@ -22,6 +22,7 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
   const response = await fetch(`${BASE_URL}${endpoint}`, {
     ...options,
     headers,
+    credentials: 'include',
   });
 
   let text = '';
@@ -42,6 +43,34 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
 
   if (!response.ok) {
     if (response.status === 401) {
+      // Thử silent refresh token qua HttpOnly Cookie nếu không phải request auth chính
+      if (!endpoint.includes('/auth/refresh') && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/register')) {
+        try {
+          const refreshRes = await fetch(`${BASE_URL}/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+          });
+          if (refreshRes.ok) {
+            const refreshData = await refreshRes.json();
+            if (refreshData?.access_token) {
+              localStorage.setItem('iqkids_auth_token', refreshData.access_token);
+              headers['Authorization'] = `Bearer ${refreshData.access_token}`;
+              const retryRes = await fetch(`${BASE_URL}${endpoint}`, {
+                ...options,
+                headers,
+                credentials: 'include',
+              });
+              if (retryRes.ok) {
+                return (await retryRes.json()) as T;
+              }
+            }
+          }
+        } catch {
+          // Bỏ qua lỗi refresh để fallback vào luồng logout bên dưới
+        }
+      }
+
       localStorage.removeItem('iqkids_auth_token');
       window.dispatchEvent(new CustomEvent('iqkids_auth_unauthorized'));
     }

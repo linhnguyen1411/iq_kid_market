@@ -14,6 +14,7 @@ import { FREE_LEVEL_COUNT } from '../../lib/gameAccess';
 import { useAppData } from '../../layouts/AppShell';
 import { AdminLevelBuilderTab } from './AdminLevelBuilderTab';
 import { AdminScratchTab } from './AdminScratchTab';
+import { SeoHead } from '../../components/common/SeoHead';
 
 type CmsTab = 'dashboard' | 'users' | 'games' | 'builder' | 'scratch' | 'categories';
 
@@ -280,6 +281,7 @@ export default function AdminCmsPage() {
   if (!authToken) {
     return (
       <div className="mx-auto max-w-lg rounded-3xl border border-indigo-100 bg-white p-8 text-center shadow-sm">
+        <SeoHead title="CMS Quản Trị Hệ Thống" noindex={true} />
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 text-3xl">🛡️</div>
         <h1 className="mb-2 text-xl font-black text-slate-800">CMS Quản trị hệ thống</h1>
         <p className="mb-5 text-sm text-slate-500">Cần đăng nhập bằng tài khoản admin để tiếp tục.</p>
@@ -542,6 +544,7 @@ export default function AdminCmsPage() {
 
   return (
     <div className="min-h-[calc(100vh-4.5rem)] flex flex-col md:flex-row w-full bg-slate-50 text-left">
+      <SeoHead title="CMS Quản Trị Hệ Thống" noindex={true} />
       {/* Left Sidebar Menu */}
       <aside className="w-full md:w-64 shrink-0 bg-white border-r border-slate-200/80 flex flex-col justify-between md:sticky md:top-18 md:h-[calc(100vh-4.5rem)] z-20">
         <div className="p-4 flex flex-col gap-4">

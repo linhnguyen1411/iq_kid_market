@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9
+        http://www.sitemaps.org/schemas/sitemap/0.9/sitemap.xsd">
+  
+  <!-- Trang chủ chính -->
+  <url>
+    <loc>https://iqkids.odxpo.com/</loc>
+    <lastmod>2026-09-13</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+
+  <!-- Chợ Game Giáo Dục & Màn Chơi Trí Tuệ -->
+  <url>
+    <loc>https://iqkids.odxpo.com/cho-game</loc>
+    <lastmod>2026-09-13</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <!-- Học Viện Lập Trình Scratch & Tư Duy Thuật Toán -->
+  <url>
+    <loc>https://iqkids.odxpo.com/scratch</loc>
+    <lastmod>2026-09-13</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Bảng Vàng Thi Đua & Bảng Xếp Hạng Toàn Trường -->
+  <url>
+    <loc>https://iqkids.odxpo.com/bang-vang</loc>
+    <lastmod>2026-09-13</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.7</priority>
+  </url>
+
+</urlset>
