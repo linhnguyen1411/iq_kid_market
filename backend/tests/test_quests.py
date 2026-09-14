@@ -190,7 +190,8 @@ def test_scratch_quest_progress(client, student_auth, db_session):
     # Lấy thông tin bài học 1
     courses = client.get(f"/api/scratch/courses?userId={uid}", headers=headers).json()
     c_id = courses[0]["id"]
-    target_seq = courses[0]["lessons"][0]["target_block_sequence"]
+    lesson_db = db_session.query(models.ScratchLesson).filter_by(course_id=c_id, lesson_num=1).first()
+    target_seq = lesson_db.target_block_sequence
 
     # Nộp bài scratch đúng khối lệnh
     res = client.post(

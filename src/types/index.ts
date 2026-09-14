@@ -187,7 +187,7 @@ export interface ScratchLesson {
   description: string;
   mission_prompt: string;
   initial_blocks: any;
-  target_block_sequence: string[];
+  target_block_sequence?: string[] | string | null;
   simulation_scene: any;
   xp_reward: number;
   coin_reward: number;

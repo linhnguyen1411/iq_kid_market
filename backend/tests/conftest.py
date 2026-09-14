@@ -22,6 +22,18 @@ test_engine = create_engine(
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
 
 
+@pytest.fixture(scope="function", autouse=True)
+def reset_rate_limits():
+    """Reset rate limiter caches between tests."""
+    from app.rate_limiter import limiter
+    from app.auth_utils import _FAILED_LOGIN_ATTEMPTS
+    limiter._history.clear()
+    _FAILED_LOGIN_ATTEMPTS.clear()
+    yield
+    limiter._history.clear()
+    _FAILED_LOGIN_ATTEMPTS.clear()
+
+
 @pytest.fixture(scope="function")
 def db_session():
     """Tạo schema CSDL in-memory sạch và nạp seed data cho mỗi test function."""
@@ -90,19 +102,38 @@ def teacher_auth(client):
 
 
 @pytest.fixture(scope="function")
-def admin_auth(client):
-    """Tạo tài khoản admin và trả về token."""
-    res = client.post("/api/auth/register", json={
-        "username": "admin_pytest",
-        "password": "password123",
-        "name": "Quản Trị Viên Pytest 🛡️",
-        "role": "admin",
-    })
-    data = res.json()
-    token = data["access_token"]
+def admin_auth(db_session):
+    """Tạo tài khoản admin trực tiếp qua DB session (không qua public registration) và trả về token."""
+    from app import models
+    from app.auth_utils import hash_password, create_access_token
+
+    admin_user = db_session.query(models.User).filter_by(username="admin_pytest").first()
+    if not admin_user:
+        admin_user = models.User(
+            id="u_admin_pytest",
+            username="admin_pytest",
+            password_hash=hash_password("password123"),
+            name="Quản Trị Viên Pytest 🛡️",
+            role="admin",
+            xp=0,
+            level=1,
+            streak=0,
+        )
+        db_session.add(admin_user)
+        wallet = models.Wallet(user_id=admin_user.id, balance=1000000)
+        db_session.add(wallet)
+        db_session.commit()
+        db_session.refresh(admin_user)
+
+    token = create_access_token({"sub": admin_user.id, "username": admin_user.username, "role": "admin"})
     return {
-        "user": data["user"],
-        "user_id": data["user"]["id"],
+        "user": {
+            "id": admin_user.id,
+            "username": admin_user.username,
+            "name": admin_user.name,
+            "role": admin_user.role,
+        },
+        "user_id": admin_user.id,
         "token": token,
         "headers": {"Authorization": f"Bearer {token}"},
     }

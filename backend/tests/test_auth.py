@@ -47,7 +47,8 @@ def test_rate_limiting_brute_force(client):
         "password": "wrong_password",
     })
     assert res_blocked.status_code == 429
-    assert "quá nhiều lần" in res_blocked.json()["detail"].lower()
+    detail_msg = res_blocked.json()["detail"].lower()
+    assert "quá nhiều lần" in detail_msg or "quá nhanh" in detail_msg
 
 
 def test_refresh_token_flow(client):

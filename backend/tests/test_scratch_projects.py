@@ -150,10 +150,10 @@ def test_scratch_project_permissions(client, student_auth, teacher_auth):
     del_res = client.delete(f"/api/scratch/projects/{proj_id}", headers=s2_headers)
     assert del_res.status_code == 403
 
-    # Giáo viên có thể xem dự án của học sinh
+    # Giáo viên KHÔNG được xem dự án riêng tư của học sinh khác (R04)
     t_headers = teacher_auth["headers"]
     teacher_view = client.get(f"/api/scratch/projects/{proj_id}", headers=t_headers)
-    assert teacher_view.status_code == 200
+    assert teacher_view.status_code == 403
 
 
 def test_sb3_export_and_import(client, student_auth):

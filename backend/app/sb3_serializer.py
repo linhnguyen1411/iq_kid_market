@@ -416,6 +416,7 @@ def _build_blockly_xml_from_scratch_blocks(scratch_blocks: Dict[str, Any]) -> st
 MAX_SB3_COMPRESSED_BYTES = 15 * 1024 * 1024       # 15 MB
 MAX_SB3_UNCOMPRESSED_TOTAL = 50 * 1024 * 1024      # 50 MB
 MAX_SB3_UNCOMPRESSED_SINGLE = 25 * 1024 * 1024     # 25 MB
+MAX_SB3_PROJECT_JSON_BYTES = 10 * 1024 * 1024      # 10 MB
 MAX_SB3_ENTRY_COUNT = 500
 MAX_SAFE_COMPRESSION_RATIO = 100
 
@@ -458,6 +459,11 @@ def import_sb3_bytes(zip_bytes: bytes, filename: str = "imported_project.sb3") -
                 if info.file_size > MAX_SB3_UNCOMPRESSED_SINGLE:
                     raise ValueError(
                         f"Tệp '{fname}' có dung lượng giải nén quá lớn ({info.file_size / 1024 / 1024:.1f}MB)!"
+                    )
+
+                if fname == "project.json" and info.file_size > MAX_SB3_PROJECT_JSON_BYTES:
+                    raise ValueError(
+                        f"Tệp project.json có dung lượng giải nén ({info.file_size / 1024 / 1024:.1f}MB) vượt quá giới hạn an toàn 10MB!"
                     )
 
                 # 3. Chống Zip Bomb: kiểm tra tỷ lệ nén

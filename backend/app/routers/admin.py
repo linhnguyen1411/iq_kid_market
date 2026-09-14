@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 from .. import models, schemas
 from ..database import get_db
-from ..auth_utils import require_roles, get_current_user_optional, hash_password
+from ..auth_utils import require_roles, get_current_user_optional, get_current_user_required, hash_password
 from ..default_templates import build_default_level, default_thumbnail
 from ..ai_content import (
     generate_fallback_game,
@@ -190,23 +190,30 @@ def create_game(
 @router.get("/stats")
 def get_stats(
     creatorId: str | None = None,
-    current_user: models.User | None = Depends(get_current_user_optional),
+    current_user: models.User = Depends(get_current_user_required),
     db: Session = Depends(get_db),
 ):
     """
-    Thống kê tổng quan:
-    - Nếu đăng nhập với role teacher/creator: Chỉ trả về thống kê riêng của tác giả đó
-      (Số học sinh học game của tác giả, số game của tác giả, doanh thu 80%, số lượt chơi).
-    - Nếu là admin và có truyền creatorId: Trả về thống kê của creator được chọn.
-    - Nếu là admin không truyền creatorId: Trả về toàn hệ thống.
+    Thống kê tổng quan có kiểm soát phân quyền chặt chẽ (RBAC):
+    - Anonymous: Bị chặn (401 Unauthorized).
+    - Student: Bị chặn (403 Forbidden).
+    - Teacher / Creator: Chỉ trả về thống kê riêng của chính tác giả đó.
+    - Admin: Có thể xem toàn hệ thống (nếu không truyền creatorId) hoặc xem chi tiết 1 creator cụ thể (nếu truyền creatorId).
     """
+    if current_user.role == "student":
+        raise HTTPException(
+            status_code=403,
+            detail="Học sinh không có quyền truy cập bảng điều khiển thống kê.",
+        )
+
     target_creator_id: str | None = None
-    if current_user and current_user.role in ["teacher", "creator"]:
+    if current_user.role in ["teacher", "creator"]:
         target_creator_id = current_user.id
-    elif current_user and current_user.role == "admin" and creatorId:
-        target_creator_id = creatorId
-    elif not current_user and creatorId:
-        target_creator_id = creatorId
+    elif current_user.role == "admin":
+        if creatorId:
+            target_creator_id = creatorId
+    else:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập bảng điều khiển này.")
 
     if target_creator_id:
         my_games = (

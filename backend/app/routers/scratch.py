@@ -138,13 +138,13 @@ def get_scratch_courses(
     Nếu có truyền userId hoặc có Token đăng nhập: Tự động tính toán trạng thái
     (Hoàn thành / Đang học / Đang bị khóa) và số sao đạt được cho từng bài học.
     """
-    target_user_id = userId or (current_user.id if current_user else None)
+    is_admin = bool(current_user and current_user.role == "admin")
+    is_admin_or_teacher = bool(current_user and current_user.role in ["admin", "teacher"])
+    target_user_id = userId if (is_admin and userId) else (current_user.id if current_user else None)
     query = db.query(models.ScratchCourse)
     if course_type:
         query = query.filter(models.ScratchCourse.course_type == course_type)
     courses = query.all()
-
-    is_admin_or_teacher = bool(current_user and current_user.role in ["admin", "teacher"])
 
     # Lấy toàn bộ tiến độ và danh sách khóa học user đã mua
     user_progress_map = {}
@@ -194,7 +194,7 @@ def get_scratch_courses(
                 "lesson_num": l.lesson_num,
                 "title": l.title,
                 "content": l.content,
-                "target_block_sequence": l.target_block_sequence,
+                "target_block_sequence": l.target_block_sequence if is_admin_or_teacher else None,
                 "start_scene_json": l.start_scene_json,
                 "xp_reward": l.xp_reward,
                 "engine_type": getattr(l, "engine_type", None) or "algorithm_maze",
@@ -240,8 +240,9 @@ def get_scratch_course_detail(
     if not course:
         raise HTTPException(status_code=404, detail="Không tìm thấy khóa học Scratch!")
 
-    target_user_id = userId or (current_user.id if current_user else None)
+    is_admin = bool(current_user and current_user.role == "admin")
     is_admin_or_teacher = bool(current_user and current_user.role in ["admin", "teacher"])
+    target_user_id = userId if (is_admin and userId) else (current_user.id if current_user else None)
 
     user_progress_map = {}
     is_course_purchased = is_admin_or_teacher or (course.price or 0) <= 0
@@ -285,7 +286,7 @@ def get_scratch_course_detail(
             "lesson_num": l.lesson_num,
             "title": l.title,
             "content": l.content,
-            "target_block_sequence": l.target_block_sequence,
+            "target_block_sequence": l.target_block_sequence if is_admin_or_teacher else None,
             "start_scene_json": l.start_scene_json,
             "xp_reward": l.xp_reward,
             "engine_type": getattr(l, "engine_type", None) or "algorithm_maze",
@@ -328,8 +329,9 @@ def get_scratch_lesson(
     if not lesson:
         raise HTTPException(status_code=404, detail="Không tìm thấy bài học Scratch này!")
 
-    target_user_id = userId or (current_user.id if current_user else None)
+    is_admin = bool(current_user and current_user.role == "admin")
     is_admin_or_teacher = bool(current_user and current_user.role in ["admin", "teacher"])
+    target_user_id = userId if (is_admin and userId) else (current_user.id if current_user else None)
 
     # Kiểm tra điều kiện mở khóa cho học sinh
     if not is_admin_or_teacher and lesson_num > 1:
@@ -375,7 +377,7 @@ def get_scratch_lesson(
         "lesson_num": lesson.lesson_num,
         "title": lesson.title,
         "content": lesson.content,
-        "target_block_sequence": lesson.target_block_sequence,
+        "target_block_sequence": lesson.target_block_sequence if is_admin_or_teacher else None,
         "start_scene_json": lesson.start_scene_json,
         "xp_reward": lesson.xp_reward,
         "engine_type": getattr(lesson, "engine_type", None) or "algorithm_maze",
