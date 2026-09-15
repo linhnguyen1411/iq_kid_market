@@ -21,9 +21,9 @@ export const WORLD_HEIGHT_PX = WORLD_ROWS * TILE_SIZE; // 1280px
 export const SPAWN_WORLD_ROW = 20;
 export const SPAWN_WORLD_COL = 25;
 
-// Fixed Bounding Box for Characters: 120 x 135 px, Anchor: center-bottom
-export const BOUNDING_BOX_WIDTH = 120;
-export const BOUNDING_BOX_HEIGHT = 135;
+// Fixed Bounding Box for Characters: 64 x 68 px, Anchor: center-bottom
+export const BOUNDING_BOX_WIDTH = 64;
+export const BOUNDING_BOX_HEIGHT = 68;
 
 // Camera Dead Zone: 32 x 24 px (thu hẹp để camera phản hồi nhanh, mượt mà)
 export const DEAD_ZONE_WIDTH = 32;

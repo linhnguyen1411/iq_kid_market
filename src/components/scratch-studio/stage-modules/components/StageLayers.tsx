@@ -82,20 +82,12 @@ export default function StageLayers({
   const isMoving = animState === 'WALK';
   const mascotPose = getMascotPoseForCharacter(animState, facing, bubbleType);
   const isFacingLeft = facing === 'LEFT';
+  const isScratchBackdrop = mapMode === 'backdrop' || isModeEmpty;
 
   // 2. Tính toán Screen Position cho Player
-  // Ở chế độ Backdrop / Empty: Sử dụng trực tiếp hệ tọa độ Scratch 480x360 (Tâm 0,0 ở giữa sân khấu)
-  const isScratchBackdrop = mapMode === 'backdrop' || isModeEmpty;
-  const scaleX = stageWidth / 480;
-  const scaleY = stageHeight / 360;
-
-  const playerScreenX = isScratchBackdrop
-    ? Math.round(centerX + sprite.x * scaleX)
-    : Math.round(playerWorldX - camX + centerX);
-
-  const playerScreenY = isScratchBackdrop
-    ? Math.round(centerY - sprite.y * scaleY)
-    : Math.round(playerWorldY - camY + centerY);
+  // Cả Phông Nền và Bản Đồ 2D đều đồng bộ hệ camera động & toạ độ đơn vị (1 đơn vị = 1 tile = 32px)
+  const playerScreenX = Math.round(playerWorldX - camX + centerX);
+  const playerScreenY = Math.round(playerWorldY - camY + centerY);
 
   // Dynamic Y-sorting: Player Feet Y trong thế giới quyết định z-index
   const playerFeetWorldY = playerWorldY;
@@ -176,10 +168,8 @@ export default function StageLayers({
 
       {/* ── LAYER 2: GROUND DETAIL LAYER (z-index: 200 - Cờ Xuất Phát 0,0 & Hoa cỏ dẹt) ── */}
       {(() => {
-        if (isScratchBackdrop) return null;
-
-        const spawnWorldX = SPAWN_WORLD_COL * TILE_SIZE;
-        const spawnWorldY = SPAWN_WORLD_ROW * TILE_SIZE;
+        const spawnWorldX = SPAWN_WORLD_COL * TILE_SIZE + TILE_SIZE / 2;
+        const spawnWorldY = SPAWN_WORLD_ROW * TILE_SIZE + TILE_SIZE / 2;
         const flagScreenX = Math.round(spawnWorldX - camX + centerX);
         const flagScreenY = Math.round(spawnWorldY - camY + centerY);
 
@@ -198,6 +188,7 @@ export default function StageLayers({
               position: 'absolute',
               left: `${flagScreenX}px`,
               top: `${flagScreenY}px`,
+              transform: 'translate(-50%, -50%)',
               width: `${TILE_SIZE}px`,
               height: `${TILE_SIZE}px`,
               pointerEvents: 'none',
@@ -221,23 +212,15 @@ export default function StageLayers({
 
       {/* ── LAYER 3: OBJECTS & DECORATIONS WITH DYNAMIC Y-SORTING ── */}
       {(() => {
-        if (isScratchBackdrop && (!activeDecorations || activeDecorations.length === 0)) return null;
+        if (isScratchBackdrop) return null;
 
         const decElements = [];
 
         for (const dec of activeDecorations) {
-          let decScreenX: number;
-          let decScreenY: number;
-
-          if (isScratchBackdrop) {
-            decScreenX = Math.round(centerX + (dec.offsetX ?? 0) * scaleX - dec.size / 2);
-            decScreenY = Math.round(centerY - (dec.offsetY ?? 0) * scaleY - dec.size / 2);
-          } else {
-            const decWorldX = dec.col * TILE_SIZE + (dec.offsetX ?? 0);
-            const decWorldY = dec.row * TILE_SIZE + (dec.offsetY ?? 0);
-            decScreenX = Math.round(decWorldX - camX + centerX);
-            decScreenY = Math.round(decWorldY - camY + centerY);
-          }
+          const decWorldX = dec.col * TILE_SIZE + (dec.offsetX ?? 0);
+          const decWorldY = dec.row * TILE_SIZE + (dec.offsetY ?? 0);
+          const decScreenX = Math.round(decWorldX - camX + centerX);
+          const decScreenY = Math.round(decWorldY - camY + centerY);
 
           // Culling ngoài màn hình
           if (
@@ -399,11 +382,9 @@ export default function StageLayers({
             top: `${playerScreenY}px`,
             width: `${BOUNDING_BOX_WIDTH}px`,
             height: `${BOUNDING_BOX_HEIGHT}px`,
-            // Anchor: Scratch chuẩn là center (0,0 tại tâm nhân vật), RPG là bottom center (chân trên ô gạch)
-            transform: isScratchBackdrop
-              ? `translate(-50%, -50%) scale(${isDragging ? scale * 1.08 : scale})`
-              : `translate(-50%, -100%) scale(${isDragging ? scale * 1.08 : scale})`,
-            transformOrigin: isScratchBackdrop ? 'center center' : 'bottom center',
+            // Anchor: RPG & Phông Nền chuẩn bottom center (chân đứng tại giao điểm tọa độ)
+            transform: `translate(-50%, -100%) scale(${isDragging ? scale * 1.08 : scale})`,
+            transformOrigin: 'bottom center',
             cursor: isDragging ? 'grabbing' : isRunning ? 'pointer' : 'grab',
             zIndex: isDragging ? 999999 : playerZIndex,
             pointerEvents: 'auto',
@@ -438,13 +419,13 @@ export default function StageLayers({
             }}
           />
 
-          {/* Render Mascot hoặc CharacterSprite (Khỉ, Mèo, Phi thuyền, Robot) */}
+          {/* Render Mascot hoặc CharacterSprite: Tỉ lệ chiều cao là 2, chiều ngang là 1 so với ô gạch */}
           <div
             style={{
               position: 'absolute',
               bottom: 0,
               left: '50%',
-              transform: `translateX(-50%) ${sprite.costume && sprite.costume !== 'monkey' ? '' : isFacingLeft ? 'scaleX(-1)' : ''} ${isMoving ? 'translateY(-3px)' : ''}`,
+              transform: `translate(-50%, 0) ${sprite.costume && sprite.costume !== 'monkey' ? '' : isFacingLeft ? 'scaleX(-1)' : ''} ${isMoving ? 'translateY(-3px)' : ''}`,
               transformOrigin: 'center bottom',
               transition: 'transform 0.08s ease-out',
               display: 'flex',
@@ -497,9 +478,7 @@ export default function StageLayers({
           : 'bg-white text-slate-900 border-indigo-600';
 
         const playerVisualHeight = Math.round(BOUNDING_BOX_HEIGHT * scale);
-        const bubbleTop = isScratchBackdrop
-          ? playerScreenY - Math.round(playerVisualHeight / 2) - 8
-          : playerScreenY - playerVisualHeight - 6;
+        const bubbleTop = playerScreenY - playerVisualHeight - 8;
 
         return (
           <div

@@ -1,0 +1,244 @@
+{
+  "character": "monkey",
+  "fps": 8,
+  "actions": {
+    "walk-right": [
+      {
+        "id": "walk-right-01",
+        "file": "walk-right-01.webp",
+        "width": 110,
+        "height": 128
+      },
+      {
+        "id": "walk-right-02",
+        "file": "walk-right-02.webp",
+        "width": 111,
+        "height": 128
+      },
+      {
+        "id": "walk-right-03",
+        "file": "walk-right-03.webp",
+        "width": 111,
+        "height": 130
+      },
+      {
+        "id": "walk-right-04",
+        "file": "walk-right-04.webp",
+        "width": 110,
+        "height": 127
+      },
+      {
+        "id": "walk-right-05",
+        "file": "walk-right-05.webp",
+        "width": 109,
+        "height": 127
+      },
+      {
+        "id": "walk-right-06",
+        "file": "walk-right-06.webp",
+        "width": 107,
+        "height": 125
+      },
+      {
+        "id": "walk-right-07",
+        "file": "walk-right-07.webp",
+        "width": 106,
+        "height": 126
+      },
+      {
+        "id": "walk-right-08",
+        "file": "walk-right-08.webp",
+        "width": 107,
+        "height": 125
+      }
+    ],
+    "walk-left": [
+      {
+        "id": "walk-left-01",
+        "file": "walk-left-01.webp",
+        "width": 110,
+        "height": 129
+      },
+      {
+        "id": "walk-left-02",
+        "file": "walk-left-02.webp",
+        "width": 112,
+        "height": 133
+      },
+      {
+        "id": "walk-left-03",
+        "file": "walk-left-03.webp",
+        "width": 112,
+        "height": 130
+      },
+      {
+        "id": "walk-left-04",
+        "file": "walk-left-04.webp",
+        "width": 109,
+        "height": 131
+      },
+      {
+        "id": "walk-left-05",
+        "file": "walk-left-05.webp",
+        "width": 114,
+        "height": 133
+      },
+      {
+        "id": "walk-left-06",
+        "file": "walk-left-06.webp",
+        "width": 116,
+        "height": 130
+      },
+      {
+        "id": "walk-left-07",
+        "file": "walk-left-07.webp",
+        "width": 109,
+        "height": 130
+      },
+      {
+        "id": "walk-left-08",
+        "file": "walk-left-08.webp",
+        "width": 108,
+        "height": 128
+      }
+    ],
+    "walk-down": [
+      {
+        "id": "walk-down-01",
+        "file": "walk-down-01.webp",
+        "width": 110,
+        "height": 126
+      },
+      {
+        "id": "walk-down-02",
+        "file": "walk-down-02.webp",
+        "width": 113,
+        "height": 127
+      },
+      {
+        "id": "walk-down-03",
+        "file": "walk-down-03.webp",
+        "width": 114,
+        "height": 130
+      },
+      {
+        "id": "walk-down-04",
+        "file": "walk-down-04.webp",
+        "width": 113,
+        "height": 127
+      },
+      {
+        "id": "walk-down-05",
+        "file": "walk-down-05.webp",
+        "width": 110,
+        "height": 120
+      },
+      {
+        "id": "walk-down-06",
+        "file": "walk-down-06.webp",
+        "width": 111,
+        "height": 125
+      },
+      {
+        "id": "walk-down-07",
+        "file": "walk-down-07.webp",
+        "width": 109,
+        "height": 126
+      },
+      {
+        "id": "walk-down-08",
+        "file": "walk-down-08.webp",
+        "width": 108,
+        "height": 126
+      }
+    ],
+    "walk-up": [
+      {
+        "id": "walk-up-01",
+        "file": "walk-up-01.webp",
+        "width": 94,
+        "height": 117
+      },
+      {
+        "id": "walk-up-02",
+        "file": "walk-up-02.webp",
+        "width": 93,
+        "height": 117
+      },
+      {
+        "id": "walk-up-03",
+        "file": "walk-up-03.webp",
+        "width": 95,
+        "height": 118
+      },
+      {
+        "id": "walk-up-04",
+        "file": "walk-up-04.webp",
+        "width": 93,
+        "height": 118
+      },
+      {
+        "id": "walk-up-05",
+        "file": "walk-up-05.webp",
+        "width": 92,
+        "height": 118
+      },
+      {
+        "id": "walk-up-06",
+        "file": "walk-up-06.webp",
+        "width": 94,
+        "height": 118
+      },
+      {
+        "id": "walk-up-07",
+        "file": "walk-up-07.webp",
+        "width": 96,
+        "height": 118
+      },
+      {
+        "id": "walk-up-08",
+        "file": "walk-up-08.webp",
+        "width": 93,
+        "height": 118
+      }
+    ],
+    "celebrate": [
+      {
+        "id": "celebrate-01",
+        "file": "celebrate-01.webp",
+        "width": 97,
+        "height": 119
+      },
+      {
+        "id": "celebrate-02",
+        "file": "celebrate-02.webp",
+        "width": 114,
+        "height": 119
+      },
+      {
+        "id": "celebrate-03",
+        "file": "celebrate-03.webp",
+        "width": 109,
+        "height": 124
+      },
+      {
+        "id": "celebrate-04",
+        "file": "celebrate-04.webp",
+        "width": 114,
+        "height": 124
+      },
+      {
+        "id": "celebrate-05",
+        "file": "celebrate-05.webp",
+        "width": 118,
+        "height": 125
+      },
+      {
+        "id": "celebrate-06",
+        "file": "celebrate-06.webp",
+        "width": 114,
+        "height": 125
+      }
+    ]
+  }
+}

@@ -183,17 +183,27 @@ def run_seed(db: Session, force: bool = False) -> None:
 
 def ensure_admin_user(db: Session) -> None:
     """Đảm bảo tài khoản admin luôn tồn tại (kể cả khi DB đã seed từ trước)."""
-    admin = db.query(models.User).filter(models.User.username == "admin").first()
+    admin = db.query(models.User).filter((models.User.username == "admin") | (models.User.id == "u_admin")).first()
     if admin:
+        changed = False
         if admin.role != "admin":
             admin.role = "admin"
+            changed = True
+        if admin.username != "admin":
+            admin.username = "admin"
+            changed = True
+        if changed:
             db.commit()
     else:
         admin_data = next(u for u in DEFAULT_USERS if u["username"] == "admin")
         db.add(models.User(**admin_data))
-        db.add(models.Wallet(user_id="u_admin", balance=0))
         db.commit()
         print("[seed] Đã tạo tài khoản admin mặc định (admin / 123456).")
+
+    wallet = db.query(models.Wallet).filter(models.Wallet.user_id == "u_admin").first()
+    if not wallet:
+        db.add(models.Wallet(user_id="u_admin", balance=0))
+        db.commit()
 
     # Migrate role phụ huynh → học sinh (ví xu thuộc học sinh)
     parents = db.query(models.User).filter(models.User.role == "parent").all()
