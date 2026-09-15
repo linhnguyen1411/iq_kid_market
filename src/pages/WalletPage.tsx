@@ -60,9 +60,9 @@ export const WalletPage: React.FC = () => {
   const topupOptions = [
     { amount: 10000, label: '10 Sao IQ', vnd: '10.000đ', bonus: '+0%' },
     { amount: 20000, label: '20 Sao IQ', vnd: '20.000đ', bonus: '+0%' },
-    { amount: 50000, label: '50 Sao IQ', vnd: '50.000đ', bonus: '+10% bonus', popular: true },
-    { amount: 100000, label: '100 Sao IQ', vnd: '100.000đ', bonus: '+20% bonus' },
-    { amount: 200000, label: '200 Sao IQ', vnd: '200.000đ', bonus: '+25% bonus' },
+    { amount: 50000, label: '55 Sao IQ', vnd: '50.000đ', bonus: '+5 Sao (+10%)', popular: true },
+    { amount: 100000, label: '120 Sao IQ', vnd: '100.000đ', bonus: '+20 Sao (+20%)' },
+    { amount: 200000, label: '250 Sao IQ', vnd: '200.000đ', bonus: '+50 Sao (+25%)' },
   ];
 
   const handleCreateIntent = async () => {
@@ -297,7 +297,7 @@ export const WalletPage: React.FC = () => {
             </span>
 
             <h3 className="text-base sm:text-lg font-black text-slate-800 mt-2 mb-1">
-              Quét Mã Để Nhận {(topupIntent.amount / 1000).toLocaleString('vi-VN')} Sao IQ ({topupIntent.amount.toLocaleString('vi-VN')}đ)
+              Quét Mã Để Nhận {((topupIntent as any).total_stars || topupIntent.amount / 1000).toLocaleString('vi-VN')} Sao IQ ({topupIntent.amount.toLocaleString('vi-VN')}đ)
             </h3>
             <p className="text-[11px] sm:text-xs text-slate-400 mb-3">
               Mở App Ngân hàng bất kỳ để quét mã QR Napas thanh toán tức thì

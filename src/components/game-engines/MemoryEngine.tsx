@@ -9,6 +9,7 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
   const [selectedCardIdxs, setSelectedCardIdxs] = useState<number[]>([]);
   const [flipsCount, setFlipsCount] = useState(0);
   const [solved, setSolved] = useState(false);
+  const [matchedPairs, setMatchedPairs] = useState<Array<{ left: string; right: string }>>([]);
 
   useEffect(() => {
     const items = question.data?.items || [];
@@ -22,6 +23,7 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
     setSelectedCardIdxs([]);
     setFlipsCount(0);
     setSolved(false);
+    setMatchedPairs([]);
   }, [question]);
 
   const handleCardClick = (idx: number) => {
@@ -58,6 +60,9 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
           setMemCards(matchedList);
           setSelectedCardIdxs([]);
 
+          const newPairs = [...matchedPairs, { left: card1.symbol, right: card2.symbol }];
+          setMatchedPairs(newPairs);
+
           const isAllSolved = matchedList.every(c => c.isMatched);
           if (isAllSolved) {
             setSolved(true);
@@ -67,6 +72,7 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
               completed: true,
               matchesCount: totalPairs,
               flipsCount: Math.max(flipsCount + 1, totalPairs * 2),
+              matchedPairs: newPairs,
             });
           }
         }, 500);

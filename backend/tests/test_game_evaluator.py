@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 from app.game_evaluator import evaluate_game_answer
 
 def test_evaluator_quiz():
@@ -49,7 +49,12 @@ def test_evaluator_sequence():
 def test_evaluator_memory():
     q_data = {"items": ["🐶", "🐱", "🐰", "🐼"]}
     # Đủ pairs và đủ số lượt lật
-    res = evaluate_game_answer("memory", q_data, {"completed": True, "matchesCount": 4, "flipsCount": 8})
+    res = evaluate_game_answer("memory", q_data, {
+        "completed": True,
+        "matchesCount": 4,
+        "flipsCount": 8,
+        "matchedPairs": [{"left": x, "right": x} for x in ["🐶", "🐱", "🐰", "🐼"]],
+    })
     assert res.is_correct is True
     assert res.stars == 3
 

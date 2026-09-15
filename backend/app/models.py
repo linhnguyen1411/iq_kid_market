@@ -29,6 +29,7 @@ class User(Base):
     attempts = relationship("Attempt", back_populates="user", cascade="all, delete-orphan")
     games_created = relationship("Game", back_populates="creator")
     questions = relationship("Question", back_populates="creator")
+    topup_intents = relationship("TopupIntent", back_populates="user", cascade="all, delete-orphan")
 
 
 class Wallet(Base):
@@ -56,6 +57,23 @@ class WalletTransaction(Base):
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
     wallet = relationship("Wallet", back_populates="transactions")
+
+
+class TopupIntent(Base):
+    __tablename__ = "topup_intents"
+
+    id = Column(String(60), primary_key=True)
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    cash_amount = Column(Integer, nullable=False)
+    iq_star_amount = Column(Integer, nullable=False)
+    bonus_amount = Column(Integer, default=0, nullable=False)
+    status = Column(String(20), default="PENDING", nullable=False, index=True)  # PENDING | COMPLETED | EXPIRED | CANCELLED
+    payment_reference = Column(String(100), nullable=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    completed_at = Column(DateTime, nullable=True)
+    confirmed_by = Column(String(50), nullable=True)
+
+    user = relationship("User", back_populates="topup_intents")
 
 
 class Game(Base):
@@ -154,6 +172,10 @@ class Purchase(Base):
     user = relationship("User", back_populates="purchases")
     game = relationship("Game", back_populates="purchases")
     game_version = relationship("GameVersion", back_populates="purchases")
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "game_id", name="uq_user_game_purchase"),
+    )
 
 
 class Attempt(Base):

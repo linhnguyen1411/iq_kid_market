@@ -106,7 +106,7 @@ def test_create_and_confirm_topup(client, student_auth, admin_auth, db_session):
         "tx_id": tx_id,
     }, headers=admin_auth["headers"])
     assert res_admin_confirm.status_code == 200
-    assert res_admin_confirm.json()["balance"] == 50  # 0 + 50 Token
+    assert res_admin_confirm.json()["balance"] == 55  # 50 base + 5 bonus = 55 Stars
 
     # 3. Xác nhận trùng lặp -> Chặn 400
     res_duplicate = client.post("/api/wallet/confirm-topup", json={

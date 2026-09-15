@@ -1,3 +1,5 @@
+import os
+import hmac
 import time
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Response
@@ -76,7 +78,7 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
             status_code=400,
             detail="Vai trò phụ huynh đã ngừng hỗ trợ. Vui lòng đăng ký tài khoản học sinh (có ví xu).",
         )
-    role = body.role if body.role in ["student", "teacher", "creator", "admin"] else "student"
+    role = body.role if body.role in ["student", "teacher", "creator"] else "student"
     initial_balance = 0
     initial_xp = 100 if role == "student" else 0
 
@@ -227,26 +229,45 @@ def logout(response: Response):
     return {"success": True, "message": "Đăng xuất thành công!"}
 
 
-@router.post("/reset-password")
+@router.post("/reset-password", dependencies=[Depends(rate_limit(max_requests=5, window_seconds=60))])
 def reset_password(body: schemas.ResetPasswordIn, db: Session = Depends(get_db)):
-    """Đặt lại mật khẩu cho tài khoản thông qua Mã PIN bảo vệ phụ huynh (mặc định: 1234)."""
+    """Đặt lại mật khẩu cho tài khoản thông qua Mã PIN bảo vệ phụ huynh an toàn."""
     username_clean = body.username.strip().lower()
+    check_rate_limit(f"reset_{username_clean}")
+
+    env = os.getenv("ENV", os.getenv("ENVIRONMENT", "development")).lower()
+    parent_pin_env = os.getenv("PARENT_RESET_PIN")
+
+    if env in ("production", "prod"):
+        if not parent_pin_env or len(parent_pin_env) < 6:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tính năng đặt lại mật khẩu qua PIN tĩnh không khả dụng trên môi trường Production.",
+            )
+        valid_pin = parent_pin_env
+    else:
+        valid_pin = parent_pin_env or "1234"
+
     user = (
         db.query(models.User)
         .filter((models.User.username == username_clean) | (models.User.id == username_clean))
         .first()
     )
-    if not user:
-        raise HTTPException(status_code=404, detail="Không tìm thấy tài khoản người dùng!")
 
-    # Xác thực mã PIN bảo vệ (mặc định PIN demo 1234)
-    if body.parent_pin != "1234":
-        raise HTTPException(status_code=400, detail="Mã PIN phụ huynh không chính xác! (Mã mặc định: 1234)")
+    # Chống User Enumeration & timing attack: so sánh hmac
+    pin_matches = hmac.compare_digest(str(body.parent_pin or ""), valid_pin)
+    if not user or not pin_matches:
+        record_failed_login(f"reset_{username_clean}")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Thông tin xác thực hoặc tài khoản không hợp lệ.",
+        )
 
     if len(body.new_password) < 4:
         raise HTTPException(status_code=400, detail="Mật khẩu mới phải có ít nhất 4 ký tự!")
 
     user.password_hash = hash_password(body.new_password)
+    clear_failed_login(f"reset_{username_clean}")
     db.commit()
 
     return {"success": True, "message": "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay."}

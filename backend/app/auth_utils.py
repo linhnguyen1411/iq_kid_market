@@ -15,11 +15,34 @@ from .database import get_db
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # JWT configurations
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "iqkids_super_secret_jwt_key_for_edtech_platform_2026")
-REFRESH_SECRET_KEY = os.getenv("JWT_REFRESH_SECRET_KEY", "iqkids_refresh_token_secret_key_2026")
+DEFAULT_SECRET_KEY = "iqkids_super_secret_jwt_key_for_edtech_platform_2026"
+DEFAULT_REFRESH_SECRET_KEY = "iqkids_refresh_token_secret_key_2026"
+
+SECRET_KEY = os.getenv("JWT_SECRET_KEY", DEFAULT_SECRET_KEY)
+REFRESH_SECRET_KEY = os.getenv("JWT_REFRESH_SECRET_KEY", DEFAULT_REFRESH_SECRET_KEY)
 ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))  # 1 day (24h)
 REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))  # 7 days
+
+def verify_security_configuration(
+    env: str | None = None,
+    secret_key: str | None = None,
+    refresh_secret_key: str | None = None,
+) -> None:
+    target_env = (env or os.getenv("APP_ENV") or os.getenv("ENV", os.getenv("ENVIRONMENT", "development"))).lower()
+    if target_env in ("production", "prod"):
+        target_secret = secret_key if secret_key is not None else os.getenv("JWT_SECRET_KEY", SECRET_KEY)
+        target_refresh = refresh_secret_key if refresh_secret_key is not None else os.getenv("JWT_REFRESH_SECRET_KEY", REFRESH_SECRET_KEY)
+        if target_secret == DEFAULT_SECRET_KEY:
+            raise RuntimeError("FATAL: In production, JWT_SECRET_KEY đang sử dụng giá trị mặc định! Vui lòng cấu hình khoá bí mật an toàn.")
+        if len(target_secret) < 32:
+            raise RuntimeError("FATAL: In production, JWT_SECRET_KEY quá ngắn (yêu cầu tối thiểu 32 ký tự)!")
+        if target_refresh == DEFAULT_REFRESH_SECRET_KEY:
+            raise RuntimeError("FATAL: In production, JWT_REFRESH_SECRET_KEY đang sử dụng giá trị mặc định!")
+        if len(target_refresh) < 32:
+            raise RuntimeError("FATAL: In production, JWT_REFRESH_SECRET_KEY quá ngắn (yêu cầu tối thiểu 32 ký tự)!")
+
+verify_security_configuration()
 
 security = HTTPBearer(auto_error=False)
 

@@ -141,8 +141,8 @@ class TopupIntentOut(BaseModel):
 
 
 class ConfirmTopupIn(BaseModel):
-    userId: str
     tx_id: str
+    userId: Optional[str] = None
     amount: Optional[int] = None
 
 
@@ -199,7 +199,7 @@ class GameOut(BaseModel):
     current_version_num: Optional[int] = 1
     quality_score: Optional[int] = None
     quality_grade: Optional[str] = None
-    levels: Any
+    levels: Optional[Any] = None
     versions: Optional[list[GameVersionOut]] = None
 
     class Config:
@@ -839,7 +839,7 @@ class ScratchProjectListOut(BaseModel):
 
 class ScratchProjectExportIn(BaseModel):
     title: Optional[str] = "Du_An_Scratch"
-    project_data: Any
+    project_data: Optional[Any] = None
 
 
 # ---------- Scratch Analytics (Phase 8) ----------

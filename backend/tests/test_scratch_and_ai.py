@@ -14,7 +14,8 @@ def test_scratch_courses_and_submission(client, student_auth, teacher_auth):
     assert lessons[1]["isLocked"] is True
 
     # 2. Nộp đúng khối lệnh bài 1 -> Mở khóa bài 2
-    target_seq = lessons[0]["target_block_sequence"]
+    res_t_courses = client.get("/api/scratch/courses", headers=teacher_auth["headers"])
+    target_seq = res_t_courses.json()[0]["lessons"][0]["target_block_sequence"]
     res_submit = client.post(
         "/api/scratch/lessons/submit",
         json={

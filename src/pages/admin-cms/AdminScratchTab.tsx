@@ -360,8 +360,13 @@ export const AdminScratchTab: React.FC = () => {
     }
 
     if (lesson.target_block_sequence) {
-      const blocks = lesson.target_block_sequence.split(',').map((s) => s.trim()).filter(Boolean);
-      setTargetBlocks(blocks);
+      const raw: any = lesson.target_block_sequence;
+      const blocks: string[] = Array.isArray(raw)
+        ? raw
+        : typeof raw === 'string'
+        ? raw.split(',')
+        : [];
+      setTargetBlocks(blocks.map((s: string) => String(s).trim()).filter(Boolean));
     } else {
       setTargetBlocks([]);
     }

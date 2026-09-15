@@ -258,6 +258,9 @@ export const api = {
       apiRequest<{
         tx_id: string;
         amount: number;
+        iq_star_amount?: number;
+        bonus_amount?: number;
+        total_stars?: number;
         qr_url: string;
         static_qr_url?: string;
         bank_name: string;

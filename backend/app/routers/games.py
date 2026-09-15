@@ -1,8 +1,10 @@
 import time
+import uuid
 import math
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..database import get_db
@@ -37,6 +39,7 @@ def list_games(
     page: int = Query(default=1, ge=1),
     pageSize: int = Query(default=20, ge=1, le=100),
     paginated: bool = False,
+    current_user: models.User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
     """
@@ -45,6 +48,9 @@ def list_games(
     - Tìm kiếm từ khóa theo tiêu đề hoặc mô tả (search).
     - Sắp xếp (sortBy): Phổ biến nhất, Mới nhất, Đánh giá cao nhất, Giá tăng/giảm dần.
     - Phân trang (page, pageSize).
+    - Bảo mật: Marketplace chỉ trả về game đã công khai (is_published == True).
+      Tham số includePending="true" chỉ dành riêng cho Admin.
+      Dữ liệu levels (câu hỏi, đáp án) bị ẩn hoàn toàn để chống gian lận.
     """
     q = db.query(models.Game)
 
@@ -71,11 +77,15 @@ def list_games(
             models.Game.detailed_description.ilike(term),
         ))
 
-    # 5. Phân quyền hiển thị (Công khai vs Creator draft)
+    # 5. Phân quyền hiển thị (Chợ Game vs Admin review)
+    is_admin = bool(current_user and current_user.role == "admin")
+    if is_admin and includePending == "true":
+        pass  # Admin có thể xem cả game pending
+    else:
+        q = q.filter(models.Game.is_published == True)  # noqa: E712
+
     if creatorId:
         q = q.filter(models.Game.creator_id == creatorId)
-    elif includePending != "true":
-        q = q.filter(models.Game.is_published == True)  # noqa: E712
 
     # 6. Sắp xếp
     if sortBy == "newest":
@@ -91,11 +101,16 @@ def list_games(
 
     total_count = q.count()
 
+    def _sanitize_list_item(g: models.Game) -> dict:
+        d = schemas.GameOut.model_validate(g).model_dump()
+        d["levels"] = None  # Xóa bỏ hoàn toàn câu hỏi/đáp án khỏi danh sách Marketplace
+        return d
+
     # 7. Phân trang
     if paginated:
         offset = (page - 1) * pageSize
         games = q.offset(offset).limit(pageSize).all()
-        items = [schemas.GameOut.model_validate(g).model_dump() for g in games]
+        items = [_sanitize_list_item(g) for g in games]
         return {
             "items": items,
             "total": total_count,
@@ -106,6 +121,21 @@ def list_games(
 
     # Nếu không yêu cầu format paginated -> Trả về danh sách list chuẩn tương thích ngược
     games = q.all()
+    return [_sanitize_list_item(g) for g in games]
+
+
+@router.get("/api/games/mine")
+def get_my_games(
+    current_user: models.User = Depends(get_current_user_required),
+    db: Session = Depends(get_db),
+):
+    """Lấy toàn bộ trò chơi do chính tác giả tạo (kể cả draft, pending_review, published)."""
+    games = (
+        db.query(models.Game)
+        .filter(models.Game.creator_id == current_user.id)
+        .order_by(models.Game.created_at.desc())
+        .all()
+    )
     return [schemas.GameOut.model_validate(g).model_dump() for g in games]
 
 
@@ -200,8 +230,9 @@ def purchase_game(
     # 4. Trừ tiền người mua & Lưu transaction log
     wallet.balance -= game.price
     now_ts = int(time.time() * 1000)
+    entropy = uuid.uuid4().hex[:6]
     tx_buyer = models.WalletTransaction(
-        id=f"tx_buy_{now_ts}",
+        id=f"tx_buy_{now_ts}_{entropy}",
         wallet_user_id=wallet.user_id,
         amount=-game.price,
         type="mua game",
@@ -234,7 +265,7 @@ def purchase_game(
             revenue_share = int(game.price * 0.8)
             creator_wallet.balance += revenue_share
             tx_creator = models.WalletTransaction(
-                id=f"tx_rev_{now_ts}_{game.creator_id}",
+                id=f"tx_rev_{now_ts}_{uuid.uuid4().hex[:6]}",
                 wallet_user_id=creator_wallet.user_id,
                 amount=revenue_share,
                 type="nhận doanh thu",
@@ -244,7 +275,14 @@ def purchase_game(
 
     # Tăng số lượt chơi/lượt tải của game
     game.plays_count = (game.plays_count or 0) + 1
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="Bạn đã mua và sở hữu trò chơi này trước đó!",
+        )
 
     # Lấy danh sách toàn bộ game user đã sở hữu
     purchases = [p.game_id for p in db.query(models.Purchase).filter_by(user_id=buyer_id).all()]

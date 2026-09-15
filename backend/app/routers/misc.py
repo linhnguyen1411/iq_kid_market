@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, Query, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..database import get_db
@@ -10,7 +11,7 @@ router = APIRouter(tags=["misc"])
 @router.get("/api/scores/leaderboard")
 def get_leaderboard(
     gameId: str | None = None,
-    timeframe: str | None = "all_time",  # all_time | weekly | daily
+    timeframe: str | None = "all_time",  # all_time | weekly | daily | monthly
     grade: int | None = None,
     limit: int = Query(default=10, ge=1, le=50),
     db: Session = Depends(get_db),
@@ -18,12 +19,12 @@ def get_leaderboard(
     """
     Bảng Xếp Hạng Đa Chiều:
     - Lọc theo trò chơi (gameId) hoặc bảng vinh danh toàn trường (XP & Streak).
-    - Lọc theo khung thời gian (timeframe): Toàn thời gian (all_time), Tuần này (weekly), Hôm nay (daily).
+    - Lọc theo khung thời gian (timeframe): Toàn thời gian (all_time), Tháng này (monthly), Tuần này (weekly), Hôm nay (daily).
     - Lọc theo Khối lớp (grade).
     """
     now = datetime.utcnow()
 
-    # 1. Nếu yêu cầu xếp hạng theo game cụ thể
+    # 1. Xếp hạng theo trò chơi cụ thể (Game-specific Leaderboard)
     if gameId and gameId != "all":
         q = (
             db.query(models.Attempt, models.User)
@@ -40,6 +41,9 @@ def get_leaderboard(
             q = q.filter(models.Attempt.created_at >= start_date)
         elif timeframe == "weekly":
             start_date = now - timedelta(days=7)
+            q = q.filter(models.Attempt.created_at >= start_date)
+        elif timeframe == "monthly":
+            start_date = now - timedelta(days=30)
             q = q.filter(models.Attempt.created_at >= start_date)
 
         rows = q.order_by(models.Attempt.score.desc(), models.Attempt.duration_secs.asc()).limit(limit).all()
@@ -62,12 +66,67 @@ def get_leaderboard(
             for attempt, user in rows
         ]
 
-    # 2. Xếp hạng toàn diện theo tổng điểm XP & Cấp độ học sinh
+    # 2. Xếp hạng toàn diện theo Khung thời gian (Daily / Weekly / Monthly) hoặc Toàn thời gian (All-time)
+    if timeframe in ("daily", "weekly", "monthly"):
+        if timeframe == "daily":
+            start_date = now - timedelta(days=1)
+        elif timeframe == "weekly":
+            start_date = now - timedelta(days=7)
+        else:  # monthly
+            start_date = now - timedelta(days=30)
+
+        # Tổng hợp điểm Attempts hoàn thành trong khung thời gian
+        score_subq = (
+            db.query(
+                models.Attempt.user_id.label("user_id"),
+                func.sum(models.Attempt.score).label("period_score"),
+            )
+            .filter(models.Attempt.created_at >= start_date)
+            .group_by(models.Attempt.user_id)
+            .subquery()
+        )
+
+        q = (
+            db.query(models.User, func.coalesce(score_subq.c.period_score, 0).label("score"))
+            .join(score_subq, models.User.id == score_subq.c.user_id)
+            .filter(models.User.role == "student")
+        )
+        if grade is not None:
+            q = q.filter(models.User.grade == grade)
+
+        rows = (
+            q.order_by(
+                func.coalesce(score_subq.c.period_score, 0).desc(),
+                models.User.streak.desc(),
+                models.User.id.asc(),
+            )
+            .limit(limit)
+            .all()
+        )
+
+        return [
+            {
+                "userId": u.id,
+                "username": u.username,
+                "name": u.name,
+                "avatar": u.avatar or "smile_tiger",
+                "grade": u.grade,
+                "gameId": "all",
+                "score": int(period_score),
+                "xp": u.xp or 0,
+                "streak": u.streak or 0,
+                "level": u.level or 1,
+                "date": u.created_at.isoformat() if u.created_at else None,
+            }
+            for u, period_score in rows
+        ]
+
+    # Mặc định: Xếp hạng toàn thời gian theo tổng điểm XP & Cấp độ học sinh
     user_q = db.query(models.User).filter(models.User.role == "student")
     if grade is not None:
         user_q = user_q.filter(models.User.grade == grade)
 
-    top_users = user_q.order_by(models.User.xp.desc(), models.User.streak.desc()).limit(limit).all()
+    top_users = user_q.order_by(models.User.xp.desc(), models.User.streak.desc(), models.User.id.asc()).limit(limit).all()
 
     return [
         {

@@ -197,54 +197,106 @@ def evaluate_game_answer(
             hint=data.get("explanation"),
         )
 
-    # 4. MEMORY (Lat the tri nho)
+    # 4. MEMORY (Lat the tri nho - Yeu cau chung thuc matchedPairs)
     elif q_type == "memory":
         items = data.get("items") or []
         total_unique = len(items)
-        if isinstance(submitted_answer, dict):
-            completed = bool(submitted_answer.get("completed"))
-            flips = int(submitted_answer.get("flipsCount") or submitted_answer.get("flips") or 0)
-            matches = int(submitted_answer.get("matchesCount") or total_unique)
-        elif submitted_answer is True:
-            completed = True
-            flips = total_unique * 2
-            matches = total_unique
-        else:
-            completed = False
-            flips = 0
-            matches = 0
 
-        min_flips = total_unique * 2
-        if completed and matches >= total_unique and (flips >= min_flips or total_unique == 0):
+        matched_pairs = []
+        flips = 0
+        if isinstance(submitted_answer, dict):
+            matched_pairs = submitted_answer.get("matchedPairs") or submitted_answer.get("pairs") or []
+            flips = int(submitted_answer.get("flipsCount") or submitted_answer.get("flips") or 0)
+        elif isinstance(submitted_answer, list):
+            matched_pairs = submitted_answer
+            flips = len(matched_pairs) * 2
+
+        # Tu choi neu khong co bang chung cap the (R12.A)
+        if total_unique > 0 and not matched_pairs:
+            return EvaluationResult(
+                is_correct=False,
+                score=0,
+                stars=0,
+                feedback="Ban chua nop danh sach cac cap the da ghep thanh cong!",
+            )
+
+        # Tham dinh cac cap the da ghep co hop le voi question data hay khong
+        if total_unique > 0:
+            canonical_items = set()
+            for it in items:
+                if isinstance(it, dict):
+                    v = str(it.get("id") or it.get("value") or it.get("content") or it.get("symbol") or "")
+                    if v:
+                        canonical_items.add(v)
+                    if it.get("left"):
+                        canonical_items.add(str(it.get("left")))
+                    if it.get("right"):
+                        canonical_items.add(str(it.get("right")))
+                else:
+                    canonical_items.add(str(it))
+
+            matched_symbols = set()
+            valid_pairs_count = 0
+            for pair in matched_pairs:
+                if isinstance(pair, dict):
+                    c1 = str(pair.get("left") or pair.get("card1") or pair.get("first") or "")
+                    c2 = str(pair.get("right") or pair.get("card2") or pair.get("second") or "")
+                elif isinstance(pair, (list, tuple)) and len(pair) >= 2:
+                    c1, c2 = str(pair[0]), str(pair[1])
+                else:
+                    continue
+
+                if c1 and c2 and c1 == c2 and c1 in canonical_items:
+                    matched_symbols.add(c1)
+                    valid_pairs_count += 1
+                elif c1 and c2 and c1 in canonical_items and c2 in canonical_items:
+                    matched_symbols.add(c1)
+                    matched_symbols.add(c2)
+                    valid_pairs_count += 1
+
+            min_flips = total_unique * 2
+            if valid_pairs_count >= total_unique and len(matched_symbols) >= total_unique and (flips >= min_flips or flips == 0):
+                return EvaluationResult(
+                    is_correct=True,
+                    score=max_points,
+                    stars=3,
+                    feedback=f"Sieu tri nho! Ban da tim ra tat ca cac cap the hop le sau {flips} luot lat! 🧠✨",
+                )
+            return EvaluationResult(
+                is_correct=False,
+                score=0,
+                stars=0,
+                feedback="Cac cap the ghep chua day du hoac chua chinh xac!",
+            )
+        else:
             return EvaluationResult(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback=f"Sieu tri nho! Ban da tim ra tat ca cac cap the sau {flips} luot lat! 🧠✨",
+                feedback="Hoan thanh man choi!",
             )
-        return EvaluationResult(
-            is_correct=False,
-            score=0,
-            stars=0,
-            feedback="Ban chua hoan thanh tim du cac cap the giong nhau!",
-        )
 
-    # 5. FLASHCARD (The ghi nho)
+    # 5. FLASHCARD (The ghi nho - Review/Completion only, khong tinh diem quiz)
     elif q_type == "flashcard":
         cards = data.get("cards") or []
         total_cards = len(cards)
-        cards_viewed = total_cards
+        cards_viewed = 0
+        completed = False
         if isinstance(submitted_answer, dict):
-            cards_viewed = int(submitted_answer.get("cardsViewed") or total_cards)
-            completed = bool(submitted_answer.get("completed", True))
-        else:
-            completed = bool(submitted_answer)
+            cards_viewed = int(submitted_answer.get("cardsViewed") or (total_cards if submitted_answer.get("viewed") else 0))
+            completed = bool(submitted_answer.get("completed", True if submitted_answer.get("viewed") else False))
+        elif isinstance(submitted_answer, bool):
+            completed = submitted_answer
+            cards_viewed = total_cards
+        elif isinstance(submitted_answer, (int, float)):
+            cards_viewed = int(submitted_answer)
+            completed = cards_viewed >= total_cards
 
-        if completed and cards_viewed >= total_cards:
+        if completed and cards_viewed >= total_cards and total_cards > 0:
             return EvaluationResult(
                 is_correct=True,
-                score=max_points,
-                stars=3,
+                score=0,  # Thẻ ghi nhớ thuần túy không chấm điểm thi đua trắc nghiệm
+                stars=1,
                 feedback="Ban da doc va ghi nho toan bo noi dung bai hoc! 📚🎉",
             )
         return EvaluationResult(

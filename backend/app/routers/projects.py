@@ -118,10 +118,10 @@ def get_project_detail(
     if not proj:
         raise HTTPException(status_code=404, detail="Không tìm thấy dự án Scratch này.")
 
-    # Kiểm tra quyền truy cập
-    is_owner = current_user and current_user.id == proj.user_id
-    is_staff = current_user and current_user.role in ("admin", "teacher")
-    if not (proj.is_public or is_owner or is_staff):
+    # Kiểm tra quyền truy cập (Chỉ chủ dự án hoặc Admin mới được xem dự án riêng tư)
+    is_owner = bool(current_user and current_user.id == proj.user_id)
+    is_admin = bool(current_user and current_user.role == "admin")
+    if not (proj.is_public or is_owner or is_admin):
         raise HTTPException(status_code=403, detail="Dự án này ở chế độ riêng tư của tác giả.")
 
     return _format_project_out(proj)
@@ -246,12 +246,17 @@ def export_project_sb3(
 
     if project_id:
         proj = db.query(models.ScratchProject).filter(models.ScratchProject.id == project_id).first()
-        if proj:
-            title = proj.title
-            try:
-                data = json.loads(proj.project_data)
-            except Exception:
-                data = proj.project_data
+        if not proj:
+            raise HTTPException(status_code=404, detail="Không tìm thấy dự án Scratch này.")
+        is_owner = bool(current_user and current_user.id == proj.user_id)
+        is_admin = bool(current_user and current_user.role == "admin")
+        if not (proj.is_public or is_owner or is_admin):
+            raise HTTPException(status_code=403, detail="Dự án này ở chế độ riêng tư của tác giả.")
+        title = proj.title
+        try:
+            data = json.loads(proj.project_data)
+        except Exception:
+            data = proj.project_data
 
     import urllib.parse
     ascii_title = re.sub(r'[^a-zA-Z0-9_\-]', '_', title).strip('_') or "du_an_scratch"
@@ -286,8 +291,8 @@ async def import_project_sb3(
         raise HTTPException(status_code=400, detail="Vui lòng tải lên file định dạng Scratch 3 (.sb3).")
 
     content = await file.read()
-    if len(content) > 25 * 1024 * 1024:  # 25 MB limit
-        raise HTTPException(status_code=413, detail="File quá lớn. Giới hạn dung lượng tối đa là 25MB.")
+    if len(content) > 15 * 1024 * 1024:  # 15 MB limit
+        raise HTTPException(status_code=413, detail="File quá lớn. Giới hạn dung lượng tối đa là 15MB.")
 
     try:
         parsed_data = import_sb3_bytes(zip_bytes=content, filename=file.filename)

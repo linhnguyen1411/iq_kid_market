@@ -594,16 +594,16 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
     setMsg(null);
     try {
       const res = await api.admin.buildGameFromBlueprint(bp.id, {
-        title: `${bp.title} - ${new Date().toLocaleDateString('vi-VN')}`,
+        custom_title: `${bp.title} - ${new Date().toLocaleDateString('vi-VN')}`,
       });
       if (res.success) {
         setMsg({
           type: 'ok',
-          text: `Đã sinh thành công Game "${res.game.title}" (${res.levels_count} màn) từ công thức "${bp.title}"! Bản phát hành v${res.version} đã được đóng băng snapshot an toàn.`,
+          text: `Đã sinh thành công Game "${res.title}" (${res.levels_count} màn) từ công thức "${bp.title}"! Bản phát hành v${res.version_num} đã được đóng băng snapshot an toàn.`,
         });
         playSynthSound('victory');
         await onRefreshGames();
-        setSelectedGameId(res.game.id);
+        setSelectedGameId(res.game_id);
         setMode('levels');
       }
     } catch (err: any) {

@@ -245,7 +245,7 @@ def submit_attempt(
     questions = level_data.get("questions") or []
     first_q = questions[0] if questions and isinstance(questions[0], dict) else {}
     q_type = first_q.get("question_type") or level_data.get("template_code") or game.template_code or "quiz"
-    q_data = first_q.get("data") or level_data.get("data") or {}
+    q_data = first_q.get("data") or level_data.get("data") or level_data or {}
     max_pts = int(first_q.get("points") or level_data.get("points") or 25)
 
     # 2. Server-side Grading trung tâm
@@ -376,17 +376,25 @@ def submit_attempt(
     level_up = (user.level or 1) > old_level
 
     wallet = user.wallet
-    if coin_reward and wallet:
-        wallet.balance += coin_reward
-        tx = models.WalletTransaction(
-            id=f"tx_rew_{uuid.uuid4().hex[:12]}",
-            wallet_user_id=wallet.user_id,
-            amount=coin_reward,
-            type="thưởng chơi game",
-            detail=f"Thưởng hoàn thành toàn bộ game {body.gameId} (+{coin_reward} Sao IQ)",
-            created_at=now_dt,
+    if coin_reward:
+        locked_wallet = (
+            db.query(models.Wallet)
+            .filter(models.Wallet.user_id == user.id)
+            .with_for_update()
+            .first()
         )
-        db.add(tx)
+        if locked_wallet:
+            wallet = locked_wallet
+            wallet.balance += coin_reward
+            tx = models.WalletTransaction(
+                id=f"tx_rew_{uuid.uuid4().hex[:12]}",
+                wallet_user_id=wallet.user_id,
+                amount=coin_reward,
+                type="thưởng chơi game",
+                detail=f"Thưởng hoàn thành toàn bộ game {body.gameId} (+{coin_reward} Sao IQ)",
+                created_at=now_dt,
+            )
+            db.add(tx)
 
     # 6. Cập nhật chuỗi ngày học liên tục (Daily Streak)
     new_streak = update_daily_streak(user, now_dt)
