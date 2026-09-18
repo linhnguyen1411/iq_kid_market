@@ -1,0 +1,610 @@
+{
+  "walk-right-01": {
+    "id": "walk-right-01",
+    "category": "characters",
+    "action": "walk-right",
+    "frame": 1,
+    "file": "monkey/walk-right-01.webp",
+    "width": 110,
+    "height": 128,
+    "source": "walk-right-01.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-right",
+      "frame-1"
+    ]
+  },
+  "walk-right-02": {
+    "id": "walk-right-02",
+    "category": "characters",
+    "action": "walk-right",
+    "frame": 2,
+    "file": "monkey/walk-right-02.webp",
+    "width": 111,
+    "height": 128,
+    "source": "walk-right-02.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-right",
+      "frame-2"
+    ]
+  },
+  "walk-right-03": {
+    "id": "walk-right-03",
+    "category": "characters",
+    "action": "walk-right",
+    "frame": 3,
+    "file": "monkey/walk-right-03.webp",
+    "width": 111,
+    "height": 130,
+    "source": "walk-right-03.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-right",
+      "frame-3"
+    ]
+  },
+  "walk-right-04": {
+    "id": "walk-right-04",
+    "category": "characters",
+    "action": "walk-right",
+    "frame": 4,
+    "file": "monkey/walk-right-04.webp",
+    "width": 110,
+    "height": 127,
+    "source": "walk-right-04.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-right",
+      "frame-4"
+    ]
+  },
+  "walk-right-05": {
+    "id": "walk-right-05",
+    "category": "characters",
+    "action": "walk-right",
+    "frame": 5,
+    "file": "monkey/walk-right-05.webp",
+    "width": 109,
+    "height": 127,
+    "source": "walk-right-05.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-right",
+      "frame-5"
+    ]
+  },
+  "walk-right-06": {
+    "id": "walk-right-06",
+    "category": "characters",
+    "action": "walk-right",
+    "frame": 6,
+    "file": "monkey/walk-right-06.webp",
+    "width": 107,
+    "height": 125,
+    "source": "walk-right-06.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-right",
+      "frame-6"
+    ]
+  },
+  "walk-right-07": {
+    "id": "walk-right-07",
+    "category": "characters",
+    "action": "walk-right",
+    "frame": 7,
+    "file": "monkey/walk-right-07.webp",
+    "width": 106,
+    "height": 126,
+    "source": "walk-right-07.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-right",
+      "frame-7"
+    ]
+  },
+  "walk-right-08": {
+    "id": "walk-right-08",
+    "category": "characters",
+    "action": "walk-right",
+    "frame": 8,
+    "file": "monkey/walk-right-08.webp",
+    "width": 107,
+    "height": 125,
+    "source": "walk-right-08.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-right",
+      "frame-8"
+    ]
+  },
+  "walk-left-01": {
+    "id": "walk-left-01",
+    "category": "characters",
+    "action": "walk-left",
+    "frame": 1,
+    "file": "monkey/walk-left-01.webp",
+    "width": 110,
+    "height": 129,
+    "source": "walk-left-01.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-left",
+      "frame-1"
+    ]
+  },
+  "walk-left-02": {
+    "id": "walk-left-02",
+    "category": "characters",
+    "action": "walk-left",
+    "frame": 2,
+    "file": "monkey/walk-left-02.webp",
+    "width": 112,
+    "height": 133,
+    "source": "walk-left-02.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-left",
+      "frame-2"
+    ]
+  },
+  "walk-left-03": {
+    "id": "walk-left-03",
+    "category": "characters",
+    "action": "walk-left",
+    "frame": 3,
+    "file": "monkey/walk-left-03.webp",
+    "width": 112,
+    "height": 130,
+    "source": "walk-left-03.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-left",
+      "frame-3"
+    ]
+  },
+  "walk-left-04": {
+    "id": "walk-left-04",
+    "category": "characters",
+    "action": "walk-left",
+    "frame": 4,
+    "file": "monkey/walk-left-04.webp",
+    "width": 109,
+    "height": 131,
+    "source": "walk-left-04.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-left",
+      "frame-4"
+    ]
+  },
+  "walk-left-05": {
+    "id": "walk-left-05",
+    "category": "characters",
+    "action": "walk-left",
+    "frame": 5,
+    "file": "monkey/walk-left-05.webp",
+    "width": 114,
+    "height": 133,
+    "source": "walk-left-05.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-left",
+      "frame-5"
+    ]
+  },
+  "walk-left-06": {
+    "id": "walk-left-06",
+    "category": "characters",
+    "action": "walk-left",
+    "frame": 6,
+    "file": "monkey/walk-left-06.webp",
+    "width": 116,
+    "height": 130,
+    "source": "walk-left-06.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-left",
+      "frame-6"
+    ]
+  },
+  "walk-left-07": {
+    "id": "walk-left-07",
+    "category": "characters",
+    "action": "walk-left",
+    "frame": 7,
+    "file": "monkey/walk-left-07.webp",
+    "width": 109,
+    "height": 130,
+    "source": "walk-left-07.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-left",
+      "frame-7"
+    ]
+  },
+  "walk-left-08": {
+    "id": "walk-left-08",
+    "category": "characters",
+    "action": "walk-left",
+    "frame": 8,
+    "file": "monkey/walk-left-08.webp",
+    "width": 108,
+    "height": 128,
+    "source": "walk-left-08.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-left",
+      "frame-8"
+    ]
+  },
+  "walk-down-01": {
+    "id": "walk-down-01",
+    "category": "characters",
+    "action": "walk-down",
+    "frame": 1,
+    "file": "monkey/walk-down-01.webp",
+    "width": 110,
+    "height": 126,
+    "source": "walk-down-01.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-down",
+      "frame-1"
+    ]
+  },
+  "walk-down-02": {
+    "id": "walk-down-02",
+    "category": "characters",
+    "action": "walk-down",
+    "frame": 2,
+    "file": "monkey/walk-down-02.webp",
+    "width": 113,
+    "height": 127,
+    "source": "walk-down-02.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-down",
+      "frame-2"
+    ]
+  },
+  "walk-down-03": {
+    "id": "walk-down-03",
+    "category": "characters",
+    "action": "walk-down",
+    "frame": 3,
+    "file": "monkey/walk-down-03.webp",
+    "width": 114,
+    "height": 130,
+    "source": "walk-down-03.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-down",
+      "frame-3"
+    ]
+  },
+  "walk-down-04": {
+    "id": "walk-down-04",
+    "category": "characters",
+    "action": "walk-down",
+    "frame": 4,
+    "file": "monkey/walk-down-04.webp",
+    "width": 113,
+    "height": 127,
+    "source": "walk-down-04.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-down",
+      "frame-4"
+    ]
+  },
+  "walk-down-05": {
+    "id": "walk-down-05",
+    "category": "characters",
+    "action": "walk-down",
+    "frame": 5,
+    "file": "monkey/walk-down-05.webp",
+    "width": 110,
+    "height": 120,
+    "source": "walk-down-05.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-down",
+      "frame-5"
+    ]
+  },
+  "walk-down-06": {
+    "id": "walk-down-06",
+    "category": "characters",
+    "action": "walk-down",
+    "frame": 6,
+    "file": "monkey/walk-down-06.webp",
+    "width": 111,
+    "height": 125,
+    "source": "walk-down-06.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-down",
+      "frame-6"
+    ]
+  },
+  "walk-down-07": {
+    "id": "walk-down-07",
+    "category": "characters",
+    "action": "walk-down",
+    "frame": 7,
+    "file": "monkey/walk-down-07.webp",
+    "width": 109,
+    "height": 126,
+    "source": "walk-down-07.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-down",
+      "frame-7"
+    ]
+  },
+  "walk-down-08": {
+    "id": "walk-down-08",
+    "category": "characters",
+    "action": "walk-down",
+    "frame": 8,
+    "file": "monkey/walk-down-08.webp",
+    "width": 108,
+    "height": 126,
+    "source": "walk-down-08.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-down",
+      "frame-8"
+    ]
+  },
+  "walk-up-01": {
+    "id": "walk-up-01",
+    "category": "characters",
+    "action": "walk-up",
+    "frame": 1,
+    "file": "monkey/walk-up-01.webp",
+    "width": 94,
+    "height": 117,
+    "source": "walk-up-01.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-up",
+      "frame-1"
+    ]
+  },
+  "walk-up-02": {
+    "id": "walk-up-02",
+    "category": "characters",
+    "action": "walk-up",
+    "frame": 2,
+    "file": "monkey/walk-up-02.webp",
+    "width": 93,
+    "height": 117,
+    "source": "walk-up-02.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-up",
+      "frame-2"
+    ]
+  },
+  "walk-up-03": {
+    "id": "walk-up-03",
+    "category": "characters",
+    "action": "walk-up",
+    "frame": 3,
+    "file": "monkey/walk-up-03.webp",
+    "width": 95,
+    "height": 118,
+    "source": "walk-up-03.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-up",
+      "frame-3"
+    ]
+  },
+  "walk-up-04": {
+    "id": "walk-up-04",
+    "category": "characters",
+    "action": "walk-up",
+    "frame": 4,
+    "file": "monkey/walk-up-04.webp",
+    "width": 93,
+    "height": 118,
+    "source": "walk-up-04.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-up",
+      "frame-4"
+    ]
+  },
+  "walk-up-05": {
+    "id": "walk-up-05",
+    "category": "characters",
+    "action": "walk-up",
+    "frame": 5,
+    "file": "monkey/walk-up-05.webp",
+    "width": 92,
+    "height": 118,
+    "source": "walk-up-05.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-up",
+      "frame-5"
+    ]
+  },
+  "walk-up-06": {
+    "id": "walk-up-06",
+    "category": "characters",
+    "action": "walk-up",
+    "frame": 6,
+    "file": "monkey/walk-up-06.webp",
+    "width": 94,
+    "height": 118,
+    "source": "walk-up-06.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-up",
+      "frame-6"
+    ]
+  },
+  "walk-up-07": {
+    "id": "walk-up-07",
+    "category": "characters",
+    "action": "walk-up",
+    "frame": 7,
+    "file": "monkey/walk-up-07.webp",
+    "width": 96,
+    "height": 118,
+    "source": "walk-up-07.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-up",
+      "frame-7"
+    ]
+  },
+  "walk-up-08": {
+    "id": "walk-up-08",
+    "category": "characters",
+    "action": "walk-up",
+    "frame": 8,
+    "file": "monkey/walk-up-08.webp",
+    "width": 93,
+    "height": 118,
+    "source": "walk-up-08.png",
+    "tags": [
+      "character",
+      "monkey",
+      "walk-up",
+      "frame-8"
+    ]
+  },
+  "celebrate-01": {
+    "id": "celebrate-01",
+    "category": "characters",
+    "action": "celebrate",
+    "frame": 1,
+    "file": "monkey/celebrate-01.webp",
+    "width": 97,
+    "height": 119,
+    "source": "celebrate-01.png",
+    "tags": [
+      "character",
+      "monkey",
+      "celebrate",
+      "frame-1"
+    ]
+  },
+  "celebrate-02": {
+    "id": "celebrate-02",
+    "category": "characters",
+    "action": "celebrate",
+    "frame": 2,
+    "file": "monkey/celebrate-02.webp",
+    "width": 114,
+    "height": 119,
+    "source": "celebrate-02.png",
+    "tags": [
+      "character",
+      "monkey",
+      "celebrate",
+      "frame-2"
+    ]
+  },
+  "celebrate-03": {
+    "id": "celebrate-03",
+    "category": "characters",
+    "action": "celebrate",
+    "frame": 3,
+    "file": "monkey/celebrate-03.webp",
+    "width": 109,
+    "height": 124,
+    "source": "celebrate-03.png",
+    "tags": [
+      "character",
+      "monkey",
+      "celebrate",
+      "frame-3"
+    ]
+  },
+  "celebrate-04": {
+    "id": "celebrate-04",
+    "category": "characters",
+    "action": "celebrate",
+    "frame": 4,
+    "file": "monkey/celebrate-04.webp",
+    "width": 114,
+    "height": 124,
+    "source": "celebrate-04.png",
+    "tags": [
+      "character",
+      "monkey",
+      "celebrate",
+      "frame-4"
+    ]
+  },
+  "celebrate-05": {
+    "id": "celebrate-05",
+    "category": "characters",
+    "action": "celebrate",
+    "frame": 5,
+    "file": "monkey/celebrate-05.webp",
+    "width": 118,
+    "height": 125,
+    "source": "celebrate-05.png",
+    "tags": [
+      "character",
+      "monkey",
+      "celebrate",
+      "frame-5"
+    ]
+  },
+  "celebrate-06": {
+    "id": "celebrate-06",
+    "category": "characters",
+    "action": "celebrate",
+    "frame": 6,
+    "file": "monkey/celebrate-06.webp",
+    "width": 114,
+    "height": 125,
+    "source": "celebrate-06.png",
+    "tags": [
+      "character",
+      "monkey",
+      "celebrate",
+      "frame-6"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "fonts": [
+    {
+      "id": "pixel-vn-8",
+      "name": "PixelVN 8x8",
+      "file": "PixelVN_8x8.ttf",
+      "category": "bitmap",
+      "supports": ["vi", "en"],
+      "recommended": {
+        "size": 8,
+        "usage": ["label", "button", "badge"]
+      }
+    },
+    {
+      "id": "pixel-vn-16",
+      "name": "PixelVN 16",
+      "file": "PixelVN_16.ttf",
+      "category": "bitmap",
+      "supports": ["vi", "en"],
+      "recommended": {
+        "size": 16,
+        "usage": ["dialog", "menu"]
+      }
+    },
+    {
+      "id": "pixel-vn-24",
+      "name": "PixelVN 24",
+      "file": "PixelVN_24.ttf",
+      "category": "bitmap",
+      "supports": ["vi", "en"],
+      "recommended": {
+        "size": 24,
+        "usage": ["heading", "title"]
+      }
+    }
+  ]
+}

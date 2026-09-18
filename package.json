@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/sync-ui-assets.mjs",
     "build": "vite build",
+    "postinstall": "node scripts/sync-ui-assets.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@ngochoinct/ui-builder": "^1.0.8",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",
     "blockly": "^13.2.1",
@@ -19,6 +22,7 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-helmet-async": "^3.0.0",
+    "react-is": "^19.3.0",
     "react-router-dom": "^7.18.2",
     "recharts": "^3.8.1",
     "vite": "^6.2.3"
