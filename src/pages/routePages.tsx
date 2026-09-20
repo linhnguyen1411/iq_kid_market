@@ -42,6 +42,7 @@ export function HomeRoute() {
 export function MarketplaceRoute() {
   const {
     games,
+    gamesLoading,
     gameCategories,
     selectedCategory,
     setSelectedCategory,
@@ -59,6 +60,7 @@ export function MarketplaceRoute() {
     <Suspense fallback={<RouteLoading />}>
       <MarketplacePage
         games={games}
+        loading={gamesLoading}
         gameCategories={gameCategories}
         selectedCategory={selectedCategory}
         setSelectedCategory={setSelectedCategory}

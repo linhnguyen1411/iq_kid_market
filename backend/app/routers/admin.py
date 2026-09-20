@@ -42,6 +42,40 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 CATEGORY_CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,48}$")
 
 
+def resolve_game_category(
+    category: str | None = None,
+    template_code: str | None = None,
+    title: str | None = None,
+) -> str:
+    """Tự động chuẩn hóa và suy luận category chuẩn (iq, math, vietnamese, scratch)."""
+    raw = (category or "").strip().lower()
+    if raw in {"iq", "math", "scratch", "vietnamese"}:
+        return raw
+    if raw in {"language", "tiếng việt", "tieng viet", "tieng_viet", "ngôn ngữ", "ngon ngu"}:
+        return "vietnamese"
+    if raw in {"toán", "toan"}:
+        return "math"
+
+    tpl = (template_code or "").strip().lower()
+    if tpl == "language":
+        return "vietnamese"
+    if tpl == "math":
+        return "math"
+    if tpl in {"scratch", "robot"}:
+        return "scratch"
+
+    t = (title or "").lower()
+    if any(w in t for w in ["tiếng việt", "tiếng anh", "ghép vần", "chính tả", "ghép chữ", "tập đọc"]):
+        return "vietnamese"
+    if any(w in t for w in ["toán", "phép tính", "tính nhanh", "tính nhẩm", "cửu chương", "cộng có nhớ"]):
+        return "math"
+    if "scratch" in t or "robot" in t:
+        return "scratch"
+
+    return "iq"
+
+
+
 def _assert_can_edit_game(game: models.Game, current_user: models.User) -> None:
     if current_user.role == "admin":
         return
@@ -154,7 +188,7 @@ def create_game(
         is_published=False,
         rating_avg=5.0,
         plays_count=0,
-        category=body.category,
+        category=resolve_game_category(body.category, body.template_code, clean_title),
         is_seed=False,
         levels=levels,
         current_version_num=None,
@@ -174,7 +208,7 @@ def create_game(
         detailed_description=clean_detailed_description,
         price=unlock_price,
         template_code=body.template_code,
-        category=body.category,
+        category=resolve_game_category(body.category, body.template_code, clean_title),
     )
     db.add(initial_version)
     db.commit()
@@ -518,7 +552,8 @@ def update_game(
     if body.grade_to is not None:
         game.grade_to = int(body.grade_to)
     if body.category is not None:
-        game.category = sanitize_text(body.category) or game.category
+        cat_sanitized = sanitize_text(body.category)
+        game.category = resolve_game_category(cat_sanitized, game.template_code, game.title)
     if body.thumbnail is not None:
         game.thumbnail = body.thumbnail.strip() or game.thumbnail
 
@@ -1568,7 +1603,7 @@ def upload_games(
                 grade_from=int(g.get("grade_from") or 1),
                 grade_to=int(g.get("grade_to") or 9),
                 template_code=template_code,
-                category=g.get("category") or "iq",
+                category=resolve_game_category(g.get("category"), template_code, title),
                 creator_id=current_user.id,
                 creator_name=current_user.name,
                 review_status="pending_review",
@@ -1603,7 +1638,7 @@ def upload_games(
                     detailed_description=values.get("detailed_description"),
                     price=unlock_price,
                     template_code=template_code,
-                    category=values.get("category") or "iq",
+                    category=values.get("category") or resolve_game_category(None, template_code, title),
                 )
                 db.add(gv)
                 imported.append(game_id)
@@ -1637,7 +1672,7 @@ def ai_generate_game(
     if not safe:
         raise HTTPException(status_code=400, detail=msg)
 
-    category = body.category or "iq"
+    category = resolve_game_category(body.category, body.template_code, body.topic)
     price = body.price if body.price and body.price > 0 else DEFAULT_UNLOCK_PRICE
     grade_from = body.grade_from or 1
     grade_to = body.grade_to or 5

@@ -14,6 +14,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 interface AppDataContextValue {
   games: Game[];
+  gamesLoading: boolean;
   gameCategories: GameCategory[];
   leaderboard: LeaderboardItem[];
   selectedCategory: string;
@@ -42,6 +43,7 @@ export function AppShell() {
   useDocumentTitle();
 
   const [games, setGames] = useState<Game[]>([]);
+  const [gamesLoading, setGamesLoading] = useState(true);
   const [gameCategories, setGameCategories] = useState<GameCategory[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -67,6 +69,8 @@ export function AppShell() {
       setLeaderboard(lbData || []);
     } catch (err) {
       console.warn('Lỗi khi tải dữ liệu khởi tạo:', err);
+    } finally {
+      setGamesLoading(false);
     }
   }, []);
 
@@ -93,6 +97,7 @@ export function AppShell() {
   const value = useMemo(
     () => ({
       games,
+      gamesLoading,
       gameCategories,
       leaderboard,
       selectedCategory,
@@ -106,6 +111,7 @@ export function AppShell() {
     }),
     [
       games,
+      gamesLoading,
       gameCategories,
       leaderboard,
       selectedCategory,
