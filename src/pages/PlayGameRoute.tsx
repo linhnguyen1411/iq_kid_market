@@ -20,7 +20,16 @@ export default function PlayGameRoute() {
     () => games.find((g) => g.id === gameId) || null,
     [games, gameId],
   );
-  const game = gameFromList || fetched;
+
+  // Nếu gameFromList đã có sẵn levels thật (có ít nhất 1 câu hỏi)
+  const hasFullLevels = Boolean(
+    gameFromList?.levels &&
+    gameFromList.levels.length > 0 &&
+    gameFromList.levels[0]?.questions?.length
+  );
+
+  // Ưu tiên bản fetched (tải đầy đủ levels/questions từ /api/games/:id)
+  const game = fetched || (hasFullLevels ? gameFromList : null);
   const levelNum = Math.max(1, parseInt(search.get('man') || '1', 10) || 1);
 
   useEffect(() => {
@@ -29,35 +38,54 @@ export default function PlayGameRoute() {
   }, [outlet]);
 
   useEffect(() => {
-    if (!gameId || gameFromList) return;
+    if (!gameId) return;
+    if (hasFullLevels && gameFromList) {
+      setFetched(gameFromList);
+      return;
+    }
+
     let cancelled = false;
     setLoading(true);
     api.games.getGameById(gameId)
-      .then((g) => { if (!cancelled) setFetched(g); })
-      .catch(() => { if (!cancelled) setFetched(null); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [gameId, gameFromList]);
+      .then((g) => {
+        if (!cancelled) setFetched(g);
+      })
+      .catch((err) => {
+        console.error('Lỗi khi tải chi tiết màn chơi:', err);
+        if (!cancelled) setFetched(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [gameId, hasFullLevels, gameFromList]);
 
   if (!gameId) return <Navigate to={paths.marketplace} replace />;
-  if (gameId === 'g_scratch_studio' || game?.category === 'scratch') {
+  if (gameId === 'g_scratch_studio' || game?.category === 'scratch' || gameFromList?.category === 'scratch') {
     return <Navigate to={paths.scratch} replace />;
   }
 
-  if (loading && !game) {
+  if (loading || (!game && !fetched)) {
     return (
-      <div className="py-16 text-center text-sm text-slate-400 font-bold">Đang tải màn chơi…</div>
+      <div className="py-24 text-center max-w-sm mx-auto px-4">
+        <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+        <p className="text-sm text-slate-600 font-bold">Đang nạp các thử thách trí tuệ…</p>
+        <p className="text-xs text-slate-400 mt-1">Hệ thống đang chuẩn bị màn chơi phù hợp cho bạn nhỏ.</p>
+      </div>
     );
   }
 
   if (!game) {
     return (
-      <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-        <p className="text-sm text-slate-500 mb-4">Không tìm thấy game <code>{gameId}</code>.</p>
+      <div className="mx-auto max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm my-12">
+        <p className="text-sm text-slate-500 mb-4">Không tìm thấy hoặc không tải được game <code>{gameId}</code>.</p>
         <button
           type="button"
           onClick={() => navigate(paths.marketplace)}
-          className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white"
+          className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white cursor-pointer"
         >
           Về chợ game
         </button>
