@@ -107,21 +107,18 @@ export default function StageToolbar({
         </div>
 
         {/* Khối Phải: Map Mode, Nút Đổi Map Random, Grid, Reset */}
-        {/* Khối Phải: Chế độ Xem (Phông Nền Pixel / Lưới Tọa Độ / Bản Đồ 2D), Random Map, Reset */}
+        {/* Khối Phải: Chế độ Sân Khấu (Phông Nền Pixel / Bản Đồ 2D), Nút Bật/Tắt Lưới Tọa Độ, Reset */}
         <div className="flex items-center gap-1.5 flex-wrap">
-          {/* ── 3 Chế độ Xem Rõ Ràng: Phông Nền Pixel (Ẩn lưới) / Lưới Tọa Độ / Bản Đồ 2D RPG ── */}
+          {/* ── Chế độ Sân Khấu: Phông Nền Pixel / Bản Đồ 2D RPG ── */}
           <div className="flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-xl p-0.5">
             {onMapModeChange && (
               <>
-                {/* 1. Kiểu xem trên Phông Nền Pixel (Lưới ẩn xuống hoàn toàn) */}
+                {/* 1. Kiểu xem trên Phông Nền Pixel */}
                 <button
-                  onClick={() => {
-                    onMapModeChange('backdrop');
-                    if (showGrid && onToggleGrid) onToggleGrid();
-                  }}
-                  title="Kiểu xem trên Phông Nền Pixel (Ẩn lưới tọa độ, hiển thị 100% hình nền sắc nét)"
+                  onClick={() => onMapModeChange('backdrop')}
+                  title="Kiểu xem Phông Nền Pixel (Hiển thị hình nền sắc nét)"
                   className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                    (mapMode === 'backdrop' || mapMode === 'empty') && !showGrid
+                    mapMode === 'backdrop' || mapMode === 'empty'
                       ? 'bg-indigo-600 text-white shadow ring-1 ring-indigo-400'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
@@ -130,24 +127,7 @@ export default function StageToolbar({
                   <span>Phông Nền</span>
                 </button>
 
-                {/* 2. Kiểu xem Lưới Tọa Độ Scratch X-Y */}
-                <button
-                  onClick={() => {
-                    onMapModeChange('backdrop');
-                    if (!showGrid && onToggleGrid) onToggleGrid();
-                  }}
-                  title="Kiểu xem Lưới Tọa Độ Scratch (Hiển thị hệ trục X: -240..240, Y: -180..180)"
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                    (mapMode === 'backdrop' || mapMode === 'empty') && showGrid
-                      ? 'bg-blue-600 text-white shadow ring-1 ring-blue-400'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <Grid className="w-3.5 h-3.5" />
-                  <span>Lưới Tọa Độ</span>
-                </button>
-
-                {/* 3. Kiểu xem Bản Đồ 2D RPG */}
+                {/* 2. Kiểu xem Bản Đồ 2D RPG */}
                 <button
                   onClick={() => onMapModeChange('natural')}
                   title="Kiểu xem Bản Đồ 2D RPG (Địa hình ô gạch & chướng ngại vật)"
@@ -177,6 +157,35 @@ export default function StageToolbar({
               </div>
             )}
           </div>
+
+          {/* ── Nút Bật/Tắt Lưới Tọa Độ (Độc lập, bấm trực tiếp để bật/tắt) ── */}
+          {onToggleGrid && (
+            <button
+              onClick={onToggleGrid}
+              title={
+                showGrid
+                  ? 'Đang BẬT Lưới Tọa Độ - Bấm để TẮT'
+                  : 'Đang TẮT Lưới Tọa Độ - Bấm để BẬT (Trục X: -240..240, Y: -180..180)'
+              }
+              className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1.5 border shadow-xs ${
+                showGrid
+                  ? 'bg-blue-600 border-blue-400 text-white shadow-md ring-1 ring-blue-400'
+                  : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-600'
+              }`}
+            >
+              <Grid className="w-3.5 h-3.5" />
+              <span>Lưới Tọa Độ</span>
+              <span
+                className={`text-[9px] px-1 py-0.5 rounded font-extrabold leading-none ${
+                  showGrid
+                    ? 'bg-blue-800 text-white'
+                    : 'bg-slate-800 text-slate-400'
+                }`}
+              >
+                {showGrid ? 'BẬT' : 'TẮT'}
+              </span>
+            </button>
+          )}
 
           {/* Nhóm nút điều khiển: Reset Camera (chỉ cho RPG map) & Reset Vị Trí */}
           <div className="flex items-center gap-1 bg-slate-900/90 border border-slate-800 rounded-xl p-1">

@@ -86,9 +86,17 @@ export default function ScratchStudioEngine({
   const [decorations, setDecorations] = useState<ObstacleItem[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [celebrateTrigger, setCelebrateTrigger] = useState<number>(0);
+  const [collisionTrigger, setCollisionTrigger] = useState<number>(0);
+  const hasCollisionRef = useRef<boolean>(false);
 
   const triggerCelebrate = useCallback(() => {
     setCelebrateTrigger(Date.now());
+  }, []);
+
+  const triggerCollision = useCallback(() => {
+    hasCollisionRef.current = true;
+    setCollisionTrigger(Date.now());
+    setCelebrateTrigger(0);
   }, []);
 
   const presetIndexRef = useRef<number>(presetIndex);
@@ -657,10 +665,16 @@ export default function ScratchStudioEngine({
     setStatusMessage('Đã dừng kịch bản.');
   };
 
-  // Đặt lại vị trí Chú Khỉ về ban đầu
+  // Đặt lại vị trí Chú Khỉ về ban đầu và reset toàn bộ trạng thái
   const handleResetStage = () => {
     handleStop();
     setSprite(INITIAL_SPRITE_STATE);
+    currentSpriteRef.current = { ...INITIAL_SPRITE_STATE };
+    setCelebrateTrigger(0);
+    setCollisionTrigger(0);
+    hasCollisionRef.current = false;
+    setToastMessage(null);
+    variablesRef.current = {};
     telemetryRef.current = {
       has_run: false,
       final_state: INITIAL_SPRITE_STATE,
@@ -671,7 +685,11 @@ export default function ScratchStudioEngine({
         sounds_played: [],
       },
     };
-    setStatusMessage('Đã đưa Chú Khỉ về tâm sân khấu (0, 0).');
+    if (workspaceRef.current) {
+      workspaceRef.current.highlightBlock(null);
+    }
+    playSynthSound('click');
+    setStatusMessage('Đã đặt lại tất cả và đưa Chú Khỉ về vị trí ban đầu (0, 0).');
   };
 
   // Kéo thả thay đổi vị trí xuất phát tùy ý của Chú Khỉ
@@ -749,70 +767,60 @@ export default function ScratchStudioEngine({
         const steps = Number(curr.getFieldValue('STEPS')) || 10;
         telemetryRef.current.actions.total_steps += Math.abs(steps);
 
-        const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
-        const absSteps = Math.abs(steps);
-        const sign = Math.sign(steps) || 1;
         const rad = (currentSpriteRef.current.direction * Math.PI) / 180;
-        const unitDx = sign * Math.sin(rad);
-        const unitDy = sign * Math.cos(rad);
-        const SUB_STEPS = 6;
-        const subFrameDelay = 10;
+        // Scratch chuẩn: 0° là Lên (Y+), 90° là Phải (X+), 180° là Xuống (Y-), 270° là Trái (X-)
+        // Cho phép di chuyển chéo mượt mà theo mọi góc độ (30°, 45°, 60°, 135°, v.v.)
+        const dxTotal = steps * Math.sin(rad);
+        const dyTotal = steps * Math.cos(rad);
 
-        for (let s = 0; s < absSteps; s++) {
+        const startX = currentSpriteRef.current.x;
+        const startY = currentSpriteRef.current.y;
+        const targetX = Number((startX + dxTotal).toFixed(2));
+        const targetY = Number((startY + dyTotal).toFixed(2));
+
+        const dist = Math.hypot(dxTotal, dyTotal);
+        // Tốc độ di chuyển nhịp nhàng, êm ái (~130ms / bước): 6 frames cho mỗi bước đơn vị, mỗi frame 22ms
+        const subSteps = Math.max(8, Math.round(dist * 6));
+        const frameDelay = 22;
+
+        for (let i = 1; i <= subSteps; i++) {
           if (isCancelledRef.current) break;
+          const progress = i / subSteps;
+          const isLast = i === subSteps;
 
-          const startX = currentSpriteRef.current.x;
-          const startY = currentSpriteRef.current.y;
-          const targetStepX = Math.round(startX + unitDx);
-          const targetStepY = Math.round(startY + unitDy);
+          const nextX = isLast ? targetX : Number((startX + dxTotal * progress).toFixed(2));
+          const nextY = isLast ? targetY : Number((startY + dyTotal * progress).toFixed(2));
 
-          if (!isBackdrop) {
-            const colCheck = checkTileCollision(
-              targetStepX,
-              targetStepY,
-              mapModeRef.current,
-              decorationsRef.current,
-              MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
-            );
+          // Kiểm tra va chạm (chướng ngại vật & ranh giới)
+          const colCheck = checkTileCollision(
+            nextX,
+            nextY,
+            mapModeRef.current,
+            decorationsRef.current,
+            MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+          );
 
-            if (colCheck.blocked) {
-              playSynthSound('incorrect');
-              triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
-              break;
-            }
+          if (colCheck.blocked) {
+            triggerCollision();
+            playSynthSound('incorrect');
+            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
+            break;
           }
 
-          for (let sub = 1; sub <= SUB_STEPS; sub++) {
-            if (isCancelledRef.current) break;
-            const progress = sub / SUB_STEPS;
-            const isLastSub = sub === SUB_STEPS;
+          currentSpriteRef.current.x = nextX;
+          currentSpriteRef.current.y = nextY;
+          setSprite((prev) => ({
+            ...prev,
+            x: nextX,
+            y: nextY,
+          }));
 
-            const nextX = isLastSub
-              ? targetStepX
-              : Number((startX + (targetStepX - startX) * progress).toFixed(2));
-            const nextY = isLastSub
-              ? targetStepY
-              : Number((startY + (targetStepY - startY) * progress).toFixed(2));
-
-            const clampedX = Math.max(-22, Math.min(22, nextX));
-            const clampedY = Math.max(-17, Math.min(17, nextY));
-
-            currentSpriteRef.current.x = clampedX;
-            currentSpriteRef.current.y = clampedY;
-
-            setSprite((prev) => ({
-              ...prev,
-              x: clampedX,
-              y: clampedY,
-            }));
-
-            const cont = await waitMs(subFrameDelay);
-            if (!cont) break;
-          }
-
-          if (s % 3 === 0 || s === absSteps - 1) {
+          if (i % 6 === 0 || isLast) {
             playSynthSound('click');
           }
+
+          const cont = await waitMs(frameDelay);
+          if (!cont) break;
         }
       } else if (type === 'scratch_turn_right') {
         const deg = Number(curr.getFieldValue('DEGREES')) || 15;
@@ -835,17 +843,27 @@ export default function ScratchStudioEngine({
         const cont = await waitMs(100);
         if (!cont) break;
       } else if (type === 'scratch_goto_xy') {
-        const rawTargetX = Number(curr.getFieldValue('X')) || 0;
-        const rawTargetY = Number(curr.getFieldValue('Y')) || 0;
-        const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
-        const targetX = Math.max(-22, Math.min(22, rawTargetX));
-        const targetY = Math.max(-17, Math.min(17, rawTargetY));
+        const targetX = Number(curr.getFieldValue('X')) || 0;
+        const targetY = Number(curr.getFieldValue('Y')) || 0;
 
         const startX = currentSpriteRef.current.x;
         const startY = currentSpriteRef.current.y;
         const dist = Math.hypot(targetX - startX, targetY - startY);
 
         if (dist < 0.2) {
+          const colCheck = checkTileCollision(
+            targetX,
+            targetY,
+            mapModeRef.current,
+            decorationsRef.current,
+            MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+          );
+          if (colCheck.blocked) {
+            triggerCollision();
+            playSynthSound('incorrect');
+            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'ranh giới'} rồi!`);
+            break;
+          }
           currentSpriteRef.current.x = targetX;
           currentSpriteRef.current.y = targetY;
           setSprite((prev) => ({ ...prev, x: targetX, y: targetY }));
@@ -861,19 +879,18 @@ export default function ScratchStudioEngine({
             const curX = isLast ? targetX : Number((startX + (targetX - startX) * t).toFixed(2));
             const curY = isLast ? targetY : Number((startY + (targetY - startY) * t).toFixed(2));
 
-            if (!isBackdrop) {
-              const colCheck = checkTileCollision(
-                curX,
-                curY,
-                mapModeRef.current,
-                decorationsRef.current,
-                MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
-              );
-              if (colCheck.blocked) {
-                playSynthSound('incorrect');
-                triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
-                break;
-              }
+            const colCheck = checkTileCollision(
+              curX,
+              curY,
+              mapModeRef.current,
+              decorationsRef.current,
+              MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+            );
+            if (colCheck.blocked) {
+              triggerCollision();
+              playSynthSound('incorrect');
+              triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'ranh giới'} rồi!`);
+              break;
             }
 
             currentSpriteRef.current.x = curX;
@@ -893,33 +910,31 @@ export default function ScratchStudioEngine({
       } else if (type === 'scratch_change_x_by') {
         const dx = Number(curr.getFieldValue('DX')) || 1;
         telemetryRef.current.actions.total_steps += Math.abs(dx);
-        const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
 
         const absDx = Math.abs(dx);
         const sign = Math.sign(dx) || 1;
         const SUB_STEPS = 6;
-        const subFrameDelay = 10;
+        const subFrameDelay = 20;
 
         for (let s = 0; s < absDx; s++) {
           if (isCancelledRef.current) break;
 
           const startX = currentSpriteRef.current.x;
-          const targetStepX = Math.round(startX + sign);
+          const targetStepX = Number((startX + sign).toFixed(2));
           const curY = currentSpriteRef.current.y;
 
-          if (!isBackdrop) {
-            const colCheck = checkTileCollision(
-              targetStepX,
-              curY,
-              mapModeRef.current,
-              decorationsRef.current,
-              MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
-            );
-            if (colCheck.blocked) {
-              playSynthSound('incorrect');
-              triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
-              break;
-            }
+          const colCheck = checkTileCollision(
+            targetStepX,
+            curY,
+            mapModeRef.current,
+            decorationsRef.current,
+            MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+          );
+          if (colCheck.blocked) {
+            triggerCollision();
+            playSynthSound('incorrect');
+            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
+            break;
           }
 
           for (let sub = 1; sub <= SUB_STEPS; sub++) {
@@ -929,12 +944,11 @@ export default function ScratchStudioEngine({
             const nextX = isLastSub
               ? targetStepX
               : Number((startX + (targetStepX - startX) * progress).toFixed(2));
-            const clampedX = Math.max(-22, Math.min(22, nextX));
 
-            currentSpriteRef.current.x = clampedX;
+            currentSpriteRef.current.x = nextX;
             setSprite((prev) => ({
               ...prev,
-              x: clampedX,
+              x: nextX,
             }));
             const cont = await waitMs(subFrameDelay);
             if (!cont) break;
@@ -947,33 +961,31 @@ export default function ScratchStudioEngine({
       } else if (type === 'scratch_change_y_by') {
         const dy = Number(curr.getFieldValue('DY')) || 1;
         telemetryRef.current.actions.total_steps += Math.abs(dy);
-        const isBackdrop = mapModeRef.current === 'backdrop' || mapModeRef.current === 'empty';
 
         const absDy = Math.abs(dy);
         const sign = Math.sign(dy) || 1;
         const SUB_STEPS = 6;
-        const subFrameDelay = 10;
+        const subFrameDelay = 20;
 
         for (let s = 0; s < absDy; s++) {
           if (isCancelledRef.current) break;
 
           const curX = currentSpriteRef.current.x;
           const startY = currentSpriteRef.current.y;
-          const targetStepY = Math.round(startY + sign);
+          const targetStepY = Number((startY + sign).toFixed(2));
 
-          if (!isBackdrop) {
-            const colCheck = checkTileCollision(
-              curX,
-              targetStepY,
-              mapModeRef.current,
-              decorationsRef.current,
-              MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
-            );
-            if (colCheck.blocked) {
-              playSynthSound('incorrect');
-              triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'vật cản'} rồi!`);
-              break;
-            }
+          const colCheck = checkTileCollision(
+            curX,
+            targetStepY,
+            mapModeRef.current,
+            decorationsRef.current,
+            MAP_PRESETS[presetIndexRef.current]?.layout || MAP_PRESETS[0].layout
+          );
+          if (colCheck.blocked) {
+            triggerCollision();
+            playSynthSound('incorrect');
+            triggerCollisionToast(`Oái! Đập trúng ${colCheck.obstacleName || 'ranh giới'} rồi!`);
+            break;
           }
 
           for (let sub = 1; sub <= SUB_STEPS; sub++) {
@@ -983,12 +995,11 @@ export default function ScratchStudioEngine({
             const nextY = isLastSub
               ? targetStepY
               : Number((startY + (targetStepY - startY) * progress).toFixed(2));
-            const clampedY = Math.max(-17, Math.min(17, nextY));
 
-            currentSpriteRef.current.y = clampedY;
+            currentSpriteRef.current.y = nextY;
             setSprite((prev) => ({
               ...prev,
-              y: clampedY,
+              y: nextY,
             }));
             const cont = await waitMs(subFrameDelay);
             if (!cont) break;
@@ -1221,7 +1232,9 @@ export default function ScratchStudioEngine({
     isCancelledRef.current = false;
     isRunningRef.current = true;
     setIsRunning(true);
+    hasCollisionRef.current = false;
     setCelebrateTrigger(0);
+    setCollisionTrigger(0);
     // Đánh dấu đã chạy kịch bản
     telemetryRef.current.has_run = true;
     setStatusMessage('Đang thực thi kịch bản Scratch...');
@@ -1233,9 +1246,17 @@ export default function ScratchStudioEngine({
         flagBlocks.map((fb) => executeBlockChain(fb.getNextBlock()))
       );
       if (!isCancelledRef.current) {
-        setStatusMessage('Hoàn thành kịch bản xuất sắc!');
-        playSynthSound('victory');
-        triggerCelebrate();
+        if (hasCollisionRef.current) {
+          // Va chạm: chuyển sang khóc, KHÔNG ăn mừng
+          setStatusMessage('Oái! Chú Khỉ đã va chạm vật cản!');
+          monkeySpeak('Oái! Mình bị đụng vật cản rồi, bạn giúp mình sửa lại lệnh nhé! 🥺', 3500, 'error');
+        } else {
+          // Thành công: Ăn mừng và nói chúc mừng
+          setStatusMessage('Hoàn thành kịch bản xuất sắc!');
+          playSynthSound('victory');
+          triggerCelebrate();
+          monkeySpeak('Chúc mừng bạn đã hoàn thành kịch bản xuất sắc! 🎉', 3500, 'say');
+        }
       }
     } catch (err) {
       console.error('[ScratchStudio] Lỗi khi chạy kịch bản:', err);
@@ -1268,7 +1289,9 @@ export default function ScratchStudioEngine({
       isCancelledRef.current = false;
       isRunningRef.current = true;
       setIsRunning(true);
+      hasCollisionRef.current = false;
       setCelebrateTrigger(0);
+      setCollisionTrigger(0);
       playSynthSound('powerup');
 
       try {
@@ -1276,8 +1299,13 @@ export default function ScratchStudioEngine({
           spriteClickedBlocks.map((b) => executeBlockChain(b.getNextBlock()))
         );
         if (!isCancelledRef.current) {
-          playSynthSound('victory');
-          triggerCelebrate();
+          if (hasCollisionRef.current) {
+            monkeySpeak('Oái! Mình bị đụng vật cản rồi! 🥺', 3000, 'error');
+          } else {
+            playSynthSound('victory');
+            triggerCelebrate();
+            monkeySpeak('Chúc mừng bạn đã hoàn thành xuất sắc! 🎉', 3000, 'say');
+          }
         }
       } finally {
         setIsRunning(false);
@@ -1380,6 +1408,7 @@ export default function ScratchStudioEngine({
 
     playSynthSound('victory');
     triggerCelebrate();
+    monkeySpeak('Chúc mừng bạn đã hoàn thành xuất sắc! 🎉', 3500, 'say');
     if (onLessonComplete) {
       onLessonComplete(richPayload);
     }
@@ -1799,6 +1828,11 @@ export default function ScratchStudioEngine({
             decorations={decorations}
             toastMessage={toastMessage}
             triggerCelebrate={celebrateTrigger}
+            triggerCollision={collisionTrigger}
+            onCelebrate={() => {
+              triggerCelebrate();
+              monkeySpeak('Chúc mừng bạn đã hoàn thành xuất sắc! 🎉', 3500, 'say');
+            }}
           />
 
           {/* Hướng dẫn nhanh cho bé */}
