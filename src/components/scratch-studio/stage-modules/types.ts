@@ -69,4 +69,5 @@ export interface ScratchStageProps {
   toastMessage?: string | null;
   triggerCelebrate?: number;
   triggerCollision?: number;
+  compact?: boolean;
 }

@@ -74,6 +74,7 @@ export default function ScratchStage({
   toastMessage,
   triggerCelebrate,
   triggerCollision,
+  compact = false,
 }: ScratchStageProps) {
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -626,7 +627,9 @@ export default function ScratchStage({
   }, [spawnWorldX, spawnWorldY, onSpritePositionChange]);
 
   return (
-    <div className="flex flex-col bg-[#111827] rounded-3xl p-3 md:p-4 border border-slate-800 shadow-2xl text-white">
+    <div className={`flex flex-col bg-[#111827] border border-slate-800 shadow-2xl text-white ${
+      compact ? 'p-1.5 sm:p-2 rounded-2xl w-full h-full justify-between' : 'p-3 md:p-4 rounded-3xl'
+    }`}>
       {/* 1. Header Toolbar */}
       <StageToolbar
         isRunning={isRunning}
@@ -645,12 +648,13 @@ export default function ScratchStage({
         onToggleGrid={onToggleGrid}
         onReset={handleResetAll}
         onResetCamera={handleResetCamera}
+        compact={compact}
       />
 
-      {/* 2. Sân Khấu Render Chuẩn 15x11 tiles (Tỉ lệ chuẩn 4:3, Pixel Perfect) */}
+      {/* 2. Sân Khấu Render Chuẩn 15x11 tiles (Cố định chuẩn tỷ lệ 4:3 không bao giờ bị bẹp) */}
       <div
         ref={stageContainerRef}
-        className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border-2 border-slate-700/80 shadow-inner select-none bg-slate-950"
+        className="relative w-full aspect-[4/3] rounded-xl overflow-hidden border-2 border-slate-700/80 shadow-inner select-none bg-slate-950 mx-auto shrink-0"
         style={{ cursor: isPanning ? 'grabbing' : isDraggingSprite ? 'grabbing' : 'default' }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -716,11 +720,13 @@ export default function ScratchStage({
       </div>
 
       {/* 3. Footer Status Bar */}
-      <StageFooter
-        sprite={sprite}
-        gridXUnit={gridXUnit}
-        gridYUnit={gridYUnit}
-      />
+      {!compact && (
+        <StageFooter
+          sprite={sprite}
+          gridXUnit={gridXUnit}
+          gridYUnit={gridYUnit}
+        />
+      )}
     </div>
   );
 }

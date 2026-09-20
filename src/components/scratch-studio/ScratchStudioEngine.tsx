@@ -4,7 +4,7 @@ import {
   Play, Square, RotateCcw, Award, Sparkles, ArrowLeft, 
   Layers, Code2, Download, Upload, CheckCircle2, Flag, 
   HelpCircle, Trash2, Maximize2, Save, Copy, ChevronDown,
-  Check, Loader2, FileDown, FolderOpen, FileCode2
+  Check, Loader2, FileDown, FolderOpen, FileCode2, MoreVertical
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import ScratchStage, { 
@@ -48,6 +48,7 @@ export interface ScratchStudioEngineProps {
   onBack?: () => void;
   isSandboxMode?: boolean;
   initialProjectId?: string | null;
+  initialProjectData?: any;
   onProjectChange?: (project: ScratchProject) => void;
 }
 
@@ -66,17 +67,25 @@ export default function ScratchStudioEngine({
   onBack,
   isSandboxMode = false,
   initialProjectId = null,
+  initialProjectData = null,
   onProjectChange,
 }: ScratchStudioEngineProps) {
   const blocklyDivRef = useRef<HTMLDivElement | null>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
 
-  const [sprite, setSprite] = useState<SpriteState>(INITIAL_SPRITE_STATE);
+  const [sprite, setSprite] = useState<SpriteState>(() => {
+    if (initialProjectData?.sprite) {
+      return { ...INITIAL_SPRITE_STATE, ...initialProjectData.sprite };
+    }
+    return INITIAL_SPRITE_STATE;
+  });
   const [isRunning, setIsRunning] = useState(false);
   const [showGrid, setShowGrid] = useState(false);
   const [activeTab, setActiveTab] = useState<'code' | 'guide'>('code');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [mobileStudioTab, setMobileStudioTab] = useState<'workspace' | 'stage'>('workspace');
+  const [mobileViewMode, setMobileViewMode] = useState<'split' | 'code' | 'stage'>('split');
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
+  const workspaceContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Stardew Map Mode, Preset, Stage Selection & Collision Toast State
   const [selectedStageId, setSelectedStageId] = useState<string>('stage-skyday');
@@ -337,28 +346,36 @@ export default function ScratchStudioEngine({
     }, 800);
   };
 
-  const handleSwitchMobileTab = (tab: 'workspace' | 'stage') => {
-    setMobileStudioTab(tab);
-    if (tab === 'workspace') {
-      setTimeout(() => {
-        if (workspaceRef.current) {
-          Blockly.svgResize(workspaceRef.current);
-        }
-      }, 100);
-    }
+  const handleSwitchMobileViewMode = (mode: 'split' | 'code' | 'stage') => {
+    setMobileViewMode(mode);
+    setTimeout(() => {
+      if (workspaceRef.current) {
+        Blockly.svgResize(workspaceRef.current);
+      }
+      if (mode === 'code') {
+        workspaceContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } else if (mode === 'stage') {
+        stageContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }, 120);
   };
 
   // Trạng thái Quản lý Dự Án & Tự Động Lưu (Phase 6)
   const [projectId, setProjectId] = useState<string | null>(initialProjectId || null);
-  const [projectTitle, setProjectTitle] = useState<string>('Dự Án Scratch Của Bé');
+  const [projectTitle, setProjectTitle] = useState<string>(
+    initialProjectData?.title || 'Dự Án Scratch Của Bé'
+  );
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'unsaved'>('idle');
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const statusMessageTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const currentProjectIdRef = useRef<string | null>(initialProjectId || null);
   const projectTitleRef = useRef<string>(projectTitle);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingXmlRef = useRef<string | null>(null);
 
   // Đồng bộ refs
   useEffect(() => {
@@ -500,9 +517,28 @@ export default function ScratchStudioEngine({
     }, 3000);
   }, [handleSaveProject, lesson]);
 
-  // Nạp dự án khi có initialProjectId
+  // Đồng bộ initialProjectData khi được truyền vào
   useEffect(() => {
-    if (!initialProjectId) return;
+    if (!initialProjectData) return;
+    if (initialProjectData.title) {
+      setProjectTitle(initialProjectData.title);
+      projectTitleRef.current = initialProjectData.title;
+    }
+    if (initialProjectData.sprite) {
+      setSprite((prev) => ({ ...prev, ...initialProjectData.sprite }));
+    }
+    if (initialProjectData.blocklyXml) {
+      if (workspaceRef.current) {
+        loadWorkspaceXml(initialProjectData.blocklyXml);
+      } else {
+        pendingXmlRef.current = initialProjectData.blocklyXml;
+      }
+    }
+  }, [initialProjectData, loadWorkspaceXml]);
+
+  // Nạp dự án khi có initialProjectId (chỉ khi chưa có initialProjectData)
+  useEffect(() => {
+    if (!initialProjectId || initialProjectData) return;
     api.scratch.getProject(initialProjectId).then((proj) => {
       setProjectId(proj.id);
       currentProjectIdRef.current = proj.id;
@@ -516,13 +552,17 @@ export default function ScratchStudioEngine({
         setSprite(pData.sprite);
       }
       if (pData?.blocklyXml) {
-        loadWorkspaceXml(pData.blocklyXml);
+        if (workspaceRef.current) {
+          loadWorkspaceXml(pData.blocklyXml);
+        } else {
+          pendingXmlRef.current = pData.blocklyXml;
+        }
       }
       setSaveStatus('saved');
     }).catch((err) => {
       console.error('[ScratchStudio] Lỗi tải dự án ban đầu:', err);
     });
-  }, [initialProjectId, loadWorkspaceXml]);
+  }, [initialProjectId, initialProjectData, loadWorkspaceXml]);
 
   // Khởi tạo Blockly Workspace
   useEffect(() => {
@@ -571,9 +611,14 @@ export default function ScratchStudioEngine({
 
       workspaceRef.current = ws;
 
-      // Nạp kịch bản mẫu ban đầu
+      // Nạp kịch bản mẫu ban đầu hoặc pending XML từ initialProjectData/initialProjectId
       let starterXml = STARTER_FLAG_SCRIPT_XML;
-      if (lesson?.start_scene_json) {
+      if (pendingXmlRef.current !== null) {
+        starterXml = pendingXmlRef.current;
+        pendingXmlRef.current = null;
+      } else if (initialProjectData?.blocklyXml) {
+        starterXml = initialProjectData.blocklyXml;
+      } else if (lesson?.start_scene_json) {
         try {
           const parsed = typeof lesson.start_scene_json === 'string' 
             ? JSON.parse(lesson.start_scene_json) 
@@ -584,13 +629,18 @@ export default function ScratchStudioEngine({
         } catch (e) {
           // fallback default starter
         }
+      } else if (initialProjectId) {
+        // Dự án đang được nạp từ API getProject, không nạp starterXml đè lên
+        starterXml = '';
       }
 
-      try {
-        const dom = Blockly.utils.xml.textToDom(starterXml);
-        Blockly.Xml.domToWorkspace(dom, ws);
-      } catch (err) {
-        console.warn('[ScratchStudio] Không thể nạp starter xml:', err);
+      if (starterXml) {
+        try {
+          const dom = Blockly.utils.xml.textToDom(starterXml);
+          Blockly.Xml.domToWorkspace(dom, ws);
+        } catch (err) {
+          console.warn('[ScratchStudio] Không thể nạp starter xml:', err);
+        }
       }
 
       // Đăng ký bộ lắng nghe thay đổi để tự động lưu (debounced autosave)
@@ -714,6 +764,10 @@ export default function ScratchStudioEngine({
         return next;
       });
       setStatusMessage(`📍 Điểm bắt đầu mới: X = ${x}, Y = ${y}`);
+      if (statusMessageTimerRef.current) clearTimeout(statusMessageTimerRef.current);
+      statusMessageTimerRef.current = setTimeout(() => {
+        setStatusMessage(null);
+      }, 2000);
     },
     []
   );
@@ -1240,6 +1294,12 @@ export default function ScratchStudioEngine({
     setStatusMessage('Đang thực thi kịch bản Scratch...');
     playSynthSound('powerup');
 
+    // Tự động chuyển sang chế độ hiển thị Sân Khấu (Split hoặc Stage) trên màn hình nhỏ khi bấm Chạy
+    const isSmallScreen = window.innerWidth < 1024;
+    if (isSmallScreen && mobileViewMode === 'code') {
+      handleSwitchMobileViewMode('split');
+    }
+
     try {
       // Chạy song song tất cả các nhánh có gắn cờ xanh
       await Promise.all(
@@ -1471,7 +1531,8 @@ export default function ScratchStudioEngine({
     if (!file) return;
 
     try {
-      if (file.name.endsWith('.sb3')) {
+      const fileNameLower = file.name.toLowerCase();
+      if (fileNameLower.endsWith('.sb3')) {
         const res = await api.scratch.importSb3(file, true);
         if (res.project) {
           if (res.project.title) {
@@ -1491,7 +1552,7 @@ export default function ScratchStudioEngine({
         }
         playSynthSound('victory');
         setStatusMessage('Đã nhập và mở file Scratch 3.0 (.sb3) thành công!');
-      } else if (file.name.endsWith('.json')) {
+      } else if (fileNameLower.endsWith('.json')) {
         const text = await file.text();
         const parsed = JSON.parse(text);
         if (parsed.title) {
@@ -1536,9 +1597,156 @@ export default function ScratchStudioEngine({
   };
 
   return (
-    <div className="flex flex-col gap-3.5 text-left w-full font-sans">
-      {/* 1. Thanh Tiêu Đề Điều Khiển & Quản Lý Dự Án Chuẩn Ảnh Mẫu */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 md:p-4 rounded-3xl border border-slate-200/90 shadow-sm">
+    <div className="flex flex-col text-left w-full font-sans max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:bg-slate-950 max-lg:h-[100dvh] max-lg:w-screen max-lg:overflow-hidden max-lg:p-1.5 max-lg:gap-1.5 lg:relative lg:h-auto lg:gap-3.5">
+      
+      {/* 1A. THANH HEADER MINI DÀNH CHO MOBILE & IPAD (Cố định ~42px, không cuộn) */}
+      <div className="max-lg:flex lg:hidden items-center justify-between gap-1.5 bg-slate-900/95 border border-slate-800 px-2.5 py-1.5 rounded-xl text-white shrink-0 shadow-md">
+        <div className="flex items-center gap-2 min-w-0">
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
+              title="Quay lại"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+          <span className="font-black text-xs text-slate-100 truncate max-w-[110px] sm:max-w-[200px]">
+            {lesson ? lesson.title : projectTitle}
+          </span>
+          {saveStatus === 'saving' && (
+            <Loader2 className="w-3 h-3 animate-spin text-amber-400 shrink-0" />
+          )}
+          {saveStatus === 'saved' && (
+            <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+          )}
+        </div>
+
+        {/* Cụm nút thao tác trực tiếp trên Mobile Header */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Nút Chạy Cờ Xanh */}
+          <button
+            onClick={handleRun}
+            disabled={isRunning}
+            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-black shadow-sm transition-all cursor-pointer ${
+              isRunning
+                ? 'bg-emerald-400 opacity-85 animate-pulse text-black ring-2 ring-emerald-300'
+                : 'bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-black'
+            }`}
+            title="Chạy kịch bản"
+          >
+            <Play className="w-3.5 h-3.5 fill-black text-black" />
+            <span>{isRunning ? 'Chạy' : 'Chạy'}</span>
+          </button>
+
+          {/* Nút Dừng */}
+          <button
+            onClick={handleStop}
+            className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition-all cursor-pointer active:scale-95 shadow-sm"
+            title="Dừng"
+          >
+            <Square className="w-3.5 h-3.5 fill-white" />
+          </button>
+
+          {/* Nút Đặt lại vị trí */}
+          {!lesson && (
+            <button
+              onClick={handleResetStage}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
+              title="Đặt lại vị trí"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {/* Nút Lưu nhanh */}
+          {!lesson && (
+            <button
+              onClick={() => handleSaveProject(false)}
+              disabled={saveStatus === 'saving'}
+              className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer shadow-sm"
+              title="Lưu dự án"
+            >
+              <Save className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {/* Nút Nộp Bài cho Lesson */}
+          {lesson && onLessonComplete && (
+            <button
+              onClick={handleExtractAndSubmit}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-300 hover:bg-teal-200 text-black font-black text-[11px] transition-all cursor-pointer shadow-sm"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-black" />
+              <span>Nộp</span>
+            </button>
+          )}
+
+          {/* Nút Menu Dropdown di động */}
+          <div className="relative">
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
+              title="Thêm thao tác"
+            >
+              <MoreVertical className="w-3.5 h-3.5" />
+            </button>
+
+            {isMobileMenuOpen && (
+              <div className="absolute right-0 top-full mt-1.5 w-44 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1.5 z-50 flex flex-col gap-1 text-xs">
+                <button
+                  onClick={() => {
+                    handleExportSb3();
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold"
+                >
+                  <Download className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Xuất file .sb3</span>
+                </button>
+                <button
+                  onClick={() => {
+                    handleExportJson();
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold"
+                >
+                  <FileCode2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Lưu file JSON</span>
+                </button>
+                <label className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer">
+                  <Upload className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Mở file .sb3 / .json</span>
+                  <input
+                    type="file"
+                    accept=".sb3,.json"
+                    onChange={(e) => {
+                      handleFileImport(e);
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="hidden"
+                  />
+                </label>
+                {!lesson && projectId && (
+                  <button
+                    onClick={() => {
+                      handleDuplicate();
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-purple-400" />
+                    <span>Nhân bản dự án</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 1B. THANH TIÊU ĐỀ ĐIỀU KHIỂN ĐẦY ĐỦ TRÊN DESKTOP (>= 1024px) */}
+      <div className="hidden lg:flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 md:p-4 rounded-3xl border border-slate-200/90 shadow-sm shrink-0">
         <div className="flex items-center gap-3">
           {onBack && (
             <button
@@ -1562,12 +1770,12 @@ export default function ScratchStudioEngine({
               {lesson ? (
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-base font-black text-slate-800">{lesson.title}</h2>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wide">
+                    <h2 className="text-base font-black text-slate-900">{lesson.title}</h2>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-black border border-amber-500 uppercase tracking-wide">
                       Bài Học Scratch
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 line-clamp-1">{lesson.content}</p>
+                  <p className="text-xs text-slate-700 font-medium line-clamp-1">{lesson.content}</p>
                 </div>
               ) : (
                 <div className="flex flex-col">
@@ -1581,28 +1789,28 @@ export default function ScratchStudioEngine({
                         triggerAutosave();
                       }}
                       placeholder="Đặt tên dự án Scratch..."
-                      className="font-black text-base md:text-lg text-slate-800 bg-transparent hover:bg-slate-50 focus:bg-slate-50 px-2 py-0.5 rounded-lg outline-none transition-all w-48 sm:w-64"
+                      className="font-black text-base md:text-lg text-slate-900 bg-transparent hover:bg-slate-50 focus:bg-slate-50 px-2 py-0.5 rounded-lg outline-none transition-all w-48 sm:w-64"
                     />
 
                     {saveStatus === 'saving' && (
-                      <span className="flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 animate-pulse">
-                        <Loader2 className="w-3 h-3 animate-spin text-amber-600" />
+                      <span className="flex items-center gap-1 text-[11px] font-black text-black bg-amber-300 px-2.5 py-1 rounded-full border border-amber-400 animate-pulse">
+                        <Loader2 className="w-3 h-3 animate-spin text-black" />
                         <span>Đang lưu...</span>
                       </span>
                     )}
                     {saveStatus === 'saved' && (
-                      <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200 shadow-2xs">
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className="flex items-center gap-1 text-[11px] font-black text-black bg-emerald-300 px-3 py-1 rounded-full border border-emerald-400 shadow-2xs">
+                        <Check className="w-3.5 h-3.5 text-black stroke-[3]" />
                         <span>Đã lưu {lastSavedTime ? `(${lastSavedTime})` : ''}</span>
                       </span>
                     )}
                     {saveStatus === 'unsaved' && (
-                      <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+                      <span className="flex items-center gap-1 text-[11px] font-bold text-slate-600">
                         Chưa lưu
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] font-medium text-slate-400 px-2">
+                  <span className="text-[11px] font-bold text-slate-600 px-2">
                     Tự động lưu sau 3s • Chuẩn MIT Scratch 3.0 (.sb3)
                   </span>
                 </div>
@@ -1611,9 +1819,8 @@ export default function ScratchStudioEngine({
           </div>
         </div>
 
-        {/* Cụm Nút Hành Động Bên Phải Chuẩn Mẫu */}
+        {/* Cụm Nút Hành Động Bên Phải Chuẩn Mẫu (Desktop) */}
         <div className="flex flex-wrap items-center gap-2 md:gap-2.5">
-          {/* Nút lưu thủ công */}
           {!lesson && (
             <button
               onClick={() => handleSaveProject(false)}
@@ -1626,7 +1833,6 @@ export default function ScratchStudioEngine({
             </button>
           )}
 
-          {/* Nút nhân bản */}
           {!lesson && projectId && (
             <button
               onClick={handleDuplicate}
@@ -1638,7 +1844,6 @@ export default function ScratchStudioEngine({
             </button>
           )}
 
-          {/* Nút xuất .sb3 */}
           <button
             onClick={handleExportSb3}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
@@ -1648,7 +1853,6 @@ export default function ScratchStudioEngine({
             <span className="hidden sm:inline">Xuất .sb3</span>
           </button>
 
-          {/* Nút xuất JSON */}
           <button
             onClick={handleExportJson}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
@@ -1658,7 +1862,6 @@ export default function ScratchStudioEngine({
             <span className="hidden sm:inline">Lưu JSON</span>
           </button>
 
-          {/* Nút nhập file */}
           <label
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
             title="Tải lên tệp .sb3 hoặc .json từ máy tính"
@@ -1673,22 +1876,20 @@ export default function ScratchStudioEngine({
             />
           </label>
 
-          {/* Nút chạy kịch bản chính */}
           <button
             onClick={handleRun}
             disabled={isRunning}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-extrabold text-xs shadow-md transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-black font-black text-xs shadow-md transition-all cursor-pointer ${
               isRunning
-                ? 'bg-emerald-600 opacity-80 animate-pulse'
-                : 'bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 active:scale-95'
+                ? 'bg-emerald-400 opacity-85 animate-pulse ring-2 ring-emerald-300'
+                : 'bg-gradient-to-r from-emerald-400 to-green-400 hover:from-emerald-300 hover:to-green-300 active:scale-95'
             }`}
             title="Kích hoạt khối 'Khi bấm cờ xanh'"
           >
-            <Play className="w-4 h-4 fill-white" />
+            <Play className="w-4 h-4 fill-black text-black" />
             <span>Chạy Cờ Xanh</span>
           </button>
 
-          {/* Nút dừng */}
           <button
             onClick={handleStop}
             className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 border border-rose-200 transition-all cursor-pointer shadow-2xs active:scale-95"
@@ -1697,18 +1898,16 @@ export default function ScratchStudioEngine({
             <Square className="w-4 h-4 fill-rose-600" />
           </button>
 
-          {/* Nút Nộp Bài nếu là Lesson */}
           {lesson && onLessonComplete && (
             <button
               onClick={handleExtractAndSubmit}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs transition-all shadow-sm cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-300 to-emerald-300 hover:from-teal-200 hover:to-emerald-200 text-black font-black text-xs transition-all shadow-sm cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4" />
+              <CheckCircle2 className="w-4 h-4 text-black" />
               <span>Nộp Bài (+{lesson.xp_reward || 100} XP)</span>
             </button>
           )}
 
-          {/* Nút Làm lại sân khấu */}
           {!lesson && (
             <button
               onClick={handleResetStage}
@@ -1722,81 +1921,143 @@ export default function ScratchStudioEngine({
         </div>
       </div>
 
-      {/* 2. Dải Thông Báo Toast Banner Tím Nhạt Chuẩn Mẫu */}
+      {/* 2. Dải Thông Báo Toast Nổi (Floating Toast) - Không đẩy layout */}
       {statusMessage && (
-        <div className="px-4 py-2.5 bg-indigo-50/90 border border-indigo-100 rounded-2xl text-xs font-bold text-indigo-950 flex items-center justify-between shadow-2xs">
-          <div className="flex items-center gap-2">
-            <Mascot pose="idea" size={24} />
-            <span>{statusMessage}</span>
-          </div>
+        <div className="fixed top-12 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 bg-amber-400 border-2 border-amber-500 rounded-xl text-xs font-black text-black flex items-center gap-2 shadow-xl max-w-[90vw]">
+          <Mascot pose="idea" size={18} />
+          <span className="truncate text-black font-black">{statusMessage}</span>
           <button
             onClick={() => setStatusMessage(null)}
-            className="text-indigo-400 hover:text-indigo-700 cursor-pointer font-bold text-sm"
+            className="text-black hover:text-slate-800 cursor-pointer font-black text-sm ml-1"
           >
             ×
           </button>
         </div>
       )}
 
-      {/* Mobile Segmented Switcher for Workspace vs Stage */}
-      <div className="lg:hidden flex items-center bg-white p-1 rounded-2xl border border-slate-200 shadow-2xs">
-        <button
-          type="button"
-          onClick={() => handleSwitchMobileTab('workspace')}
-          className={`flex-1 py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-            mobileStudioTab === 'workspace'
-              ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
+      {/* 3. KHUNG LÀM VIỆC CHÍNH: CỐ ĐỊNH 2 PHẦN TRÊN-DƯỚI TRÊN MOBILE/IPAD (KHÔNG SCROLL TRANG) */}
+      <div className="flex-1 min-h-0 w-full flex flex-col max-lg:overflow-hidden max-lg:gap-1.5 lg:grid lg:grid-cols-12 lg:gap-4 lg:items-start">
+        
+        {/* === PHẦN 1: SÂN KHẤU (Cố định tỷ lệ 4:3 chuẩn, không bị bóp méo trên Mobile/iPad) === */}
+        <div
+          ref={stageContainerRef}
+          className="order-1 lg:order-2 lg:col-span-5 xl:col-span-4 w-full flex flex-col shrink-0 max-lg:max-w-[330px] max-lg:sm:max-w-[400px] max-lg:mx-auto"
         >
-          <Code2 className="w-4 h-4" />
-          <span>Khối Lệnh (Code)</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => handleSwitchMobileTab('stage')}
-          className={`flex-1 py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-            mobileStudioTab === 'stage'
-              ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Play className="w-4 h-4" />
-          <span>Sân Khấu (Stage)</span>
-        </button>
-      </div>
+          <div className="w-full">
+            <ScratchStage
+              sprite={sprite}
+              isRunning={isRunning}
+              onRun={handleRun}
+              onStop={handleStop}
+              onReset={handleResetStage}
+              onSpriteClick={handleSpriteClick}
+              onSpritePositionChange={handleSpritePositionChange}
+              showGrid={showGrid}
+              onToggleGrid={() => setShowGrid(!showGrid)}
+              mapMode={mapMode}
+              onMapModeChange={handleMapModeChange}
+              presetIndex={presetIndex}
+              onSelectPreset={handleSelectPreset}
+              selectedStageId={selectedStageId}
+              selectedBackground={selectedBackground}
+              onSelectStage={handleSelectStage}
+              decorations={decorations}
+              toastMessage={toastMessage}
+              triggerCelebrate={celebrateTrigger}
+              triggerCollision={collisionTrigger}
+              compact={true}
+              onCelebrate={() => {
+                triggerCelebrate();
+                monkeySpeak('Chúc mừng bạn đã hoàn thành xuất sắc! 🎉', 3500, 'say');
+              }}
+            />
+          </div>
 
-      {/* 3. Khung Làm Việc Chính: Chia Cột Workspace (Trái) & Sân Khấu (Phải) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Cột Trái / Giữa: Blockly Workspace (7 hoặc 8 cột trên màn lớn) */}
-        <div className={`lg:col-span-7 xl:col-span-8 rounded-3xl border border-indigo-900/60 shadow-md overflow-hidden flex flex-col h-[540px] ${
-          mobileStudioTab === 'workspace' ? 'flex' : 'hidden lg:flex'
-        }`}
+          {/* Hướng dẫn nhanh cho bé: chỉ hiển thị trên Desktop để không chiếm chỗ trên mobile */}
+          <div className="hidden lg:block bg-white rounded-2xl p-4 border border-slate-200/80 text-xs text-slate-700 shadow-2xs">
+            <div className="flex items-center gap-2 font-black text-slate-900 mb-2">
+              <PixelIcon name="trophy-gold" size={18} />
+              <span>Bí kíp lập trình Scratch</span>
+            </div>
+            <ul className="list-disc list-inside space-y-1.5 text-slate-700 text-[11px] font-medium leading-relaxed">
+              <li>Mỗi kịch bản bắt đầu bằng khối <strong className="text-amber-600 font-black">khi bấm cờ xanh</strong></li>
+              <li>Thử nối khối <strong className="text-blue-600 font-black">di chuyển 10 bước</strong> và <strong className="text-purple-600 font-black">nói Xin chào</strong></li>
+              <li>Bấm vào hình Chú Khỉ trên Sân Khấu để tương tác trực tiếp!</li>
+              <li>Bật <strong className="text-indigo-600 font-black">Lưới X-Y</strong> để xem vị trí tọa độ của Chú Khỉ con.</li>
+            </ul>
+          </div>
+        </div>
+
+        {/* === PHẦN 2: VÙNG KHỐI LỆNH BLOCKLY (Nằm cố định ở DƯỚI trên Mobile/iPad, CỘT TRÁI trên Desktop) === */}
+        <div
+          ref={workspaceContainerRef}
+          className="order-2 lg:order-1 lg:col-span-7 xl:col-span-8 flex-1 min-h-0 w-full rounded-2xl lg:rounded-3xl border border-indigo-900/60 shadow-md overflow-hidden flex flex-col max-lg:h-full lg:h-[540px]"
           style={{
             background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%)',
           }}
         >
-          {/* Header Khu Vực Lập Trình Chuẩn Mẫu */}
+          {/* Header Khu Vực Lập Trình */}
           <div
-            className="flex items-center justify-between px-4 py-2.5 border-b text-xs font-bold"
+            className="flex items-center justify-between px-3 py-1.5 lg:px-4 lg:py-2 border-b text-xs font-bold shrink-0"
             style={{
               background: 'rgba(99,102,241,0.2)',
               borderColor: 'rgba(99,102,241,0.3)',
             }}
           >
-            <div className="flex items-center gap-2 text-indigo-200">
-              <Code2 className="w-4 h-4 text-indigo-400" />
-              <span className="font-extrabold tracking-wide">KHU VỰC LẬP TRÌNH</span>
+            <div className="flex items-center gap-2 text-white">
+              <Code2 className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-indigo-300" />
+              <span className="font-black tracking-wide text-[11px] lg:text-xs text-white">KHU VỰC LẬP TRÌNH</span>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="text-[10px] text-indigo-300/80 font-mono hidden sm:block">
-                Del = xóa • Snap = bật • Zoom = Ctrl+Scroll
+
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-indigo-200 font-mono font-bold hidden md:block">
+                Del = xóa • Snap = bật
               </span>
+
+              {/* Nút Phóng to / Thu nhỏ khối lệnh trực tiếp cảm ứng */}
+              <div className="flex items-center bg-indigo-950/90 rounded-lg p-0.5 border border-indigo-500/40 shadow-xs gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (workspaceRef.current) {
+                      workspaceRef.current.zoomCenter(1);
+                    }
+                  }}
+                  className="px-2 py-0.5 text-xs font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded"
+                  title="Phóng to khối lệnh (+)"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (workspaceRef.current) {
+                      workspaceRef.current.zoomCenter(-1);
+                    }
+                  }}
+                  className="px-2 py-0.5 text-xs font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded"
+                  title="Thu nhỏ khối lệnh (-)"
+                >
+                  -
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (workspaceRef.current) {
+                      workspaceRef.current.zoomReset();
+                    }
+                  }}
+                  className="px-1.5 py-0.5 text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded"
+                  title="Căn vừa màn hình 100%"
+                >
+                  100%
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Container chứa Blockly SVG */}
-          <div className="relative w-full flex-1 min-h-[480px] overflow-hidden bg-white">
+          {/* Container chứa Blockly SVG: chiếm 100% diện tích còn lại */}
+          <div className="relative w-full flex-1 min-h-0 overflow-hidden bg-white">
             <div
               ref={blocklyDivRef}
               className="absolute inset-0 w-full h-full"
@@ -1804,55 +2065,10 @@ export default function ScratchStudioEngine({
           </div>
         </div>
 
-        {/* Cột Phải: Sân Khấu 480x360 (5 hoặc 4 cột) */}
-        <div className={`lg:col-span-5 xl:col-span-4 flex flex-col gap-4 ${
-          mobileStudioTab === 'stage' ? 'flex' : 'hidden lg:flex'
-        }`}>
-          <ScratchStage
-            sprite={sprite}
-            isRunning={isRunning}
-            onRun={handleRun}
-            onStop={handleStop}
-            onReset={handleResetStage}
-            onSpriteClick={handleSpriteClick}
-            onSpritePositionChange={handleSpritePositionChange}
-            showGrid={showGrid}
-            onToggleGrid={() => setShowGrid(!showGrid)}
-            mapMode={mapMode}
-            onMapModeChange={handleMapModeChange}
-            presetIndex={presetIndex}
-            onSelectPreset={handleSelectPreset}
-            selectedStageId={selectedStageId}
-            selectedBackground={selectedBackground}
-            onSelectStage={handleSelectStage}
-            decorations={decorations}
-            toastMessage={toastMessage}
-            triggerCelebrate={celebrateTrigger}
-            triggerCollision={collisionTrigger}
-            onCelebrate={() => {
-              triggerCelebrate();
-              monkeySpeak('Chúc mừng bạn đã hoàn thành xuất sắc! 🎉', 3500, 'say');
-            }}
-          />
-
-          {/* Hướng dẫn nhanh cho bé */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 text-xs text-slate-600 shadow-2xs">
-            <div className="flex items-center gap-2 font-bold text-slate-800 mb-2">
-              <PixelIcon name="trophy-gold" size={18} />
-              <span>Bí kíp lập trình Scratch</span>
-            </div>
-            <ul className="list-disc list-inside space-y-1.5 text-slate-500 text-[11px] leading-relaxed">
-              <li>Mỗi kịch bản bắt đầu bằng khối <strong className="text-amber-600">khi bấm cờ xanh</strong></li>
-              <li>Thử nối khối <strong className="text-blue-600">di chuyển 10 bước</strong> và <strong className="text-purple-600">nói Xin chào</strong></li>
-              <li>Bấm vào hình Chú Khỉ trên Sân Khấu để tương tác trực tiếp!</li>
-              <li>Bật <strong className="text-indigo-600">Lưới X-Y</strong> để xem vị trí tọa độ của Chú Khỉ con.</li>
-            </ul>
-          </div>
-        </div>
       </div>
 
-      {/* 4. Dải Banner Chân Trang Chuẩn Mẫu */}
-      <div className="mt-1 bg-amber-50/80 border border-amber-200/70 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs text-amber-900 font-bold shadow-2xs">
+      {/* 4. Dải Banner Chân Trang (Chỉ hiện trên Desktop để không chiếm chỗ trên mobile) */}
+      <div className="hidden lg:flex mt-1 bg-amber-50/80 border border-amber-200/70 rounded-2xl px-4 py-2.5 items-center justify-between text-xs text-amber-900 font-bold shadow-2xs shrink-0">
         <div className="flex items-center gap-2">
           <PixelIcon name="trophy-gold" size={18} />
           <span>Mỗi dòng lệnh là một ý tưởng, mỗi ý tưởng tạo nên thế giới mới!</span>
