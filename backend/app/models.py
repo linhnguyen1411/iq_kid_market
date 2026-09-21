@@ -210,7 +210,7 @@ class Achievement(Base):
 class UserAchievement(Base):
     __tablename__ = "user_achievements"
 
-    id = Column(String(50), primary_key=True)  # "ua_<user_id>_<achievement_id>"
+    id = Column(String(100), primary_key=True)  # "ua_<uuid_hex>"
     user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     achievement_id = Column(String(30), ForeignKey("achievements.id", ondelete="CASCADE"), nullable=False)
     unlocked_at = Column(DateTime, default=datetime.utcnow)

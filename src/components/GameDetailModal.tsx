@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X, Play, Coins, Star, Trophy, Sparkles,
   BookOpen, Lock, Unlock,
 } from 'lucide-react';
 import { Game } from '../types';
+import { api } from '../services/api';
 import { playSynthSound } from './game-engines/soundUtils';
 import { FREE_LEVEL_COUNT, canAccessLevel, paidLevelCount } from '../lib/gameAccess';
 
@@ -22,9 +23,22 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   onPlayGame,
   onInitiatePurchase,
 }) => {
-  const totalLevels = game.levels?.length || 0;
+  const [activeGame, setActiveGame] = useState<Game>(game);
+
+  useEffect(() => {
+    setActiveGame(game);
+    if (!game.levels || game.levels.length === 0) {
+      api.games.getGameById(game.id)
+        .then((g) => {
+          if (g?.levels?.length) setActiveGame(g);
+        })
+        .catch(() => {});
+    }
+  }, [game]);
+
+  const totalLevels = activeGame.levels?.length || 0;
   const paidCount = paidLevelCount(totalLevels || FREE_LEVEL_COUNT + 15);
-  const needsUnlock = !isPurchased && game.price > 0 && paidCount > 0;
+  const needsUnlock = !isPurchased && activeGame.price > 0 && paidCount > 0;
 
   const categoryName = (cat: string) => {
     switch (cat) {
@@ -119,8 +133,8 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             </h4>
 
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-              {(game.levels && game.levels.length > 0
-                ? game.levels
+              {(activeGame.levels && activeGame.levels.length > 0
+                ? activeGame.levels
                 : [{ level_num: 1, title: 'Màn 1: Khởi động trí tuệ', xp_reward: 80, coin_reward: 20 }]
               ).map((lvl, idx) => {
                 const levelNum = lvl.level_num || idx + 1;
@@ -128,10 +142,20 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                 return (
                   <div
                     key={idx}
-                    className={`p-3 rounded-xl border flex items-center justify-between transition-colors ${
+                    onClick={() => {
+                      if (unlocked) {
+                        onClose();
+                        playSynthSound('click');
+                        onPlayGame(activeGame, levelNum);
+                      } else {
+                        playSynthSound('click');
+                        onInitiatePurchase(activeGame);
+                      }
+                    }}
+                    className={`p-3 rounded-xl border flex items-center justify-between transition-all cursor-pointer ${
                       unlocked
-                        ? 'bg-slate-50 hover:bg-slate-100/80 border-slate-100'
-                        : 'bg-slate-100/70 border-slate-200 opacity-80'
+                        ? 'bg-slate-50 hover:bg-indigo-50/80 border-slate-100 hover:border-indigo-200'
+                        : 'bg-slate-100/70 border-slate-200 opacity-80 hover:opacity-100'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -171,7 +195,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             onClick={() => {
               onClose();
               playSynthSound('click');
-              onPlayGame(game, 1);
+              onPlayGame(activeGame, 1);
             }}
             className="flex-1 py-3.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
           >
@@ -185,7 +209,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             <button
               onClick={() => {
                 playSynthSound('click');
-                onInitiatePurchase(game);
+                onInitiatePurchase(activeGame);
               }}
               className="flex-1 py-3.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
             >

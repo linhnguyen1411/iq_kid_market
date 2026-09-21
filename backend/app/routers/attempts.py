@@ -129,9 +129,8 @@ def check_and_unlock_achievements(user: models.User, db: Session) -> list[dict]:
         # Không unlock theo id a1/a2… — seed badge khác với milestone first_game/xp_500 cũ
 
         if should_unlock:
-            ts = int(time.time() * 1000)
             ua = models.UserAchievement(
-                id=f"ua_{user.id}_{ach.id}_{ts}",
+                id=f"ua_{uuid.uuid4().hex}",
                 user_id=user.id,
                 achievement_id=ach.id,
                 unlocked_at=datetime.utcnow(),

@@ -1800,10 +1800,10 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                           onChange={(e) => setBuildCategory(e.target.value)}
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-bold"
                         >
-                          <option value="iq">Tư Duy IQ</option>
-                          <option value="math">Toán Học</option>
-                          <option value="language">Ngôn Ngữ</option>
-                          <option value="science">Khoa Học</option>
+                          <option value="iq">Tư Duy IQ Não Bộ</option>
+                          <option value="math">Toán Học Logic</option>
+                          <option value="vietnamese">Tiếng Việt & Ngôn Ngữ</option>
+                          <option value="scratch">Lập Trình & Thuật Toán</option>
                         </select>
                       </div>
                     </div>

@@ -1,5 +1,6 @@
 import json
 import time
+import uuid
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -98,9 +99,8 @@ def check_and_unlock_scratch_achievements(db: Session, user: models.User) -> lis
                 db.add(ach)
                 db.flush()
 
-            ts = int(time.time() * 1000)
             ua = models.UserAchievement(
-                id=f"ua_{user.id}_{ach_id}_{ts}",
+                id=f"ua_{uuid.uuid4().hex}",
                 user_id=user.id,
                 achievement_id=ach_id,
                 unlocked_at=datetime.utcnow(),
