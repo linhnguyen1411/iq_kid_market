@@ -141,8 +141,14 @@ export default function ScratchStage({
   const spawnWorldX = SPAWN_WORLD_COL * TILE_SIZE + TILE_SIZE / 2;
   const spawnWorldY = SPAWN_WORLD_ROW * TILE_SIZE + TILE_SIZE / 2;
 
-  const rawTargetWorldX = sprite.worldX ?? (spawnWorldX + sprite.x * TILE_SIZE);
-  const rawTargetWorldY = sprite.worldY ?? (spawnWorldY - sprite.y * TILE_SIZE);
+  const scaleRatio = (stageDimensions.width || STAGE_WIDTH) / STAGE_WIDTH;
+
+  const rawTargetWorldX = isModeEmpty
+    ? sprite.x * scaleRatio
+    : (sprite.worldX ?? (spawnWorldX + sprite.x * TILE_SIZE));
+  const rawTargetWorldY = isModeEmpty
+    ? -sprite.y * scaleRatio
+    : (sprite.worldY ?? (spawnWorldY - sprite.y * TILE_SIZE));
   // Ở chế độ Phông Nền: không giới hạn tọa độ nhân vật để di chuyển tự do trên sân khấu chuẩn Scratch
   const targetWorldX = isModeEmpty ? rawTargetWorldX : Math.max(MIN_PLAYER_WORLD_X, Math.min(MAX_PLAYER_WORLD_X, rawTargetWorldX));
   const targetWorldY = isModeEmpty ? rawTargetWorldY : Math.max(MIN_PLAYER_WORLD_Y, Math.min(MAX_PLAYER_WORLD_Y, rawTargetWorldY));
@@ -161,16 +167,16 @@ export default function ScratchStage({
   const [walkFrameIndex, setWalkFrameIndex] = useState(0);
   const [isMoving, setIsMoving] = useState(false);
 
-  // Camera System: Tự động bám theo nhân vật
-  const initialCamX = isModeEmpty ? targetWorldX : Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, targetWorldX));
-  const initialCamY = isModeEmpty ? targetWorldY : Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, targetWorldY));
+  // Camera System: Tự động bám theo nhân vật trong Bản Đồ 2D RPG, ở Phông Nền camera cố định tại (0, 0)
+  const initialCamX = isModeEmpty ? 0 : Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, targetWorldX));
+  const initialCamY = isModeEmpty ? 0 : Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, targetWorldY));
   const camRef = useRef({ x: initialCamX, y: initialCamY });
   const [camPos, setCamPos] = useState({ x: initialCamX, y: initialCamY });
 
   // Đồng bộ hóa vị trí nhân vật và camera tức thời khi chuyển đổi qua lại giữa Phông Nền và Bản Đồ 2D
   useEffect(() => {
-    const initCamX = isModeEmpty ? targetWorldX : Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, targetWorldX));
-    const initCamY = isModeEmpty ? targetWorldY : Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, targetWorldY));
+    const initCamX = isModeEmpty ? 0 : Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, targetWorldX));
+    const initCamY = isModeEmpty ? 0 : Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, targetWorldY));
     camRef.current = { x: initCamX, y: initCamY };
     setCamPos({ x: initCamX, y: initCamY });
     playerRenderPosRef.current = { x: targetWorldX, y: targetWorldY };
@@ -220,37 +226,37 @@ export default function ScratchStage({
         }
       }
 
-      const curCam = camRef.current;
-
-      // Cập nhật Camera LERP với Dead Zone nhỏ gọn (32x24 px) để bám mượt theo nhân vật
-      const camDiffX = curPlayer.x - curCam.x;
-      const camDiffY = curPlayer.y - curCam.y;
-
-      const halfDeadX = DEAD_ZONE_WIDTH / 2; // 16px
-      const halfDeadY = DEAD_ZONE_HEIGHT / 2; // 12px
-
-      let targetCamDx = 0;
-      if (camDiffX > halfDeadX) targetCamDx = camDiffX - halfDeadX;
-      else if (camDiffX < -halfDeadX) targetCamDx = camDiffX + halfDeadX;
-
-      let targetCamDy = 0;
-      if (camDiffY > halfDeadY) targetCamDy = camDiffY - halfDeadY;
-      else if (camDiffY < -halfDeadY) targetCamDy = camDiffY + halfDeadY;
-
-      if (Math.abs(targetCamDx) > 0.05 || Math.abs(targetCamDy) > 0.05) {
-        curCam.x += targetCamDx * CAMERA_LERP;
-        curCam.y += targetCamDy * CAMERA_LERP;
-      }
-
-      // Safe Leash: Kéo camera ngay lập tức nếu nhân vật di chuyển nhanh vượt quá khoảng cách an toàn
-      // Giúp nhân vật luôn nằm vững vàng ở trung tâm màn hình, không bị trôi dạt ra rìa
-      if (curPlayer.x - curCam.x > MAX_LEASH_X) curCam.x = curPlayer.x - MAX_LEASH_X;
-      else if (curPlayer.x - curCam.x < -MAX_LEASH_X) curCam.x = curPlayer.x + MAX_LEASH_X;
-
-      if (curPlayer.y - curCam.y > MAX_LEASH_Y) curCam.y = curPlayer.y - MAX_LEASH_Y;
-      else if (curPlayer.y - curCam.y < -MAX_LEASH_Y) curCam.y = curPlayer.y + MAX_LEASH_Y;
-
       if (!isModeEmpty) {
+        const curCam = camRef.current;
+
+        // Cập nhật Camera LERP với Dead Zone nhỏ gọn (32x24 px) để bám mượt theo nhân vật
+        const camDiffX = curPlayer.x - curCam.x;
+        const camDiffY = curPlayer.y - curCam.y;
+
+        const halfDeadX = DEAD_ZONE_WIDTH / 2; // 16px
+        const halfDeadY = DEAD_ZONE_HEIGHT / 2; // 12px
+
+        let targetCamDx = 0;
+        if (camDiffX > halfDeadX) targetCamDx = camDiffX - halfDeadX;
+        else if (camDiffX < -halfDeadX) targetCamDx = camDiffX + halfDeadX;
+
+        let targetCamDy = 0;
+        if (camDiffY > halfDeadY) targetCamDy = camDiffY - halfDeadY;
+        else if (camDiffY < -halfDeadY) targetCamDy = camDiffY + halfDeadY;
+
+        if (Math.abs(targetCamDx) > 0.05 || Math.abs(targetCamDy) > 0.05) {
+          curCam.x += targetCamDx * CAMERA_LERP;
+          curCam.y += targetCamDy * CAMERA_LERP;
+        }
+
+        // Safe Leash: Kéo camera ngay lập tức nếu nhân vật di chuyển nhanh vượt quá khoảng cách an toàn
+        // Giúp nhân vật luôn nằm vững vàng ở trung tâm màn hình, không bị trôi dạt ra rìa
+        if (curPlayer.x - curCam.x > MAX_LEASH_X) curCam.x = curPlayer.x - MAX_LEASH_X;
+        else if (curPlayer.x - curCam.x < -MAX_LEASH_X) curCam.x = curPlayer.x + MAX_LEASH_X;
+
+        if (curPlayer.y - curCam.y > MAX_LEASH_Y) curCam.y = curPlayer.y - MAX_LEASH_Y;
+        else if (curPlayer.y - curCam.y < -MAX_LEASH_Y) curCam.y = curPlayer.y + MAX_LEASH_Y;
+
         // KHÓA MÀN HÌNH (Camera Clamp) & VIEWPORT SAFE CLAMP: Chỉ áp dụng cho Bản Đồ 2D RPG
         const curStageW = stageDimensionsRef.current.width;
         const curStageH = stageDimensionsRef.current.height;
@@ -272,9 +278,13 @@ export default function ScratchStage({
 
         curPlayer.x = Math.max(minSafeScreenX, Math.min(maxSafeScreenX, curPlayer.x));
         curPlayer.y = Math.max(minSafeScreenY, Math.min(maxSafeScreenY, curPlayer.y));
+
+        setCamPos({ x: curCam.x, y: curCam.y });
+      } else {
+        camRef.current = { x: 0, y: 0 };
+        setCamPos({ x: 0, y: 0 });
       }
 
-      setCamPos({ x: curCam.x, y: curCam.y });
       setRenderedPlayerPos({ x: curPlayer.x, y: curPlayer.y });
 
       animId = requestAnimationFrame(updateLoop);
@@ -464,28 +474,30 @@ export default function ScratchStage({
 
   const handleResetCamera = useCallback(() => {
     setPan({ x: 0, y: 0 });
-    const safeCamX = Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, targetWorldX));
-    const safeCamY = Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, targetWorldY));
+    const safeCamX = isModeEmpty ? 0 : Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, targetWorldX));
+    const safeCamY = isModeEmpty ? 0 : Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, targetWorldY));
     camRef.current = { x: safeCamX, y: safeCamY };
     playerRenderPosRef.current = { x: targetWorldX, y: targetWorldY };
     setCamPos({ x: safeCamX, y: safeCamY });
     setRenderedPlayerPos({ x: targetWorldX, y: targetWorldY });
-  }, [targetWorldX, targetWorldY]);
+  }, [isModeEmpty, targetWorldX, targetWorldY]);
 
   // Đặt lại TẤT CẢ khi bấm nút "Về (0, 0)": Reset camera về tâm, xóa pan, dừng ăn mừng/khóc và reset kịch bản
   const handleResetAll = useCallback(() => {
     stopCelebration();
     stopCollision();
     setPan({ x: 0, y: 0 });
-    const initCamX = isModeEmpty ? spawnWorldX : Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, spawnWorldX));
-    const initCamY = isModeEmpty ? spawnWorldY : Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, spawnWorldY));
+    const initCamX = isModeEmpty ? 0 : Math.max(MIN_CAM_X, Math.min(MAX_CAM_X, spawnWorldX));
+    const initCamY = isModeEmpty ? 0 : Math.max(MIN_CAM_Y, Math.min(MAX_CAM_Y, spawnWorldY));
+    const initPlayerX = isModeEmpty ? 0 : spawnWorldX;
+    const initPlayerY = isModeEmpty ? 0 : spawnWorldY;
     camRef.current = { x: initCamX, y: initCamY };
-    playerRenderPosRef.current = { x: spawnWorldX, y: spawnWorldY };
+    playerRenderPosRef.current = { x: initPlayerX, y: initPlayerY };
     setCamPos({ x: initCamX, y: initCamY });
-    setRenderedPlayerPos({ x: spawnWorldX, y: spawnWorldY });
+    setRenderedPlayerPos({ x: initPlayerX, y: initPlayerY });
     lastFacingRef.current = 'RIGHT';
     onReset();
-  }, [stopCelebration, stopCollision, isModeEmpty, onReset]);
+  }, [stopCelebration, stopCollision, isModeEmpty, spawnWorldX, spawnWorldY, onReset]);
 
 
   // Kích thước thực tế và toạ độ Camera ảo kết hợp độ lệch Pan kéo chuột
@@ -497,13 +509,13 @@ export default function ScratchStage({
   const rawCamX = camPos.x - pan.x;
   const rawCamY = camPos.y - pan.y;
 
-  // Giới hạn camera trong thế giới cho Bản Đồ 2D RPG, ở Phông Nền camera tự do bám theo nhân vật
-  const effectiveCamX = isModeEmpty ? rawCamX : Math.max(halfW, Math.min(WORLD_WIDTH_PX - halfW, rawCamX));
-  const effectiveCamY = isModeEmpty ? rawCamY : Math.max(halfH, Math.min(WORLD_HEIGHT_PX - halfH, rawCamY));
+  // Giới hạn camera trong thế giới cho Bản Đồ 2D RPG, ở Phông Nền camera cố định tại (0, 0)
+  const effectiveCamX = isModeEmpty ? 0 : Math.max(halfW, Math.min(WORLD_WIDTH_PX - halfW, rawCamX));
+  const effectiveCamY = isModeEmpty ? 0 : Math.max(halfH, Math.min(WORLD_HEIGHT_PX - halfH, rawCamY));
 
   // Tọa độ làm tròn cho Canvas Grid
-  const renderCamX = Math.round(spawnWorldX - effectiveCamX);
-  const renderCamY = Math.round(spawnWorldY - effectiveCamY);
+  const renderCamX = isModeEmpty ? 0 : Math.round(spawnWorldX - effectiveCamX);
+  const renderCamY = isModeEmpty ? 0 : Math.round(spawnWorldY - effectiveCamY);
 
   // Xử lý kéo thả nhân vật Mascot để đặt vị trí xuất phát tùy ý (mượt mà, không giật vị trí)
   const handleSpritePointerDown = useCallback((e: React.PointerEvent) => {
@@ -577,14 +589,19 @@ export default function ScratchStage({
     const nextWorldX = isModeEmpty ? rawTargetX : Math.max(MIN_PLAYER_WORLD_X, Math.min(MAX_PLAYER_WORLD_X, rawTargetX));
     const nextWorldY = isModeEmpty ? rawTargetY : Math.max(MIN_PLAYER_WORLD_Y, Math.min(MAX_PLAYER_WORLD_Y, rawTargetY));
 
-    const relativeX = Math.round((nextWorldX - spawnWorldX) / TILE_SIZE);
-    const relativeY = Math.round((spawnWorldY - nextWorldY) / TILE_SIZE);
+    const scaleRatio = (stageDimensionsRef.current.width || STAGE_WIDTH) / STAGE_WIDTH;
+    const relativeX = isModeEmpty
+      ? Math.round(nextWorldX / scaleRatio)
+      : Math.round((nextWorldX - spawnWorldX) / TILE_SIZE);
+    const relativeY = isModeEmpty
+      ? Math.round(-nextWorldY / scaleRatio)
+      : Math.round((spawnWorldY - nextWorldY) / TILE_SIZE);
 
     playerRenderPosRef.current = { x: nextWorldX, y: nextWorldY };
     setRenderedPlayerPos({ x: nextWorldX, y: nextWorldY });
 
     if (onSpritePositionChange) {
-      onSpritePositionChange(relativeX, relativeY, nextWorldX, nextWorldY);
+      onSpritePositionChange(relativeX, relativeY, undefined, undefined);
     }
   }, [effectiveCamX, effectiveCamY, spawnWorldX, spawnWorldY, isModeEmpty, onSpritePositionChange]);
 
@@ -607,16 +624,31 @@ export default function ScratchStage({
       // Snap nhẹ nhàng vào tâm ô tọa độ khi thả chuột
       const curX = playerRenderPosRef.current.x;
       const curY = playerRenderPosRef.current.y;
-      const finalGridX = Math.round((curX - spawnWorldX) / TILE_SIZE);
-      const finalGridY = Math.round((spawnWorldY - curY) / TILE_SIZE);
-      const snapWorldX = spawnWorldX + finalGridX * TILE_SIZE;
-      const snapWorldY = spawnWorldY - finalGridY * TILE_SIZE;
+      const scaleRatio = (stageDimensionsRef.current.width || STAGE_WIDTH) / STAGE_WIDTH;
+
+      let finalGridX = 0;
+      let finalGridY = 0;
+      let snapWorldX = 0;
+      let snapWorldY = 0;
+
+      if (isModeEmpty) {
+        finalGridX = Math.round(curX / scaleRatio);
+        finalGridY = Math.round(-curY / scaleRatio);
+        snapWorldX = finalGridX * scaleRatio;
+        snapWorldY = -finalGridY * scaleRatio;
+      } else {
+        finalGridX = Math.round((curX - spawnWorldX) / TILE_SIZE);
+        finalGridY = Math.round((spawnWorldY - curY) / TILE_SIZE);
+        snapWorldX = spawnWorldX + finalGridX * TILE_SIZE;
+        snapWorldY = spawnWorldY - finalGridY * TILE_SIZE;
+      }
 
       playerRenderPosRef.current = { x: snapWorldX, y: snapWorldY };
       setRenderedPlayerPos({ x: snapWorldX, y: snapWorldY });
 
       if (onSpritePositionChange) {
-        onSpritePositionChange(finalGridX, finalGridY, snapWorldX, snapWorldY);
+        // Chỉ truyền finalGridX, finalGridY; truyền undefined cho worldX, worldY để xóa khóa tọa độ
+        onSpritePositionChange(finalGridX, finalGridY, undefined, undefined);
       }
 
       playSynthSound('click');
@@ -624,7 +656,7 @@ export default function ScratchStage({
         justDraggedRef.current = false;
       }, 200);
     }
-  }, [spawnWorldX, spawnWorldY, onSpritePositionChange]);
+  }, [spawnWorldX, spawnWorldY, isModeEmpty, onSpritePositionChange]);
 
   return (
     <div className={`flex flex-col bg-[#111827] border border-slate-800 shadow-2xl text-white ${

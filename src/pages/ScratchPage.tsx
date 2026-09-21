@@ -298,31 +298,9 @@ export const ScratchPage: React.FC = () => {
         }
       }
     } catch (err: any) {
-      console.warn('Lỗi API submitLesson, áp dụng fallback chuyển màn cục bộ:', err);
-      if (user) {
-        updateUserStats(selectedLesson.xp_reward || 100);
-      }
-      const currentNum = selectedLesson.lesson_num;
-      const nextNum = currentNum + 1;
-      const nextLessonSummary = selectedCourse.lessons?.find((l) => l.lesson_num === nextNum);
-      if (nextLessonSummary) {
-        setTimeout(async () => {
-          try {
-            const detail = await api.scratch.getLessonDetail(selectedCourse.id, nextLessonSummary.lesson_num, user?.id);
-            setSelectedLesson({ ...detail, isLocked: false });
-            setLessonFeedback(null);
-          } catch {
-            setSelectedLesson({ ...nextLessonSummary, isLocked: false });
-            setLessonFeedback(null);
-          }
-        }, 800);
-      } else {
-        setTimeout(() => {
-          alert(`🎉 Chúc mừng bé đã hoàn thành các màn chơi! 🏆`);
-          setSelectedLesson(null);
-          setLessonFeedback(null);
-        }, 1200);
-      }
+      console.error('Lỗi khi nộp bài học:', err);
+      alert('Không thể lưu kết quả bài học do lỗi kết nối. Bé vui lòng thử lại nhé!');
+      // KHÔNG tự động tăng XP hay chuyển màn khi API gặp sự cố
     }
   };
 
