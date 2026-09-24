@@ -21,8 +21,19 @@ try {
     fs.mkdirSync(targetAssets, { recursive: true });
   }
 
-  // Sao chép đè các thư mục assets
-  fs.cpSync(sourceAssets, targetAssets, { recursive: true, force: true });
+  function copyRecursiveSync(src, dest) {
+    const stats = fs.statSync(src);
+    if (stats.isDirectory()) {
+      if (!fs.existsSync(dest)) fs.mkdirSync(dest, { recursive: true });
+      for (const item of fs.readdirSync(src)) {
+        copyRecursiveSync(path.join(src, item), path.join(dest, item));
+      }
+    } else {
+      fs.copyFileSync(src, dest);
+    }
+  }
+
+  copyRecursiveSync(sourceAssets, targetAssets);
 
   const categories = fs.readdirSync(targetAssets);
   console.log(`✅ Đồng bộ thành công ${categories.length} danh mục assets vào public/assets!`);

@@ -71,7 +71,11 @@ export default function StageLayers({
   isDragging = false,
 }: StageLayersProps) {
   const isModeEmpty = mapMode === 'empty';
-  const scale = ((sprite.size || 100) / 100) * CHARACTER_BASE_SCALE;
+  const isScratchBackdrop = mapMode === 'backdrop' || isModeEmpty;
+
+  // Tỷ lệ nhân vật: Ở Phông Nền tăng lên 1.45 (tương đương ~96px chuẩn Scratch Cat), ở Bản Đồ 2D là 1.15 để cân đối với ô gạch
+  const baseScale = isScratchBackdrop ? 1.45 : 1.15;
+  const scale = ((sprite.size || 100) / 100) * baseScale;
 
   // Viewport center tự động theo kích thước thực tế sân khấu
   const centerX = stageWidth / 2;
@@ -84,18 +88,9 @@ export default function StageLayers({
   const isFacingLeft = facing === 'LEFT';
 
   // 2. Tính toán Screen Position cho Player
-  // Ở chế độ Backdrop / Empty: Sử dụng trực tiếp hệ tọa độ Scratch 480x360 (Tâm 0,0 ở giữa sân khấu)
-  const isScratchBackdrop = mapMode === 'backdrop' || isModeEmpty;
-  const scaleX = stageWidth / 480;
-  const scaleY = stageHeight / 360;
-
-  const playerScreenX = isScratchBackdrop
-    ? Math.round(centerX + sprite.x * scaleX)
-    : Math.round(playerWorldX - camX + centerX);
-
-  const playerScreenY = isScratchBackdrop
-    ? Math.round(centerY - sprite.y * scaleY)
-    : Math.round(playerWorldY - camY + centerY);
+  // Cả Phông Nền và Bản Đồ 2D đều đồng bộ hệ camera động & toạ độ đơn vị (1 đơn vị = 1 tile = 32px)
+  const playerScreenX = Math.round(playerWorldX - camX + centerX);
+  const playerScreenY = Math.round(playerWorldY - camY + centerY);
 
   // Dynamic Y-sorting: Player Feet Y trong thế giới quyết định z-index
   const playerFeetWorldY = playerWorldY;
@@ -176,10 +171,8 @@ export default function StageLayers({
 
       {/* ── LAYER 2: GROUND DETAIL LAYER (z-index: 200 - Cờ Xuất Phát 0,0 & Hoa cỏ dẹt) ── */}
       {(() => {
-        if (isScratchBackdrop) return null;
-
-        const spawnWorldX = SPAWN_WORLD_COL * TILE_SIZE;
-        const spawnWorldY = SPAWN_WORLD_ROW * TILE_SIZE;
+        const spawnWorldX = SPAWN_WORLD_COL * TILE_SIZE + TILE_SIZE / 2;
+        const spawnWorldY = SPAWN_WORLD_ROW * TILE_SIZE + TILE_SIZE / 2;
         const flagScreenX = Math.round(spawnWorldX - camX + centerX);
         const flagScreenY = Math.round(spawnWorldY - camY + centerY);
 
@@ -198,6 +191,7 @@ export default function StageLayers({
               position: 'absolute',
               left: `${flagScreenX}px`,
               top: `${flagScreenY}px`,
+              transform: 'translate(-50%, -50%)',
               width: `${TILE_SIZE}px`,
               height: `${TILE_SIZE}px`,
               pointerEvents: 'none',
@@ -221,23 +215,15 @@ export default function StageLayers({
 
       {/* ── LAYER 3: OBJECTS & DECORATIONS WITH DYNAMIC Y-SORTING ── */}
       {(() => {
-        if (isScratchBackdrop && (!activeDecorations || activeDecorations.length === 0)) return null;
+        if (isScratchBackdrop) return null;
 
         const decElements = [];
 
         for (const dec of activeDecorations) {
-          let decScreenX: number;
-          let decScreenY: number;
-
-          if (isScratchBackdrop) {
-            decScreenX = Math.round(centerX + (dec.offsetX ?? 0) * scaleX - dec.size / 2);
-            decScreenY = Math.round(centerY - (dec.offsetY ?? 0) * scaleY - dec.size / 2);
-          } else {
-            const decWorldX = dec.col * TILE_SIZE + (dec.offsetX ?? 0);
-            const decWorldY = dec.row * TILE_SIZE + (dec.offsetY ?? 0);
-            decScreenX = Math.round(decWorldX - camX + centerX);
-            decScreenY = Math.round(decWorldY - camY + centerY);
-          }
+          const decWorldX = dec.col * TILE_SIZE + (dec.offsetX ?? 0);
+          const decWorldY = dec.row * TILE_SIZE + (dec.offsetY ?? 0);
+          const decScreenX = Math.round(decWorldX - camX + centerX);
+          const decScreenY = Math.round(decWorldY - camY + centerY);
 
           // Culling ngoài màn hình
           if (
@@ -388,6 +374,8 @@ export default function StageLayers({
       {sprite.visible && (
         <div
           data-sprite="true"
+          draggable={false}
+          onDragStart={(e) => e.preventDefault()}
           onClick={onSpriteClick}
           onPointerDown={onSpritePointerDown}
           onPointerMove={onSpritePointerMove}
@@ -399,11 +387,9 @@ export default function StageLayers({
             top: `${playerScreenY}px`,
             width: `${BOUNDING_BOX_WIDTH}px`,
             height: `${BOUNDING_BOX_HEIGHT}px`,
-            // Anchor: Scratch chuẩn là center (0,0 tại tâm nhân vật), RPG là bottom center (chân trên ô gạch)
-            transform: isScratchBackdrop
-              ? `translate(-50%, -50%) scale(${isDragging ? scale * 1.08 : scale})`
-              : `translate(-50%, -100%) scale(${isDragging ? scale * 1.08 : scale})`,
-            transformOrigin: isScratchBackdrop ? 'center center' : 'bottom center',
+            // Anchor: RPG & Phông Nền chuẩn bottom center (chân đứng tại giao điểm tọa độ)
+            transform: `translate(-50%, -100%) scale(${isDragging ? scale * 1.08 : scale})`,
+            transformOrigin: 'bottom center',
             cursor: isDragging ? 'grabbing' : isRunning ? 'pointer' : 'grab',
             zIndex: isDragging ? 999999 : playerZIndex,
             pointerEvents: 'auto',
@@ -438,41 +424,91 @@ export default function StageLayers({
             }}
           />
 
-          {/* Render Mascot hoặc CharacterSprite (Khỉ, Mèo, Phi thuyền, Robot) */}
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 0,
-              left: '50%',
-              transform: `translateX(-50%) ${sprite.costume && sprite.costume !== 'monkey' ? '' : isFacingLeft ? 'scaleX(-1)' : ''} ${isMoving ? 'translateY(-3px)' : ''}`,
-              transformOrigin: 'center bottom',
-              transition: 'transform 0.08s ease-out',
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
-            }}
-          >
-            {sprite.costume && sprite.costume !== 'monkey' ? (
-              <CharacterSprite
-                theme={sprite.costume}
-                size={64}
-                direction={facing.toLowerCase() as any}
-                isRunning={isMoving}
-                isGoal={animState === 'CELEBRATE'}
-              />
-            ) : (
-              <Mascot
-                pose={mascotPose}
-                size={64}
+          {/* Render Mascot hoặc CharacterSprite với animation frame tự nhiên từ @ngochoinct/ui-builder */}
+          {(() => {
+            const isMonkey = !sprite.costume || sprite.costume === 'monkey';
+            let monkeyFrameSrc: string | null = null;
+            let useFacingFlip = false;
+
+            if (isMonkey) {
+              if (animState === 'COLLISION' || bubbleType === 'error') {
+                // Va chạm: Dùng Mascot khóc (pose='cry'), KHÔNG chạy frame ăn mừng
+                monkeyFrameSrc = null;
+                useFacingFlip = isFacingLeft;
+              } else if (animState === 'WALK') {
+                const dir = facing.toLowerCase(); // 'down' | 'left' | 'right' | 'up'
+                const fNum = String((frameIndex % 8) + 1).padStart(2, '0');
+                monkeyFrameSrc = `/assets/characters/monkey/walk-${dir}-${fNum}.webp`;
+                useFacingFlip = false;
+              } else if (animState === 'CELEBRATE') {
+                const fNum = String((frameIndex % 6) + 1).padStart(2, '0');
+                monkeyFrameSrc = `/assets/characters/monkey/celebrate-${fNum}.webp`;
+                useFacingFlip = false;
+              } else {
+                // IDLE: Sử dụng mascot chính thức (@ngochoinct/ui-builder Mascot) với các pose biểu cảm sống động
+                monkeyFrameSrc = null;
+                useFacingFlip = isFacingLeft;
+              }
+            }
+
+            return (
+              <div
                 style={{
-                  imageRendering: 'pixelated',
-                  display: 'block',
-                  userSelect: 'none',
-                  pointerEvents: 'auto',
+                  position: 'absolute',
+                  bottom: 0,
+                  left: '50%',
+                  transform: `translate(-50%, 0) ${sprite.costume && sprite.costume !== 'monkey' ? '' : useFacingFlip ? 'scaleX(-1)' : ''}`,
+                  transformOrigin: 'center bottom',
+                  transition: 'transform 0.08s ease-out',
+                  display: 'flex',
+                  alignItems: 'flex-end',
+                  justifyContent: 'center',
                 }}
-              />
-            )}
-          </div>
+              >
+                {sprite.costume && sprite.costume !== 'monkey' ? (
+                  <CharacterSprite
+                    theme={sprite.costume}
+                    size={64}
+                    direction={facing.toLowerCase() as any}
+                    isRunning={isMoving}
+                    isGoal={animState === 'CELEBRATE'}
+                    isHit={animState === 'COLLISION' || bubbleType === 'error'}
+                  />
+                ) : monkeyFrameSrc ? (
+                  // Frame di chuyển / ăn mừng từ /assets/characters/monkey
+                  // Chiều cao trực quan điều chỉnh thành 88px để tỷ lệ cơ thể khớp chính xác 1:1 với Mascot 58px khi đứng yên
+                  <img
+                    src={monkeyFrameSrc}
+                    alt="monkey character animation"
+                    draggable={false}
+                    onDragStart={(e) => e.preventDefault()}
+                    width={76}
+                    height={88}
+                    style={{
+                      imageRendering: 'pixelated',
+                      display: 'block',
+                      userSelect: 'none',
+                      pointerEvents: 'auto',
+                      objectFit: 'contain',
+                      transformOrigin: 'center bottom',
+                    }}
+                  />
+                ) : (
+                  // Mascot đứng yên / biểu cảm chính thức từ @ngochoinct/ui-builder
+                  <Mascot
+                    pose={mascotPose}
+                    size={58}
+                    style={{
+                      imageRendering: 'pixelated',
+                      display: 'block',
+                      userSelect: 'none',
+                      pointerEvents: 'auto',
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -496,17 +532,22 @@ export default function StageLayers({
           ? 'bg-amber-50 text-amber-950 border-amber-500'
           : 'bg-white text-slate-900 border-indigo-600';
 
-        const playerVisualHeight = Math.round(BOUNDING_BOX_HEIGHT * scale);
-        const bubbleTop = isScratchBackdrop
-          ? playerScreenY - Math.round(playerVisualHeight / 2) - 8
-          : playerScreenY - playerVisualHeight - 6;
+        // Bong bóng LUÔN NẰM Ở TRÊN ĐẦU NHÂN VẬT theo đúng ý muốn của người dùng
+        const mascotHeight = Math.round(52 * scale);
+        const mascotHeadY = playerScreenY - mascotHeight;
+
+        // Neo đáy đuôi bong bóng chạm ngay đỉnh đầu nhân vật (giữ khoảng cách tối thiểu với mép trên để không bị cắt chữ)
+        const bubbleBottomY = Math.max(68, mascotHeadY - 4);
+
+        // Giới hạn trục X để bong bóng không bị tràn/cắt ở hai mép trái / phải sân khấu
+        const bubbleScreenX = Math.max(120, Math.min(stageWidth - 120, playerScreenX));
 
         return (
           <div
             style={{
               position: 'absolute',
-              left: `${playerScreenX}px`,
-              top: `${bubbleTop}px`,
+              left: `${bubbleScreenX}px`,
+              top: `${bubbleBottomY}px`,
               transform: 'translate(-50%, -100%)',
               zIndex: 999999,
               pointerEvents: 'none',
@@ -543,7 +584,7 @@ export default function StageLayers({
                     {sprite.speechBubble.text}
                   </div>
 
-                  {/* Đuôi bong bóng thoại */}
+                  {/* Đuôi bong bóng thoại ở đáy, mũi nhọn chúc xuống đỉnh đầu nhân vật */}
                   {!isThink ? (
                     <>
                       <div

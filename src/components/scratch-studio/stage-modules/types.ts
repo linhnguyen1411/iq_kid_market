@@ -68,4 +68,6 @@ export interface ScratchStageProps {
   decorations?: ObstacleItem[];
   toastMessage?: string | null;
   triggerCelebrate?: number;
+  triggerCollision?: number;
+  compact?: boolean;
 }

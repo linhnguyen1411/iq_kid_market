@@ -401,6 +401,7 @@ export const api = {
         method: 'POST',
         headers,
         body: JSON.stringify(data),
+        credentials: 'include',
       });
       if (!res.ok) {
         throw new Error('Lỗi khi xuất file Scratch .sb3');
@@ -420,6 +421,7 @@ export const api = {
         method: 'POST',
         headers,
         body: formData,
+        credentials: 'include',
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ detail: 'Lỗi khi nhập file .sb3' }));

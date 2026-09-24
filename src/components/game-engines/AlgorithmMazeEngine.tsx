@@ -51,50 +51,50 @@ const TOOLBOX: ToolboxItem[] = [
     code: 'move_forward',
     label: 'Tiến 1 bước',
     category: 'motion',
-    color: 'bg-blue-600 border-blue-700 hover:bg-blue-500',
+    color: 'bg-sky-300 border-sky-400 hover:bg-sky-200 text-black',
     desc: 'Đi thẳng 1 ô về phía trước',
   },
   {
     code: 'turn_right',
     label: 'Quay phải 90°',
     category: 'turn',
-    color: 'bg-indigo-600 border-indigo-700 hover:bg-indigo-500',
-    desc: 'Xoay hướng sang phải theo chiều kim đồng hồ',
+    color: 'bg-amber-400 border-amber-500 hover:bg-amber-300 text-black',
+    desc: 'Xoay sang phải',
   },
   {
     code: 'turn_left',
     label: 'Quay trái 90°',
     category: 'turn',
-    color: 'bg-purple-600 border-purple-700 hover:bg-purple-500',
-    desc: 'Xoay hướng sang trái 90°',
+    color: 'bg-purple-300 border-purple-400 hover:bg-purple-200 text-black',
+    desc: 'Xoay sang trái 90°',
   },
   {
     code: 'jump_forward',
     label: 'Nhảy vọt 2 bước',
     category: 'motion',
-    color: 'bg-cyan-600 border-cyan-700 hover:bg-cyan-500',
+    color: 'bg-emerald-300 border-emerald-400 hover:bg-emerald-200 text-black',
     desc: 'Nhảy qua 2 ô thẳng hàng',
   },
   {
     code: 'repeat_2[move_forward]',
-    label: 'Lặp lại 2 lần [Tiến]',
+    label: 'Lặp 2 lần [Tiến]',
     category: 'control',
-    color: 'bg-orange-500 border-orange-600 hover:bg-orange-400',
-    desc: 'Thực hiện 2 bước tiến liên tiếp',
+    color: 'bg-orange-300 border-orange-400 hover:bg-orange-200 text-black',
+    desc: 'Thực hiện 2 bước tiến',
   },
   {
     code: 'repeat_3[move_forward]',
-    label: 'Lặp lại 3 lần [Tiến]',
+    label: 'Lặp 3 lần [Tiến]',
     category: 'control',
-    color: 'bg-amber-500 border-amber-600 hover:bg-amber-400',
-    desc: 'Thực hiện 3 bước tiến liên tiếp',
+    color: 'bg-yellow-300 border-yellow-400 hover:bg-yellow-200 text-black',
+    desc: 'Thực hiện 3 bước tiến',
   },
   {
     code: 'meow_sound',
-    label: 'Phát tín hiệu vui nhộn',
+    label: 'Phát tín hiệu vui',
     category: 'action',
-    color: 'bg-pink-600 border-pink-700 hover:bg-pink-500',
-    desc: 'Nhân vật phát âm thanh chào mừng',
+    color: 'bg-pink-300 border-pink-400 hover:bg-pink-200 text-black',
+    desc: 'Nhân vật phát âm thanh',
   },
 ];
 
@@ -199,6 +199,7 @@ export default function AlgorithmMazeEngine({
   const [success, setSuccess] = useState(false);
   const [isHitObstacle, setIsHitObstacle] = useState(false);
   const [showCoordinates, setShowCoordinates] = useState(false);
+  const [isClaimingReward, setIsClaimingReward] = useState(false);
 
   // Cancellation guard for async loop
   const isCancelledRef = useRef(false);
@@ -215,6 +216,7 @@ export default function AlgorithmMazeEngine({
     resetSimulation();
     setBlocksWorkplace([]);
     setSuccess(false);
+    setIsClaimingReward(false);
   }, [lesson.lesson_num, lesson.title, lesson.start_scene_json]);
 
   const resetSimulation = () => {
@@ -224,6 +226,7 @@ export default function AlgorithmMazeEngine({
     setIsRunning(false);
     setActiveStepIndex(-1);
     setIsHitObstacle(false);
+    setIsClaimingReward(false);
     setMessage('Đã đưa nhân vật về điểm xuất phát. Sẵn sàng thử lại!');
   };
 
@@ -375,9 +378,17 @@ export default function AlgorithmMazeEngine({
     setActiveStepIndex(-1);
   };
 
-  const handleClaimSuccessReward = () => {
+  const handleClaimSuccessReward = async () => {
+    if (isClaimingReward) return;
+    setIsClaimingReward(true);
     playSynthSound('victory');
-    onLessonComplete(blocksWorkplace);
+    setMessage(`🎉 Xuất sắc! Đang cập nhật +${lesson.xp_reward || 100} XP và chuyển sang màn tiếp theo... 🚀`);
+    try {
+      await onLessonComplete(blocksWorkplace);
+    } catch (e) {
+      console.error('Lỗi khi nhận thưởng bài học:', e);
+      setIsClaimingReward(false);
+    }
   };
 
   const getSpritePose = (): MascotPose => {
@@ -402,9 +413,87 @@ export default function AlgorithmMazeEngine({
   };
 
   return (
-    <div className="bg-white rounded-3xl p-5 md:p-8 shadow-xl border border-slate-200/80 max-w-6xl mx-auto text-left">
-      {/* 1. Top Header Bar */}
-      <div className="flex flex-wrap justify-between items-center pb-4 mb-5 border-b border-slate-100 gap-4">
+    <div className="flex flex-col text-left w-full font-sans max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:bg-slate-950 max-lg:h-[100dvh] max-lg:w-screen max-lg:overflow-hidden max-lg:p-1.5 max-lg:gap-1.5 lg:relative lg:h-auto lg:gap-3.5 lg:bg-white lg:rounded-3xl lg:p-5 lg:md:p-8 lg:shadow-xl lg:border lg:border-slate-200/80 lg:max-w-6xl lg:mx-auto">
+      
+      {/* 1A. Mini Header Cố Định Cho Mobile & iPad (~42px, không cuộn) */}
+      <div className="max-lg:flex lg:hidden items-center justify-between gap-1.5 bg-slate-900/95 border border-slate-800 px-2.5 py-1.5 rounded-xl text-white shrink-0 shadow-md">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            onClick={() => {
+              isCancelledRef.current = true;
+              onBack();
+            }}
+            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
+            title="Quay lại"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div className="min-w-0">
+            <span className="font-black text-xs text-slate-100 truncate block max-w-[120px] sm:max-w-[220px]">
+              Bài {lesson.lesson_num}: {lesson.title}
+            </span>
+          </div>
+          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-400 text-black shrink-0">
+            +{lesson.xp_reward || 100} XP
+          </span>
+        </div>
+
+        {/* Nút hành động trực tiếp trên Mobile Header */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {!success ? (
+            <>
+              <button
+                type="button"
+                onClick={runSimulation}
+                disabled={isRunning || blocksWorkplace.length === 0}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-black shadow-sm transition-all cursor-pointer ${
+                  isRunning
+                    ? 'bg-emerald-400 opacity-85 animate-pulse text-black ring-2 ring-emerald-300'
+                    : 'bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-black disabled:opacity-50'
+                }`}
+                title="Chạy thuật toán"
+              >
+                <Flag className="w-3.5 h-3.5 fill-black text-black" />
+                <span>{isRunning ? 'Chạy...' : 'Chạy'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={resetSimulation}
+                disabled={isRunning}
+                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
+                title="Đặt lại vị trí"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+
+              {blocksWorkplace.length > 0 && !isRunning && (
+                <button
+                  type="button"
+                  onClick={clearBlocks}
+                  className="p-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/80 transition-colors cursor-pointer"
+                  title="Xóa hết kịch bản"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={handleClaimSuccessReward}
+              disabled={isClaimingReward}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-xl shadow-lg cursor-pointer transition-all active:scale-95 animate-bounce disabled:opacity-80 disabled:cursor-wait"
+            >
+              <Award className="w-4 h-4 text-black" />
+              <span>{isClaimingReward ? 'Đang Chuyển...' : 'Nhận Thưởng'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 1B. Top Header Bar Cho Desktop (>= 1024px) */}
+      <div className="hidden lg:flex flex-wrap justify-between items-center pb-4 mb-3 border-b border-slate-100 gap-4 shrink-0">
         <div className="flex items-center gap-3">
           <button
             onClick={() => {
@@ -417,7 +506,7 @@ export default function AlgorithmMazeEngine({
             <span>Trở Lại</span>
           </button>
           <div>
-            <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="text-[10px] font-black text-amber-700 uppercase tracking-wider flex items-center gap-1.5">
               <BrainCircuit className="w-3.5 h-3.5" /> TƯ DUY THUẬT TOÁN & MÊ CUNG CHÚ KHỈ
               <Mascot pose="banana" size={18} />
             </span>
@@ -434,7 +523,7 @@ export default function AlgorithmMazeEngine({
               onClick={() => setSpriteTheme('monkey')}
               className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'monkey'
-                  ? 'bg-amber-100 shadow-xs text-amber-900 font-black'
+                  ? 'bg-amber-400 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
               }`}
               title="Nhân vật Chú Khỉ Thông Minh (Mặc định)"
@@ -446,7 +535,7 @@ export default function AlgorithmMazeEngine({
               onClick={() => setSpriteTheme('cat')}
               className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'cat'
-                  ? 'bg-amber-500 text-white shadow-xs font-black'
+                  ? 'bg-amber-400 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
               }`}
               title="Nhân vật Mèo Con"
@@ -458,7 +547,7 @@ export default function AlgorithmMazeEngine({
               onClick={() => setSpriteTheme('robot')}
               className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'robot'
-                  ? 'bg-sky-600 text-white shadow-xs font-black'
+                  ? 'bg-sky-300 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
               }`}
               title="Nhân vật Robot Trí Tuệ"
@@ -470,7 +559,7 @@ export default function AlgorithmMazeEngine({
               onClick={() => setSpriteTheme('spaceship')}
               className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'spaceship'
-                  ? 'bg-rose-600 text-white shadow-xs font-black'
+                  ? 'bg-rose-300 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
               }`}
               title="Nhân vật Phi Thuyền"
@@ -480,202 +569,101 @@ export default function AlgorithmMazeEngine({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs">
-            <Sparkles className="w-4 h-4 text-amber-500" />
+          <div className="flex items-center gap-1.5 bg-amber-400 border border-amber-500 text-black px-3 py-1.5 rounded-xl text-xs font-black shadow-2xs">
+            <Sparkles className="w-4 h-4 text-black" />
             <span>+{lesson.xp_reward || 100} XP</span>
           </div>
         </div>
       </div>
 
-      {/* Pedagogical Concept Bar */}
-      <div className="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 mb-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      {/* Pedagogical Concept Bar (Desktop only) */}
+      <div className="hidden lg:flex bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 mb-3 items-center justify-between gap-3 text-xs shrink-0">
         <div className="flex items-center gap-2 text-indigo-900 font-bold">
           <Compass className="w-4 h-4 text-indigo-600 shrink-0" />
           <span>Mục tiêu bài học:</span>
           <span className="font-normal text-slate-700">{lesson.content || 'Dẫn đường cho nhân vật vượt chướng ngại vật đến ngôi sao vàng'}</span>
         </div>
-        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">🧩 Tuần tự</span>
-          <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">↩️ Hướng xoay</span>
-          <span className="bg-white px-2 py-0.5 rounded-md border border-slate-200">🔄 Vòng lặp</span>
+        <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-wider text-slate-700">
+          <span className="bg-amber-400 text-black px-2 py-0.5 rounded-md border border-amber-500">🧩 Tuần tự</span>
+          <span className="bg-sky-300 text-black px-2 py-0.5 rounded-md border border-sky-400">↩️ Hướng xoay</span>
+          <span className="bg-orange-300 text-black px-2 py-0.5 rounded-md border border-orange-400">🔄 Vòng lặp</span>
         </div>
       </div>
 
-      {/* 2. Main 3-Column Studio Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Column 1: Toolbox Block Palette (4 Cols) */}
-        <div className="lg:col-span-4 order-3 lg:order-1 bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
-          <h4 className="text-xs font-black text-slate-700 mb-3 uppercase tracking-wider flex items-center justify-between pb-2 border-b border-slate-200">
-            <span>📦 KHO LỆNH THUẬT TOÁN</span>
-            <span className="text-[10px] text-slate-400 font-normal">Bấm để thêm</span>
-          </h4>
-
-          <div className="flex flex-col gap-2">
-            {TOOLBOX.map((tool) => (
-              <button
-                key={tool.code}
-                type="button"
-                onClick={() => addBlock(tool.code)}
-                disabled={isRunning || success}
-                className={`w-full text-left p-3 text-white rounded-xl border font-bold text-xs flex items-center justify-between shadow-xs transition-all cursor-pointer active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed ${tool.color}`}
-              >
-                <div>
-                  <span className="block text-xs font-extrabold">{tool.label}</span>
-                  <span className="text-[10px] text-white/80 font-normal block">{tool.desc}</span>
-                </div>
-                <Plus className="w-4 h-4 text-white/80" />
-              </button>
-            ))}
-          </div>
+      {/* Floating Toast trên Mobile/iPad */}
+      {message && (
+        <div className={`max-lg:fixed max-lg:top-12 max-lg:left-1/2 max-lg:-translate-x-1/2 max-lg:z-50 max-lg:px-3 max-lg:py-1.5 max-lg:rounded-xl max-lg:text-xs max-lg:font-black max-lg:shadow-xl max-lg:max-w-[90vw] max-lg:flex max-lg:items-center max-lg:gap-2 ${
+          success
+            ? 'max-lg:bg-emerald-400 max-lg:text-black max-lg:border-2 max-lg:border-emerald-500'
+            : isHitObstacle
+            ? 'max-lg:bg-rose-500 max-lg:text-white max-lg:border-2 max-lg:border-rose-600'
+            : 'max-lg:bg-amber-400 max-lg:text-black max-lg:border-2 max-lg:border-amber-500'
+        } lg:hidden`}>
+          <Mascot pose={getSpritePose()} size={18} />
+          <span className="truncate">{message}</span>
         </div>
+      )}
 
-        {/* Column 2: Scripting Workspace (4 Cols) */}
-        <div className="lg:col-span-4 order-2 lg:order-2 bg-purple-50/40 rounded-2xl p-4 border-2 border-dashed border-purple-200 min-h-[300px] flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-center mb-3 pb-2 border-b border-purple-100">
-              <h4 className="text-xs font-black text-purple-900 uppercase tracking-wider">
-                📑 KỊCH BẢN THUẬT TOÁN ({blocksWorkplace.length}/10)
-              </h4>
-              {blocksWorkplace.length > 0 && !isRunning && (
-                <button
-                  onClick={clearBlocks}
-                  className="text-xs text-rose-500 hover:text-rose-700 font-bold flex items-center gap-1 cursor-pointer"
-                  title="Xóa hết kịch bản"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Xóa hết</span>
-                </button>
-              )}
+      {/* 2. Main Workspace: Cố định 2 phần Trên-Dưới trên Mobile/iPad */}
+      <div className="flex-1 min-h-0 w-full flex flex-col max-lg:overflow-hidden max-lg:gap-1.5 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
+        
+        {/* === PHẦN 1: SÂN KHẤU MÊ CUNG 2D (Cố định ở NỬA TRÊN trên Mobile/iPad, Cột 3 trên Desktop) === */}
+        <div className="order-1 lg:order-3 lg:col-span-4 bg-slate-900 rounded-2xl lg:rounded-3xl p-1.5 lg:p-5 border-2 lg:border-4 border-slate-800 text-white flex flex-col items-center shrink-0 w-full max-lg:max-w-[340px] max-lg:sm:max-w-[400px] max-lg:mx-auto">
+          {/* Top toolbar of Stage */}
+          <div className="w-full flex items-center justify-between mb-1 px-1">
+            <div className="text-[10px] font-mono font-black uppercase tracking-wider text-white flex items-center gap-1.5">
+              <Compass className="w-3.5 h-3.5 text-amber-400" />
+              <span>SÂN KHẤU MÊ CUNG ({GRID_SIZE}x{GRID_SIZE})</span>
             </div>
 
-            {blocksWorkplace.length === 0 ? (
-              <div className="text-center py-12 sm:py-20 text-xs text-slate-400 font-medium">
-                Bấm các bước lệnh ở mục "KHO LỆNH" để lập trình đường đi! 🧭
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {blocksWorkplace.map((code, idx) => {
-                  const resolved = TOOLBOX.find((t) => t.code === code);
-                  const isStepping = activeStepIndex === idx;
-
-                  return (
-                    <div
-                      key={idx}
-                      className={`p-2.5 rounded-xl text-xs font-bold flex items-center justify-between text-white shadow-xs transition-all ${
-                        isStepping
-                          ? 'ring-3 ring-amber-400 scale-103 bg-amber-600 shadow-md'
-                          : resolved?.color || 'bg-indigo-600'
-                      }`}
-                    >
-                      <span>
-                        {idx + 1}. {resolved?.label || code}
-                      </span>
-                      {!isRunning && (
-                        <button
-                          onClick={() => removeBlock(idx)}
-                          className="text-white/70 hover:text-white p-0.5 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Execution Controls */}
-          <div className="pt-4 border-t border-purple-100 flex gap-2">
-            {!success ? (
-              <>
-                <button
-                  type="button"
-                  onClick={runSimulation}
-                  disabled={isRunning || blocksWorkplace.length === 0}
-                  className="flex-1 py-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
-                >
-                  <Flag className="w-4 h-4 fill-white" />
-                  <span>{isRunning ? 'Đang Chạy...' : 'CHẠY THUẬT TOÁN'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={resetSimulation}
-                  disabled={isRunning}
-                  className="py-3 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center cursor-pointer transition-colors"
-                  title="Đặt lại vị trí ban đầu"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              </>
-            ) : (
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={handleClaimSuccessReward}
-                className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
+                onClick={() => setShowCoordinates(!showCoordinates)}
+                className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 border ${
+                  showCoordinates
+                    ? 'bg-sky-300 text-black border-sky-400 shadow-xs'
+                    : 'bg-slate-800 text-slate-200 border-slate-700 hover:text-white'
+                }`}
+                title="Bật/Tắt hiển thị số tọa độ (X, Y) trên từng ô"
               >
-                <Award className="w-5 h-5" />
-                <span>NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH</span>
+                <Grid3X3 className="w-3 h-3 text-current" />
+                <span>{showCoordinates ? 'Ẩn Tọa Độ' : 'Tọa Độ'}</span>
               </button>
-            )}
-          </div>
-        </div>
-
-        {/* Column 3: Live 2D Stage Canvas Arena (4 Cols) */}
-        <div className="lg:col-span-4 order-1 lg:order-3 bg-slate-900 rounded-3xl p-4 sm:p-5 border-4 border-slate-800 text-white flex flex-col items-center">
-          <div className="w-full flex items-center justify-between mb-2">
-            <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5 text-indigo-400" />
-              <span>SÂN KHẤU MÊ CUNG 2D ({GRID_SIZE}x{GRID_SIZE})</span>
             </div>
-
-            {/* Toggle Coordinate Grid Mode */}
-            <button
-              type="button"
-              onClick={() => setShowCoordinates(!showCoordinates)}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 border ${
-                showCoordinates
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-xs'
-                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white'
-              }`}
-              title="Bật/Tắt hiển thị số tọa độ (X, Y) trên từng ô"
-            >
-              <Grid3X3 className="w-3 h-3" />
-              <span>{showCoordinates ? 'Ẩn Tọa Độ' : 'Hiện Tọa Độ'}</span>
-            </button>
           </div>
 
           {/* Theme Selector Pills */}
-          <div className="w-full flex items-center justify-center gap-1 mb-3 p-1 bg-slate-950/80 border border-slate-800 rounded-xl">
+          <div className="w-full flex items-center justify-center gap-1 mb-1 p-1 bg-slate-950/80 border border-slate-800 rounded-xl">
             {MAZE_THEMES.map((theme) => (
               <button
                 key={theme.id}
                 type="button"
                 onClick={() => setMazeThemeBg(theme.bg)}
-                className={`flex-1 px-1.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                className={`flex-1 px-1.5 py-0.5 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   mazeThemeBg === theme.bg
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                    ? 'bg-amber-400 text-black shadow-sm'
+                    : 'text-slate-200 hover:text-white hover:bg-slate-800 bg-slate-900/60'
                 }`}
                 title={`Đổi phông nền sân khấu sang ${theme.name}`}
               >
                 {theme.id === 'space' ? (
-                  <Rocket className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                  <Rocket className="w-3 h-3 shrink-0 text-current" />
                 ) : (
                   <PixelIcon
                     name={theme.icon}
                     category={theme.category || 'icons'}
-                    size={14}
+                    size={12}
                     style={{ imageRendering: 'pixelated' }}
                   />
                 )}
-                <span className="hidden sm:inline">{theme.name}</span>
+                <span>{theme.name}</span>
               </button>
             ))}
           </div>
 
-          {/* Grid Stage with Pixel Art Backdrop */}
-          <div className="relative w-full aspect-square max-w-[340px] sm:max-w-[400px] rounded-2xl overflow-hidden border-2 border-indigo-500/40 shadow-2xl p-2.5 select-none bg-slate-950/20">
+          {/* Grid Stage: Cố định tỷ lệ vuông không bẹp hay tràn màn hình */}
+          <div className="relative w-full aspect-square max-h-[33vh] max-lg:h-[33vh] max-w-[320px] sm:max-w-[380px] rounded-xl overflow-hidden border-2 border-indigo-500/40 shadow-xl p-2 select-none bg-slate-950/20 mx-auto">
             {/* Background Pixel Art */}
             <div className="absolute inset-0 pointer-events-none z-0">
               <PixelBackground
@@ -724,7 +712,7 @@ export default function AlgorithmMazeEngine({
                     {/* Star Goal: Trophy gold PixelIcon with glowing effect */}
                     {isStarHere && (
                       <div className="flex items-center justify-center animate-bounce select-none">
-                        <PixelIcon name="trophy-gold" size={32} style={{ imageRendering: 'pixelated' }} />
+                        <PixelIcon name="trophy-gold" size={28} style={{ imageRendering: 'pixelated' }} />
                       </div>
                     )}
 
@@ -734,7 +722,7 @@ export default function AlgorithmMazeEngine({
                         {obsInfo?.type === 'river' ? (
                           <PixelTile
                             name="water/water_00"
-                            size={34}
+                            size={30}
                             className="rounded-lg shadow-inner"
                             style={{ imageRendering: 'pixelated' }}
                           />
@@ -742,7 +730,7 @@ export default function AlgorithmMazeEngine({
                           <PixelIcon
                             name={obsInfo.name || 'obj-tree-002'}
                             category="obstacles"
-                            size={32}
+                            size={28}
                             style={{ imageRendering: 'pixelated' }}
                             onError={(e) => {
                               (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
@@ -752,7 +740,7 @@ export default function AlgorithmMazeEngine({
                           <PixelIcon
                             name={obsInfo.name || 'obj-grass-03'}
                             category="obstacles"
-                            size={26}
+                            size={24}
                             style={{ imageRendering: 'pixelated' }}
                             onError={(e) => {
                               (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
@@ -762,7 +750,7 @@ export default function AlgorithmMazeEngine({
                           <PixelIcon
                             name={obsInfo?.name || 'obj-stone-001'}
                             category="obstacles"
-                            size={30}
+                            size={26}
                             style={{ imageRendering: 'pixelated' }}
                             onError={(e) => {
                               (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
@@ -778,7 +766,7 @@ export default function AlgorithmMazeEngine({
                         <PixelIcon
                           name="obj-grass-03"
                           category="obstacles"
-                          size={24}
+                          size={22}
                           style={{ imageRendering: 'pixelated' }}
                           onError={(e) => {
                             (e.currentTarget as HTMLImageElement).src = '/assets/obstacles/obj-stone-001.webp';
@@ -829,10 +817,10 @@ export default function AlgorithmMazeEngine({
             </motion.div>
           </div>
 
-          {/* Console / Status Message */}
-          <div className="w-full mt-4 bg-slate-950 border border-slate-800 rounded-xl p-3 text-center">
+          {/* Console / Status Message (Desktop) */}
+          <div className="hidden lg:block w-full mt-3 bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-center">
             <p
-              className={`text-xs font-bold leading-relaxed ${
+              className={`text-xs font-black leading-relaxed ${
                 success
                   ? 'text-emerald-400'
                   : isHitObstacle
@@ -844,6 +832,136 @@ export default function AlgorithmMazeEngine({
             </p>
           </div>
         </div>
+
+        {/* === PHẦN 2: KHU VỰC LẬP TRÌNH (Cố định ở NỬA DƯỚI trên Mobile/iPad, 2 Cột Trái trên Desktop) === */}
+        <div className="order-2 flex-1 min-h-0 w-full max-lg:grid max-lg:grid-cols-2 max-lg:gap-1.5 lg:contents">
+          
+          {/* CỘT 1: KHO LỆNH THUẬT TOÁN */}
+          <div className="lg:col-span-4 lg:order-1 bg-slate-900 max-lg:border max-lg:border-slate-800 lg:bg-slate-50 rounded-2xl p-2 lg:p-4 border-slate-200/80 flex flex-col h-full overflow-hidden">
+            <h4 className="text-xs font-black text-white lg:text-slate-900 mb-2 uppercase tracking-wider flex items-center justify-between pb-1.5 border-b border-slate-800 lg:border-slate-200 shrink-0">
+              <span>📦 KHO LỆNH</span>
+              <span className="text-[10px] text-slate-200 lg:text-slate-600 font-bold">Chạm để thêm</span>
+            </h4>
+
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
+              {TOOLBOX.map((tool) => (
+                <button
+                  key={tool.code}
+                  type="button"
+                  onClick={() => addBlock(tool.code)}
+                  disabled={isRunning || success}
+                  className={`w-full text-left p-2 sm:p-2.5 rounded-xl border font-black text-xs flex items-center justify-between shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${tool.color}`}
+                >
+                  <div className="min-w-0">
+                    <span className="block text-xs font-black text-black truncate">{tool.label}</span>
+                    <span className="text-[10px] font-bold text-black block truncate">{tool.desc}</span>
+                  </div>
+                  <Plus className="w-4 h-4 shrink-0 stroke-[3] text-black" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* CỘT 2: KỊCH BẢN THUẬT TOÁN */}
+          <div className="lg:col-span-4 lg:order-2 bg-slate-900 max-lg:border max-lg:border-slate-800 lg:bg-purple-50/40 rounded-2xl p-2 lg:p-4 lg:border-2 lg:border-dashed lg:border-purple-200 flex flex-col h-full overflow-hidden justify-between">
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="flex justify-between items-center mb-2 pb-1.5 border-b border-slate-800 lg:border-purple-100 shrink-0">
+                <h4 className="text-xs font-black text-amber-300 lg:text-purple-950 uppercase tracking-wider truncate">
+                  📑 KỊCH BẢN ({blocksWorkplace.length}/10)
+                </h4>
+                {blocksWorkplace.length > 0 && !isRunning && (
+                  <button
+                    onClick={clearBlocks}
+                    className="text-xs text-rose-300 hover:text-rose-200 lg:text-rose-600 font-black flex items-center gap-1 cursor-pointer shrink-0"
+                    title="Xóa hết kịch bản"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Xóa hết</span>
+                  </button>
+                )}
+              </div>
+
+              {blocksWorkplace.length === 0 ? (
+                <div className="flex-1 flex items-center justify-center text-center p-3 text-xs text-white font-bold bg-slate-800/80 rounded-xl border border-slate-700">
+                  Chạm lệnh ở Kho Lệnh để lập trình đường đi! 🧭
+                </div>
+              ) : (
+                <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
+                  {blocksWorkplace.map((code, idx) => {
+                    const resolved = TOOLBOX.find((t) => t.code === code);
+                    const isStepping = activeStepIndex === idx;
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`p-2 rounded-xl text-xs font-black flex items-center justify-between shadow-xs transition-all ${
+                          isStepping
+                            ? 'ring-3 ring-amber-400 scale-102 bg-amber-400 text-black shadow-md'
+                            : resolved?.color || 'bg-amber-300 text-black border border-amber-400'
+                        }`}
+                      >
+                        <span className="truncate text-black font-black">
+                          {idx + 1}. {resolved?.label || code}
+                        </span>
+                        {!isRunning && (
+                          <button
+                            onClick={() => removeBlock(idx)}
+                            className="text-black hover:text-rose-700 p-0.5 cursor-pointer shrink-0"
+                            title="Xóa bước này"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Execution Controls on Desktop */}
+            <div className="hidden lg:flex pt-3 border-t border-purple-100 gap-2 shrink-0">
+              {!success ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={runSimulation}
+                    disabled={isRunning || blocksWorkplace.length === 0}
+                    className="flex-1 py-2.5 bg-gradient-to-r from-emerald-400 to-green-400 hover:from-emerald-300 hover:to-green-300 text-black font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
+                  >
+                    <Flag className="w-4 h-4 fill-black text-black" />
+                    <span>{isRunning ? 'Đang Chạy...' : 'CHẠY THUẬT TOÁN'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetSimulation}
+                    disabled={isRunning}
+                    className="py-2.5 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center cursor-pointer transition-colors"
+                    title="Đặt lại vị trí ban đầu"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleClaimSuccessReward}
+                  disabled={isClaimingReward}
+                  className="w-full py-3 bg-gradient-to-r from-amber-400 to-yellow-400 hover:opacity-95 text-black font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce disabled:opacity-80 disabled:cursor-wait"
+                >
+                  <Award className="w-5 h-5 text-black" />
+                  <span>
+                    {isClaimingReward
+                      ? 'ĐANG CẬP NHẬT THƯỞNG & CHUYỂN MÀN...'
+                      : `NHẬN +${lesson.xp_reward || 100} XP & TIẾP TỤC ➜`}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+        </div>
+
       </div>
     </div>
   );

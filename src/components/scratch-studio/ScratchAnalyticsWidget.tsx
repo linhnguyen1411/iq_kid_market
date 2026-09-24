@@ -65,14 +65,14 @@ export const ScratchAnalyticsWidget: React.FC = () => {
                 CSTA Standard
               </span>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-700 font-medium">
               Đo lường tiến độ 11 cấp độ và mức độ thông thạo các nhóm kỹ năng tư duy máy tính
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 text-xs font-black flex items-center gap-1.5 border border-amber-200/60 shadow-2xs">
+          <span className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-900 text-xs font-black flex items-center gap-1.5 border border-amber-300 shadow-2xs">
             <PixelIcon name="medal-rank-1" size={16} />
             <span>Chuỗi: {analytics.streak_days} Ngày</span>
           </span>
@@ -81,16 +81,16 @@ export const ScratchAnalyticsWidget: React.FC = () => {
 
       {/* 4 Chỉ Số Tổng Quan */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Cấp Độ Đã Qua</span>
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-700 mb-1">
+            <span className="text-[11px] font-black uppercase tracking-wider">Cấp Độ Đã Qua</span>
             <PixelIcon name="trophy-gold" size={18} />
           </div>
           <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-slate-800">
+            <span className="text-2xl font-black text-slate-900">
               {analytics.total_completed_lessons}
             </span>
-            <span className="text-xs font-bold text-slate-400">
+            <span className="text-xs font-bold text-slate-600">
               / {analytics.total_curriculum_lessons}
             </span>
           </div>
@@ -102,9 +102,9 @@ export const ScratchAnalyticsWidget: React.FC = () => {
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Sao Tích Lũy</span>
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-700 mb-1">
+            <span className="text-[11px] font-black uppercase tracking-wider">Sao Tích Lũy</span>
             <PixelIcon name="crown-gold" size={18} />
           </div>
           <div className="flex items-baseline gap-1.5">
@@ -113,45 +113,45 @@ export const ScratchAnalyticsWidget: React.FC = () => {
             </span>
             <span className="text-xs font-bold text-amber-500">⭐</span>
           </div>
-          <p className="text-[10px] text-slate-500 mt-2 font-medium">Đạt tối đa 3 sao mỗi bài</p>
+          <p className="text-[10px] text-slate-700 mt-2 font-bold">Đạt tối đa 3 sao mỗi bài</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Dự Án Sáng Tạo</span>
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-700 mb-1">
+            <span className="text-[11px] font-black uppercase tracking-wider">Dự Án Sáng Tạo</span>
             <PixelIcon name="book-open" size={18} />
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-2xl font-black text-indigo-600">
               {analytics.total_projects}
             </span>
-            <span className="text-xs font-bold text-slate-400">dự án</span>
+            <span className="text-xs font-bold text-slate-600">dự án</span>
           </div>
-          <p className="text-[10px] text-slate-500 mt-2 font-medium">Lưu trữ trên đám mây</p>
+          <p className="text-[10px] text-slate-700 mt-2 font-bold">Lưu trữ trên đám mây</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Kinh Nghiệm XP</span>
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-slate-700 mb-1">
+            <span className="text-[11px] font-black uppercase tracking-wider">Kinh Nghiệm XP</span>
             <PixelIcon name="coin-gold" size={18} />
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-2xl font-black text-orange-600">
               {analytics.xp_earned}
             </span>
-            <span className="text-xs font-bold text-slate-400">XP</span>
+            <span className="text-xs font-bold text-slate-600">XP</span>
           </div>
-          <p className="text-[10px] text-slate-500 mt-2 font-medium">Tích lũy nâng cấp bậc</p>
+          <p className="text-[10px] text-slate-700 mt-2 font-bold">Tích lũy nâng cấp bậc</p>
         </div>
       </div>
 
       {/* Tiến Độ 8 Nhóm Kỹ Năng Cốt Lõi */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">
+          <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider">
             Mức Độ Thông Thạo 8 Nhóm Kỹ Năng
           </h4>
-          <span className="text-[11px] font-bold text-slate-400">
+          <span className="text-[11px] font-black text-slate-700">
             {analytics.skills_mastery.filter(s => s.mastery_percent >= 100).length} / 8 Đã Làm Chủ
           </span>
         </div>
@@ -164,37 +164,37 @@ export const ScratchAnalyticsWidget: React.FC = () => {
                 key={item.skill}
                 className={`p-3.5 rounded-2xl border transition-all ${
                   isMastered
-                    ? 'bg-emerald-50/40 border-emerald-200/80'
+                    ? 'bg-emerald-50/70 border-emerald-300'
                     : item.mastery_percent > 0
-                    ? 'bg-amber-50/30 border-amber-200/60'
-                    : 'bg-slate-50/50 border-slate-100 opacity-70'
+                    ? 'bg-amber-50/50 border-amber-300'
+                    : 'bg-slate-50/70 border-slate-200'
                 }`}
               >
                 <div className="flex items-start justify-between gap-1 mb-2">
-                  <span className="text-xs font-bold text-slate-800 line-clamp-1">
+                  <span className="text-xs font-black text-slate-900 line-clamp-1">
                     {item.title}
                   </span>
                   <span className={`text-[10px] font-mono font-black shrink-0 ${
-                    isMastered ? 'text-emerald-600' : 'text-slate-500'
+                    isMastered ? 'text-emerald-700' : 'text-slate-700'
                   }`}>
                     {item.mastery_percent}%
                   </span>
                 </div>
 
-                <div className="w-full bg-slate-200/80 h-1.5 rounded-full overflow-hidden mb-1.5">
+                <div className="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden mb-1.5">
                   <div 
                     className={`h-full rounded-full transition-all duration-500 ${
                       isMastered 
                         ? 'bg-emerald-500' 
                         : item.mastery_percent > 0 
                         ? 'bg-amber-500' 
-                        : 'bg-slate-300'
+                        : 'bg-slate-400'
                     }`}
                     style={{ width: `${item.mastery_percent}%` }}
                   />
                 </div>
 
-                <span className="text-[9px] font-bold text-slate-400 block">
+                <span className="text-[9px] font-bold text-slate-600 block">
                   {isMastered ? '✨ Đã đạt yêu cầu' : `Mở khóa ở Cấp độ ${item.level_required}`}
                 </span>
               </div>

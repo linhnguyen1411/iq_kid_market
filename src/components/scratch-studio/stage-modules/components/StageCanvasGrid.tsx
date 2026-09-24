@@ -107,62 +107,68 @@ export default function StageCanvasGrid({
       ctx.restore();
     };
 
+    // ════════════════════════════════════════════════════════════════════════
+    // 🗺️ LƯỚI TỌA ĐỘ ĐƠN VỊ ĐỘNG (1 Ô = 1 TILE = 32PX, ĐỒNG BỘ THEO CAMERA)
+    // ════════════════════════════════════════════════════════════════════════
     const isScratchBackdrop = mapMode === 'backdrop' || mapMode === 'empty';
 
     if (isScratchBackdrop) {
       // ════════════════════════════════════════════════════════════════════════
-      // 🌟 HỆ TRỤC TỌA ĐỘ CHUẨN SCRATCH 480 x 360 (TÂM LÀ 0, 0 Ở CHÍNH GIỮA)
+      // 📐 LƯỚI TRỤC TỌA ĐỘ DESCARTES CHUẨN SCRATCH MIT (-240..240, -180..180)
       // ════════════════════════════════════════════════════════════════════════
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.fillRect(0, 0, stageWidth, stageHeight);
+
       const originX = stageWidth / 2;
       const originY = stageHeight / 2;
       const scaleX = stageWidth / 480;
       const scaleY = stageHeight / 360;
 
-      // Lớp phủ mờ nhẹ để các trục và nhãn tọa độ hiển thị nổi bật trên phông nền
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
-      ctx.fillRect(0, 0, stageWidth, stageHeight);
+      // 1. Đường lưới dọc theo trục X: các mốc 50 và 100 px
+      const xSteps = [-200, -150, -100, -50, 50, 100, 150, 200];
+      for (const sx of xSteps) {
+        const cx = originX + sx * scaleX;
+        const isMajor = sx % 100 === 0;
 
-      // Các bước chia trục chuẩn Scratch: X: ±60, ±120, ±180, ±240 | Y: ±60, ±120, ±180
-      const xSteps = [-180, -120, -60, 60, 120, 180];
-      const ySteps = [-120, -60, 60, 120];
-
-      // 1. Các đường gióng dọc (theo trục X)
-      for (const gx of xSteps) {
-        const sx = originX + gx * scaleX;
         ctx.beginPath();
-        ctx.moveTo(sx, 0);
-        ctx.lineTo(sx, stageHeight);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-        ctx.setLineDash([4, 4]);
+        ctx.moveTo(cx, 0);
+        ctx.lineTo(cx, stageHeight);
+        ctx.lineWidth = isMajor ? 1.4 : 0.8;
+        ctx.strokeStyle = isMajor
+          ? 'rgba(255, 255, 255, 0.65)'
+          : 'rgba(255, 255, 255, 0.25)';
         ctx.stroke();
-        ctx.setLineDash([]);
 
-        // Badge toạ độ X
-        const signText = gx > 0 ? `+${gx}` : `${gx}`;
-        drawBadge(signText, sx, originY + 14, '#fbbf24');
+        if (isMajor) {
+          const signText = sx > 0 ? `+${sx}` : `${sx}`;
+          drawBadge(signText, cx, originY + 14, '#fbbf24');
+        }
       }
 
-      // 2. Các đường gióng ngang (theo trục Y)
-      for (const gy of ySteps) {
-        const sy = originY - gy * scaleY;
-        ctx.beginPath();
-        ctx.moveTo(0, sy);
-        ctx.lineTo(stageWidth, sy);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-        ctx.setLineDash([4, 4]);
-        ctx.stroke();
-        ctx.setLineDash([]);
+      // 2. Đường lưới ngang theo trục Y: các mốc 50 và 100 px (Scratch: +Y hướng lên trên)
+      const ySteps = [-150, -100, -50, 50, 100, 150];
+      for (const sy of ySteps) {
+        const cy = originY - sy * scaleY;
+        const isMajor = sy % 100 === 0;
 
-        // Badge toạ độ Y
-        const signText = gy > 0 ? `+${gy}` : `${gy}`;
-        drawBadge(signText, originX + 20, sy, '#38bdf8');
+        ctx.beginPath();
+        ctx.moveTo(0, cy);
+        ctx.lineTo(stageWidth, cy);
+        ctx.lineWidth = isMajor ? 1.4 : 0.8;
+        ctx.strokeStyle = isMajor
+          ? 'rgba(255, 255, 255, 0.65)'
+          : 'rgba(255, 255, 255, 0.25)';
+        ctx.stroke();
+
+        if (isMajor) {
+          const signText = sy > 0 ? `+${sy}` : `${sy}`;
+          drawBadge(signText, originX + 22, cy, '#38bdf8');
+        }
       }
 
-      // 3. Trục hoành X chính (Màu Vàng Amber, Y = 0)
+      // 3. Trục hoành X chính (Màu cam #f59e0b, từ -240 đến +240)
       ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
       ctx.shadowBlur = 4;
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = '#f59e0b';
@@ -172,16 +178,15 @@ export default function StageCanvasGrid({
       ctx.stroke();
       ctx.restore();
 
-      // Mũi tên và nhãn trục X
-      drawArrow(stageWidth - 28, originY, stageWidth - 6, originY, '#f59e0b');
-      drawBadge('X: +240', stageWidth - 28, originY - 14, '#f59e0b');
+      drawArrow(stageWidth - 32, originY, stageWidth - 6, originY, '#f59e0b');
+      drawBadge('+X (+240)', stageWidth - 34, originY - 14, '#f59e0b');
 
-      drawArrow(28, originY, 6, originY, '#f59e0b');
-      drawBadge('X: -240', 28, originY - 14, '#f59e0b');
+      drawArrow(32, originY, 6, originY, '#f59e0b');
+      drawBadge('-X (-240)', 34, originY - 14, '#f59e0b');
 
-      // 4. Trục tung Y chính (Màu Xanh Sky, X = 0)
+      // 4. Trục tung Y chính (Màu xanh #38bdf8, từ -180 đến +180)
       ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
       ctx.shadowBlur = 4;
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = '#38bdf8';
@@ -191,18 +196,17 @@ export default function StageCanvasGrid({
       ctx.stroke();
       ctx.restore();
 
-      // Mũi tên và nhãn trục Y
       drawArrow(originX, 28, originX, 6, '#38bdf8');
-      drawBadge('Y: +180', originX + 26, 20, '#38bdf8');
+      drawBadge('+Y (+180)', originX + 28, 20, '#38bdf8');
 
       drawArrow(originX, stageHeight - 28, originX, stageHeight - 6, '#38bdf8');
-      drawBadge('Y: -180', originX + 26, stageHeight - 20, '#38bdf8');
+      drawBadge('-Y (-180)', originX + 28, stageHeight - 20, '#38bdf8');
 
-      // 5. Điểm gốc tọa độ (0, 0) chính giữa sân khấu
+      // 5. Tâm (0, 0)
       ctx.save();
       ctx.beginPath();
-      ctx.arc(originX, originY, 10, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+      ctx.arc(originX, originY, 9, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.2)';
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#fbbf24';
@@ -213,26 +217,20 @@ export default function StageCanvasGrid({
       ctx.fillStyle = '#ffffff';
       ctx.fill();
 
-      drawBadge('(0, 0)', originX - 22, originY - 14, '#fbbf24', 'rgba(15, 23, 42, 0.95)');
+      drawBadge('(0, 0)', originX - 18, originY - 14, '#fbbf24', 'rgba(15, 23, 42, 0.95)');
       ctx.restore();
 
-      // 6. Nhãn 4 góc sân khấu
-      drawBadge('(-240, 180)', 34, 14, '#94a3b8');
-      drawBadge('(240, 180)', stageWidth - 34, 14, '#94a3b8');
-      drawBadge('(-240, -180)', 34, stageHeight - 14, '#94a3b8');
-      drawBadge('(240, -180)', stageWidth - 34, stageHeight - 14, '#94a3b8');
-
-      // 7. HUD Tiêu đề Lưới Scratch
+      // 6. Legend Badge
+      const legendText = '📐 Lưới Tọa Độ Chuẩn Scratch (X: -240..240, Y: -180..180)';
       ctx.save();
-      const legendText = '📐 Lưới Tọa Độ Scratch (X: -240..240, Y: -180..180)';
       ctx.font = 'bold 10px system-ui, -apple-system, sans-serif';
       const textW = ctx.measureText(legendText).width;
-      const lx = originX - textW / 2 - 8;
+      const lx = stageWidth - textW - 20;
       const ly = 8;
-      const lw = textW + 16;
+      const lw = textW + 14;
       const lh = 22;
 
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -247,12 +245,11 @@ export default function StageCanvasGrid({
       ctx.fillStyle = '#f1f5f9';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(legendText, originX, ly + lh / 2);
+      ctx.fillText(legendText, lx + lw / 2, ly + lh / 2);
       ctx.restore();
-
     } else {
       // ════════════════════════════════════════════════════════════════════════
-      // 🗺️ LƯỚI Ô TILE RPG CHO BẢN ĐỒ 2D (Natural Tile Map)
+      // 🗺️ LƯỚI TỌA ĐỘ ĐƠN VỊ ĐỘNG CHO BẢN ĐỒ 2D RPG (1 Ô = 1 TILE = 32PX)
       // ════════════════════════════════════════════════════════════════════════
       const originX = stageWidth / 2 + renderCamX;
       const originY = stageHeight / 2 + renderCamY;

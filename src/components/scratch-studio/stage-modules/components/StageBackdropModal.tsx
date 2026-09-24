@@ -47,14 +47,14 @@ export default function StageBackdropModal({
         {/* Header Modal */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/70 shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-600/30 border border-indigo-500/50 flex items-center justify-center">
-              <ImageIcon className="w-5 h-5 text-indigo-400" />
+            <div className="w-9 h-9 rounded-xl bg-amber-400 flex items-center justify-center shadow-xs">
+              <ImageIcon className="w-5 h-5 text-black stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="text-base sm:text-lg font-black tracking-wide font-pixel">
+              <h3 className="text-base sm:text-lg font-black tracking-wide font-pixel text-white">
                 CHỌN SÂN KHẤU & PHÔNG NỀN (PIXEL STAGES)
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-200 font-medium">
                 Lựa chọn từ bộ sưu tập 15 phông nền Pixel Art 16-bit và 4 bản đồ tương tác 2D
               </p>
             </div>
@@ -62,7 +62,7 @@ export default function StageBackdropModal({
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer"
+            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors cursor-pointer"
             title="Đóng modal"
           >
             <X className="w-5 h-5" />
@@ -77,15 +77,15 @@ export default function StageBackdropModal({
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
                   isActive
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                    ? 'bg-amber-400 text-black shadow-sm'
+                    : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700 hover:text-white font-bold'
                 }`}
               >
                 <span>{cat.label}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-md ${
-                  isActive ? 'bg-indigo-700/80 text-white' : 'bg-slate-900 text-slate-500'
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-md font-black ${
+                  isActive ? 'bg-amber-300 text-black' : 'bg-slate-900 text-slate-200'
                 }`}>
                   {cat.count}
                 </span>
@@ -106,7 +106,7 @@ export default function StageBackdropModal({
                 onClick={() => handlePickStage(stage)}
                 className={`group relative rounded-2xl overflow-hidden border-2 transition-all cursor-pointer flex flex-col justify-between bg-slate-950/80 hover:scale-102 hover:shadow-xl ${
                   isSelected
-                    ? 'border-indigo-500 ring-4 ring-indigo-500/30 shadow-indigo-900/40 shadow-lg'
+                    ? 'border-amber-400 ring-4 ring-amber-400/30 shadow-amber-900/40 shadow-lg'
                     : 'border-slate-800 hover:border-slate-600'
                 }`}
               >
@@ -124,10 +124,10 @@ export default function StageBackdropModal({
 
                   {/* Badge Category */}
                   <div className="absolute top-2 left-2 flex items-center gap-1">
-                    <span className={`text-[9px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider backdrop-blur-md shadow-xs ${
+                    <span className={`text-[9px] font-black px-2 py-0.5 rounded-md uppercase tracking-wider backdrop-blur-md shadow-xs ${
                       isTilemap
-                        ? 'bg-emerald-600/90 text-white border border-emerald-400/40'
-                        : 'bg-indigo-600/90 text-white border border-indigo-400/40'
+                        ? 'bg-emerald-400 text-black border border-emerald-300'
+                        : 'bg-amber-400 text-black border border-amber-300'
                     }`}>
                       {isTilemap ? 'Bản Đồ 2D' : 'Phông Nền Pixel'}
                     </span>
@@ -135,8 +135,8 @@ export default function StageBackdropModal({
 
                   {/* Selected check indicator */}
                   {isSelected && (
-                    <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center shadow-md border border-white/50">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                    <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-emerald-400 text-black flex items-center justify-center shadow-md border-2 border-black/30">
+                      <Check className="w-3.5 h-3.5 stroke-[3] text-black" />
                     </div>
                   )}
                 </div>
@@ -144,19 +144,19 @@ export default function StageBackdropModal({
                 {/* Stage Info */}
                 <div className="p-3.5 flex-1 flex flex-col justify-between">
                   <div>
-                    <h4 className="text-sm font-black text-white group-hover:text-indigo-300 transition-colors flex items-center gap-1.5 mb-1">
+                    <h4 className="text-sm font-black text-white group-hover:text-amber-300 transition-colors flex items-center gap-1.5 mb-1">
                       <span>{stage.name}</span>
                     </h4>
-                    <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed">
+                    <p className="text-[11px] text-slate-200 font-medium line-clamp-2 leading-relaxed">
                       {stage.description}
                     </p>
                   </div>
 
-                  <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                    <span className="text-slate-500">
+                  <div className="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-300 font-mono">
+                    <span className="text-slate-300 font-bold">
                       {isTilemap ? 'Stardew 50x40' : '480x360 HD'}
                     </span>
-                    <span className={`font-bold ${isSelected ? 'text-indigo-400' : 'text-slate-400 group-hover:text-slate-200'}`}>
+                    <span className={`font-black ${isSelected ? 'text-amber-300' : 'text-slate-200 group-hover:text-white'}`}>
                       {isSelected ? 'Đang kích hoạt' : 'Bấm để áp dụng'}
                     </span>
                   </div>
@@ -167,14 +167,14 @@ export default function StageBackdropModal({
         </div>
 
         {/* Footer info */}
-        <div className="px-6 py-3 border-t border-slate-800 bg-slate-950/70 flex items-center justify-between text-xs text-slate-400 shrink-0">
+        <div className="px-6 py-3 border-t border-slate-800 bg-slate-950/70 flex items-center justify-between text-xs text-slate-200 font-medium shrink-0">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-400" />
             <span>Mẹo: Bạn có thể đổi sân khấu bất kỳ lúc nào khi đang sáng tạo kịch bản!</span>
           </div>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition-colors cursor-pointer"
+            className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs transition-colors cursor-pointer"
           >
             Đóng
           </button>

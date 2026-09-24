@@ -63,7 +63,7 @@ export function checkTileCollision(
   customDecorations: ObstacleItem[] = [],
   customLayout?: TileCode[][]
 ): { blocked: boolean; obstacleName?: string } {
-  // 1. Ở chế độ Backdrop / Empty: Sân phẳng tự do để học lập trình Scratch, tuyệt đối KHÔNG CÓ TƯỜNG hay vật cản!
+  // 1. Ở chế độ Phông Nền (Backdrop / Empty): Sân phẳng tự do để học lập trình Scratch, tuyệt đối KHÔNG CÓ VẬT CẢN!
   if (mapMode === 'empty' || mapMode === 'backdrop') {
     return { blocked: false };
   }
@@ -74,9 +74,9 @@ export function checkTileCollision(
   const mapRow = SPAWN_WORLD_ROW - roundedY;
   const mapCol = SPAWN_WORLD_COL + roundedX;
 
-  // 2. Va chạm Rìa Thế Giới (30 cols x 20 rows) - chỉ áp dụng cho Natural map khi chạm mép ngoài cùng
-  if (mapRow <= 0 || mapRow >= WORLD_ROWS - 1 || mapCol <= 0 || mapCol >= WORLD_COLS - 1) {
-    return { blocked: true, obstacleName: 'rìa thế giới 🧱' };
+  // 2. Va chạm Ranh Giới Bản Đồ 2D (Chạm hàng cây/đá rìa ngoài cùng của thế giới)
+  if (mapRow <= 1 || mapRow >= WORLD_ROWS - 2 || mapCol <= 1 || mapCol >= WORLD_COLS - 2) {
+    return { blocked: true, obstacleName: 'ranh giới bản đồ 🧱' };
   }
 
 
