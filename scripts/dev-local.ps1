@@ -1,28 +1,27 @@
-# Script khởi động an toàn, tự động dò tìm cổng trống, tránh xung đột với các dự án khác
-$OutputEncoding = [System.Text.Encoding]::UTF8
+# Script khoi dong an toan, tu dong do tim cong trong, tranh xung dot voi cac du an khac
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
 
-$ProjectRoot = Split-Path -Parent $PSScriptRoot
+$ProjectRoot = (Resolve-Path "$PSScriptRoot\..").Path
 Set-Location $ProjectRoot
 
 Write-Host "===================================================" -ForegroundColor Cyan
-Write-Host "🚀 IQ KID MARKET - KHỞI ĐỘNG DEV SAFE PORTS" -ForegroundColor Yellow
+Write-Host "IQ KID MARKET - KHOI DONG DEV SAFE PORTS" -ForegroundColor Yellow
 Write-Host "===================================================" -ForegroundColor Cyan
 
-# Hàm kiểm tra port có đang bị chiếm không
-function Test-PortInUse($Port) {
+# Ham kiem tra port co dang bi chiem khong
+function Test-PortInUse([int]$Port) {
     $conn = Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue
     return ($null -ne $conn)
 }
 
-# Hàm tìm port trống trong danh sách ưu tiên
-function Get-AvailablePort($candidatePorts) {
+# Ham tim port trong trong danh sach uu tien
+function Get-AvailablePort([int[]]$candidatePorts) {
     foreach ($p in $candidatePorts) {
         if (-not (Test-PortInUse -Port $p)) {
             return $p
         }
     }
-    # Nếu tất cả candidate đều bận, tìm ngẫu nhiên trong dải an toàn
     for ($p = 8010; $p -le 8090; $p++) {
         if (-not (Test-PortInUse -Port $p)) {
             return $p
@@ -31,40 +30,42 @@ function Get-AvailablePort($candidatePorts) {
     return $candidatePorts[0]
 }
 
-# 1. Xác định cổng Backend an toàn (Ưu tiên 8005, 8002, 8003, 8000)
+# 1. Xac dinh cong Backend an toan (Uu tien 8005, 8002, 8003, 8000)
 $backendPort = Get-AvailablePort @(8005, 8002, 8003, 8000)
-Write-Host "📡 Backend FastAPI sẽ chạy trên cổng: $backendPort" -ForegroundColor Green
+Write-Host "Backend FastAPI se chay tren cong: $backendPort" -ForegroundColor Green
 
-# 2. Xác định cổng Frontend an toàn (Ưu tiên 5175, 5174, 5176, 5173 - TRÁNH 3000 vì có dự án khác)
+# 2. Xac dinh cong Frontend an toan (Uu tien 5175, 5174, 5176, 5173 - TRANH 3000)
 $frontendPort = Get-AvailablePort @(5175, 5174, 5176, 5173)
-Write-Host "🌐 Frontend Vite sẽ chạy trên cổng:    $frontendPort" -ForegroundColor Green
+Write-Host "Frontend Vite se chay tren cong:    $frontendPort" -ForegroundColor Green
 
-# 3. Chuẩn bị môi trường Backend Python
-Write-Host "`n[1/3] Đang chuẩn bị Backend FastAPI..." -ForegroundColor Green
-$venvPython = Join-Path $ProjectRoot "backend\venv\Scripts\python.exe"
+# 3. Chuan bi moi truong Backend Python
+Write-Host "`n[1/3] Dang chuan bi Backend FastAPI..." -ForegroundColor Green
+$venvPython = "$ProjectRoot\backend\venv\Scripts\python.exe"
 if (-not (Test-Path $venvPython)) {
-    Write-Host "Đang tạo môi trường ảo Python venv..." -ForegroundColor Yellow
+    Write-Host "Dang tao moi truong ao Python venv..." -ForegroundColor Yellow
     python -m venv "$ProjectRoot\backend\venv"
     & "$ProjectRoot\backend\venv\Scripts\pip.exe" install -r "$ProjectRoot\backend\requirements.txt"
 }
 
-# Khởi động Backend trong cửa sổ PowerShell mới
-Write-Host "[2/3] Khởi động Backend FastAPI trên cổng $backendPort..." -ForegroundColor Green
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "Set-Location '$ProjectRoot\backend'; & '$venvPython' -m uvicorn app.main:app --reload --port $backendPort"
+# Khoi dong Backend trong cua so PowerShell rieng
+Write-Host "[2/3] Khoi dong Backend FastAPI tren cong $backendPort..." -ForegroundColor Green
+$backendCmd = "Set-Location '$ProjectRoot\backend'; & '$venvPython' -m uvicorn app.main:app --reload --port $backendPort"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", $backendCmd
 
-# 4. Khởi động Frontend với Proxy trỏ tới Backend port đã chọn
-Write-Host "[3/3] Khởi động Frontend Vite trên cổng $frontendPort..." -ForegroundColor Green
+# 4. Khoi dong Frontend voi Proxy tro toi Backend port da chon
+Write-Host "[3/3] Khoi dong Frontend Vite tren cong $frontendPort..." -ForegroundColor Green
 if (-not (Test-Path "$ProjectRoot\node_modules")) {
     npm install
 }
 
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "`$env:VITE_API_PROXY_TARGET='http://127.0.0.1:$backendPort'; `$env:VITE_PORT='$frontendPort'; Set-Location '$ProjectRoot'; npm run dev"
+$frontendCmd = "`$env:VITE_API_PROXY_TARGET='http://127.0.0.1:$backendPort'; `$env:VITE_PORT='$frontendPort'; Set-Location '$ProjectRoot'; npm run dev"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", $frontendCmd
 
 Write-Host "`n===================================================" -ForegroundColor Cyan
-Write-Host "🎉 HỆ THỐNG ĐÃ KHỞI ĐỘNG THÀNH CÔNG AN TOÀN!" -ForegroundColor Green
-Write-Host "🌐 Frontend: http://localhost:$frontendPort" -ForegroundColor White
-Write-Host "📡 Backend:  http://localhost:$backendPort/docs" -ForegroundColor White
-Write-Host "🔒 Tránh xung đột: Hoàn toàn không đụng vào port 3000 và 5432/5434" -ForegroundColor Gray
+Write-Host "HE THONG DA KHOI DONG THANH CONG AN TOAN!" -ForegroundColor Green
+Write-Host "Frontend: http://localhost:$frontendPort" -ForegroundColor White
+Write-Host "Backend:  http://localhost:$backendPort/docs" -ForegroundColor White
+Write-Host "Tranh xung dot: Hoan toan khong dung vao port 3000 va 5432/5434" -ForegroundColor Gray
 Write-Host "===================================================" -ForegroundColor Cyan
 
 Start-Sleep -Seconds 2
