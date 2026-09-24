@@ -93,6 +93,8 @@ export default defineConfig(() => {
     },
     server: {
       host: '0.0.0.0',
+      port: Number(process.env.VITE_PORT) || 5173,
+      strictPort: false,
       // Cursor/cloud preview uses a public hostname; Vite 6 blocks it unless allowed.
       allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
@@ -113,6 +115,8 @@ export default defineConfig(() => {
       },
     },
     preview: {
+      port: Number(process.env.VITE_PORT) || 5173,
+      strictPort: false,
       // vite preview (dung trong Docker production) can proxy rieng, khong dung chung 'server'
       proxy: {
         '/api': {

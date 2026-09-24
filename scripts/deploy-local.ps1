@@ -12,12 +12,12 @@ Write-Host "====================================================================
 Write-Host "Thu muc du an: $ProjectRoot" -ForegroundColor Gray
 Write-Host ""
 Write-Host "Vui long chon thao tac:" -ForegroundColor White
-Write-Host " [1] Che do 1: Docker Compose Full Stack (Khuyen dung - 3 Containers)" -ForegroundColor Green
-Write-Host "     - Chay Frontend (3000), FastAPI Backend (8000), PostgreSQL (5432)" -ForegroundColor Gray
-Write-Host " [2] Che do 2: Frontend Dev Server (Node.js + Vite)" -ForegroundColor Green
-Write-Host "     - Chay nhanh UI tai http://localhost:5173 (can backend port 8000)" -ForegroundColor Gray
-Write-Host " [3] Kiem tra moi truong Local (Health Check)" -ForegroundColor Yellow
-Write-Host " [4] Dung toan bo Docker Containers cua du an" -ForegroundColor Red
+Write-Host " [1] Che do 1: Khoi dong Dev Server an toan (FastAPI port 8005 + Vite port 5175)" -ForegroundColor Green
+Write-Host "     - Tu dong tranh xung dot port 3000, 8000 voi cac du an khac" -ForegroundColor Gray
+Write-Host " [2] Che do 2: Build Production & Preview Local (port 5175)" -ForegroundColor Green
+Write-Host "     - Build bundle toi uu va chay thu nghiem" -ForegroundColor Gray
+Write-Host " [3] Che do 3: Docker Compose (Can Docker Desktop)" -ForegroundColor Yellow
+Write-Host " [4] Kiem tra moi truong Local & Cac cong dang su dung" -ForegroundColor Yellow
 Write-Host " [5] Thoat" -ForegroundColor White
 Write-Host ""
 
@@ -25,6 +25,12 @@ $choice = Read-Host "Nhap so lua chon cua ban (1-5)"
 
 switch ($choice) {
     "1" {
+        & "$PSScriptRoot\dev-local.ps1"
+    }
+    "2" {
+        & "$PSScriptRoot\build-and-preview-local.ps1"
+    }
+    "3" {
         Write-Host "`n>>> Dang khoi dong Docker Compose Stack..." -ForegroundColor Cyan
         if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
             Write-Host "[LOI] Chua cai dat Docker Desktop hoac chua bat Docker Daemon!" -ForegroundColor Red
@@ -37,41 +43,29 @@ switch ($choice) {
             }
         }
         docker compose up -d --build
-        Write-Host "`n=======================================================================" -ForegroundColor Green
-        Write-Host "DU AN DA DEPLOY THANH CONG TREN DOCKER LOCAL!" -ForegroundColor Green
-        Write-Host "=======================================================================" -ForegroundColor Green
-        Write-Host " Frontend App:        http://localhost:3000" -ForegroundColor Cyan
-        Write-Host " FastAPI Docs API:    http://localhost:8000/docs" -ForegroundColor Cyan
-        Write-Host " PostgreSQL DB:       localhost:5432 (iqkids_user / iqkids_db)" -ForegroundColor Cyan
-        Write-Host "=======================================================================" -ForegroundColor Green
-        Start-Process "http://localhost:3000"
     }
-    "2" {
-        Write-Host "`n>>> Dang khoi dong Frontend Dev Server..." -ForegroundColor Cyan
-        if (-not (Test-Path "node_modules")) {
-            Write-Host "[!] Dang cai dat node_modules..." -ForegroundColor Yellow
-            npm install
-        }
-        Write-Host " Dang mo trinh duyet toi http://localhost:5173 ..." -ForegroundColor Green
-        Start-Process "http://localhost:5173"
-        npm run dev
-    }
-    "3" {
-        Write-Host "`n>>> KIEM TRA MOI TRUONG LOCAL:" -ForegroundColor Yellow
+    "4" {
+        Write-Host "`n>>> KIEM TRA MOI TRUONG LOCAL & CAC CONG:" -ForegroundColor Yellow
         $node = Get-Command node -ErrorAction SilentlyContinue
         $docker = Get-Command docker -ErrorAction SilentlyContinue
         $python = Get-Command python -ErrorAction SilentlyContinue
         $psql = Get-Command psql -ErrorAction SilentlyContinue
 
         if ($node) { Write-Host "  [OK] Node.js:     $($node.Source)" -ForegroundColor Green } else { Write-Host "  [X]  Node.js:     Chua co" -ForegroundColor Red }
-        if ($docker) { Write-Host "  [OK] Docker:      $($docker.Source)" -ForegroundColor Green } else { Write-Host "  [X]  Docker:      Chua co" -ForegroundColor Red }
+        if ($docker) { Write-Host "  [OK] Docker:      $($docker.Source)" -ForegroundColor Green } else { Write-Host "  [!]  Docker:      Khong co san trong PATH (Dung che do 1 & 2 Node.js)" -ForegroundColor Yellow }
         if ($python) { Write-Host "  [OK] Python:      $($python.Source)" -ForegroundColor Green } else { Write-Host "  [X]  Python:      Chua co" -ForegroundColor Red }
-        if ($psql) { Write-Host "  [OK] PostgreSQL:  $($psql.Source)" -ForegroundColor Green } else { Write-Host "  [X]  PostgreSQL:  Chua co" -ForegroundColor Red }
-    }
-    "4" {
-        Write-Host "`n>>> Dang dung cac Docker Containers..." -ForegroundColor Red
-        docker compose down
-        Write-Host "[OK] Da dung hoan toan cac dich vu Docker." -ForegroundColor Green
+        if ($psql) { Write-Host "  [OK] PostgreSQL:  $($psql.Source)" -ForegroundColor Green } else { Write-Host "  [!]  PostgreSQL:  psql CLI chua trong PATH" -ForegroundColor Yellow }
+
+        Write-Host "`n>>> TINH TRANG CAC CONG LOCAL:" -ForegroundColor Cyan
+        $checkPorts = @(3000, 5173, 5175, 5432, 8000, 8005)
+        foreach ($p in $checkPorts) {
+            $conn = Get-NetTCPConnection -LocalPort $p -ErrorAction SilentlyContinue
+            if ($conn) {
+                Write-Host "  [DANG DUNG] Cong $p dang bi chiem boi tien trinh PID: $($conn[0].OwningProcess)" -ForegroundColor Red
+            } else {
+                Write-Host "  [TRONG - AN TOAN] Cong $p san sang su dung" -ForegroundColor Green
+            }
+        }
     }
     Default {
         Write-Host "Tam biet!" -ForegroundColor Yellow
