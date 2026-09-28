@@ -320,3 +320,127 @@ def update_profile_auth(
     db.commit()
     db.refresh(user)
     return {"success": True, "user": schemas.UserOut.model_validate(user).model_dump()}
+
+
+@router.post("/guest")
+def register_guest(
+    request: Request,
+    response: Response,
+    body: schemas.GuestRegisterIn,
+    db: Session = Depends(get_db),
+):
+    """
+    Tạo tài khoản Guest 1-click cho học sinh tham gia nhanh qua Class Code/URL:
+    - Sinh User ID và Username nội bộ duy nhất.
+    - Gán vai trò student, cờ is_guest = True.
+    - Cấp Ví Sao IQ (số dư 0), mở khóa game nhập môn g1.
+    - Cấp bộ đôi JWT Access Token + Refresh Token (HttpOnly Cookie).
+    - Toàn bộ tiến trình học tập, cúp, điểm số đều được lưu trữ vĩnh viễn trên bản ghi này.
+    """
+    clean_name = (body.display_name or "").strip()
+    if not clean_name:
+        clean_name = "Học sinh mới"
+    if len(clean_name) > 100:
+        clean_name = clean_name[:100]
+
+    ts = int(time.time() * 1000)
+    entropy = uuid.uuid4().hex[:6]
+    user_id = f"u_guest_{ts}_{entropy}"
+    guest_username = f"guest_{ts}_{entropy[:4]}"
+    temp_password = uuid.uuid4().hex
+
+    new_guest = models.User(
+        id=user_id,
+        username=guest_username,
+        password_hash=hash_password(temp_password),
+        name=clean_name,
+        role="student",
+        grade=1,
+        avatar="smile_tiger",
+        xp=100,
+        level=1,
+        streak=1,
+        is_guest=True,
+    )
+    db.add(new_guest)
+    db.flush()
+
+    new_wallet = models.Wallet(user_id=user_id, balance=0)
+    db.add(new_wallet)
+    db.add(models.Purchase(user_id=user_id, game_id="g1", purchased_price=0))
+
+    db.commit()
+    db.refresh(new_guest)
+
+    auth_data = _build_auth_response(new_guest, db)
+
+    is_secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(
+        key="iqkids_refresh_token",
+        value=auth_data["refresh_token"],
+        httponly=True,
+        secure=is_secure,
+        samesite="lax",
+        max_age=7 * 86400,
+        path="/api/auth",
+    )
+
+    return auth_data
+
+
+@router.post("/complete-account")
+def complete_account(
+    request: Request,
+    response: Response,
+    body: schemas.CompleteAccountIn,
+    current_user: models.User = Depends(get_current_user_required),
+    db: Session = Depends(get_db),
+):
+    """
+    Nâng cấp tài khoản Guest thành Tài khoản Chính thức (Registered User):
+    - Đặt username chính thức và mật khẩu cá nhân.
+    - Cập nhật is_guest = False.
+    - Giữ nguyên 100% user.id, ví xu, cúp, điểm số, và thành viên lớp học. Tuyệt đối không tạo user thứ hai!
+    """
+    clean_username = body.username.strip().lower()
+    if len(clean_username) < 3:
+        raise HTTPException(status_code=400, detail="Tên đăng nhập phải có ít nhất 3 ký tự!")
+
+    if len(body.password) < 4:
+        raise HTTPException(status_code=400, detail="Mật khẩu phải có ít nhất 4 ký tự!")
+
+    # Kiểm tra trùng username với người dùng khác
+    existing = (
+        db.query(models.User)
+        .filter(models.User.username == clean_username, models.User.id != current_user.id)
+        .first()
+    )
+    if existing:
+        raise HTTPException(status_code=400, detail="Tên đăng nhập này đã có người sử dụng. Vui lòng chọn tên khác!")
+
+    current_user.username = clean_username
+    current_user.password_hash = hash_password(body.password)
+    current_user.is_guest = False
+    if body.name and body.name.strip():
+        current_user.name = body.name.strip()
+
+    db.commit()
+    db.refresh(current_user)
+
+    auth_data = _build_auth_response(current_user, db)
+
+    is_secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(
+        key="iqkids_refresh_token",
+        value=auth_data["refresh_token"],
+        httponly=True,
+        secure=is_secure,
+        samesite="lax",
+        max_age=7 * 86400,
+        path="/api/auth",
+    )
+
+    return {
+        **auth_data,
+        "message": "Chúc mừng bạn đã hoàn thiện tài khoản thành công! Dữ liệu học tập đã được lưu vĩnh viễn.",
+    }

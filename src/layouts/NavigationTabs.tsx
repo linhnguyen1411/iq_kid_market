@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Compass, Gamepad2, Code, Trophy,
-  CreditCard, Settings,
+  CreditCard, Settings, GraduationCap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { paths } from '../routes/paths';
@@ -25,6 +25,12 @@ export const NavigationTabs: React.FC = () => {
   }
 
   if (isTeacherStudio) {
+    tabs.push({
+      to: paths.teacher,
+      label: 'Lớp Học',
+      icon: <GraduationCap className="w-4 h-4" />,
+      badge: 'Lớp',
+    });
     tabs.push({
       to: paths.studio,
       label: 'Studio Sáng Tạo',

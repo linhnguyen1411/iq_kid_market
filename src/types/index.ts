@@ -10,6 +10,7 @@ export interface User {
   xp: number;
   level: number;
   streak: number;
+  is_guest?: boolean;
   last_active_date?: string | null;
 }
 
@@ -313,4 +314,92 @@ export interface ScratchAnalytics {
   skills_mastery: ScratchSkillMasteryItem[];
   badges: ScratchBadgeItem[];
 }
+
+export interface Classroom {
+  id: string;
+  teacher_id: string;
+  name: string;
+  description?: string | null;
+  grade?: number | null;
+  class_code: string;
+  status: string;
+  created_at: string;
+  member_count?: number;
+  active_activities_count?: number;
+}
+
+export interface ClassroomMember {
+  id: string;
+  classroom_id: string;
+  user_id: string;
+  display_name: string;
+  role: string;
+  status: string;
+  joined_at: string;
+  user?: User | null;
+}
+
+export interface ClassroomActivity {
+  id: string;
+  classroom_id: string;
+  creator_id: string;
+  source_type: string;
+  source_id: string;
+  snapshot_version_id?: string | null;
+  title: string;
+  description?: string | null;
+  activity_code: string;
+  status: string;
+  due_date?: string | null;
+  allow_guest: boolean;
+  max_attempts: number;
+  created_at: string;
+  participant_count?: number;
+  game_thumbnail?: string | null;
+}
+
+export interface ActivityParticipant {
+  id: string;
+  activity_id: string;
+  user_id: string;
+  display_name: string;
+  status: 'joined' | 'in_progress' | 'completed';
+  score: number;
+  stars: number;
+  attempt_count: number;
+  first_joined_at: string;
+  last_attempt_at?: string | null;
+  completed_at?: string | null;
+  is_guest?: boolean;
+}
+
+export interface ClassroomDetail extends Classroom {
+  members: ClassroomMember[];
+  activities: ClassroomActivity[];
+}
+
+export interface ClassroomActivityDetail {
+  activity: ClassroomActivity;
+  participants: ActivityParticipant[];
+}
+
+export interface JoinClassPreview {
+  class_name: string;
+  teacher_name: string;
+  grade?: number | null;
+  description?: string | null;
+}
+
+export interface JoinActivityPreview {
+  activity_title: string;
+  class_name: string;
+  teacher_name: string;
+  source_type: string;
+  source_id: string;
+  game_title?: string | null;
+  game_thumbnail?: string | null;
+  allow_guest: boolean;
+  status: string;
+}
+
 

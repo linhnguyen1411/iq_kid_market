@@ -1,0 +1,604 @@
+import time
+import uuid
+import secrets
+from datetime import datetime
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from sqlalchemy import or_
+
+from .. import models, schemas
+from ..database import get_db
+from ..auth_utils import get_current_user_required, require_roles
+from ..sanitizer import sanitize_text
+
+router = APIRouter(prefix="/api/teacher", tags=["teacher_classrooms"])
+
+# Bộ ký tự an toàn loại bỏ các ký tự dễ gây nhầm lẫn: O/0, I/1, L
+SAFE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _generate_code(length: int = 6) -> str:
+    """Sinh chuỗi ngẫu nhiên từ SAFE_ALPHABET."""
+    return "".join(secrets.choice(SAFE_ALPHABET) for _ in range(length))
+
+
+def generate_unique_class_code(db: Session) -> str:
+    """Sinh mã lớp duy nhất (collision check)."""
+    for _ in range(20):
+        code = _generate_code(6)
+        exists = db.query(models.Classroom).filter(models.Classroom.class_code == code).first()
+        if not exists:
+            return code
+    # Fallback nếu collision cao
+    return f"{_generate_code(4)}{int(time.time()) % 1000:03d}"
+
+
+def generate_unique_activity_code(db: Session) -> str:
+    """Sinh mã hoạt động duy nhất (collision check)."""
+    for _ in range(20):
+        code = f"ACT{_generate_code(5)}"
+        exists = db.query(models.ClassroomActivity).filter(models.ClassroomActivity.activity_code == code).first()
+        if not exists:
+            return code
+    return f"ACT{int(time.time() * 1000) % 1000000:06d}"
+
+
+# ==================== 1. QUẢN LÝ LỚP HỌC (CLASSROOMS) ====================
+
+@router.post("/classes", response_model=schemas.ClassroomOut)
+def create_classroom(
+    body: schemas.ClassroomCreateIn,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Tạo lớp học mới:
+    - Bắt buộc vai trò teacher | creator | admin.
+    - Tự động sinh mã class_code 6 ký tự an toàn (không O/0, I/1).
+    - Kiểm tra cấu hình mở lớp từ platform_settings (nếu có phí thì trừ ví xu của giáo viên).
+    """
+    clean_name = sanitize_text(body.name)
+    if not clean_name:
+        raise HTTPException(status_code=400, detail="Tên lớp học không được để trống!")
+
+    clean_desc = sanitize_text(body.description) if body.description else None
+
+    # Kiểm tra cấu hình trả phí mở lớp từ platform_settings
+    price_setting = db.query(models.PlatformSetting).filter_by(key="classroom_price_stars").first()
+    price_stars = int(price_setting.value) if price_setting and price_setting.value.isdigit() else 0
+
+    if price_stars > 0 and current_user.role != "admin":
+        wallet = (
+            db.query(models.Wallet)
+            .filter(models.Wallet.user_id == current_user.id)
+            .with_for_update()
+            .first()
+        )
+        if not wallet or wallet.balance < price_stars:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Số dư ví ({wallet.balance if wallet else 0} Sao IQ) không đủ để mở lớp học (cần {price_stars} Sao IQ).",
+            )
+        wallet.balance -= price_stars
+        tx = models.WalletTransaction(
+            id=f"tx_class_{int(time.time()*1000)}_{uuid.uuid4().hex[:4]}",
+            wallet_user_id=wallet.user_id,
+            amount=-price_stars,
+            type="mở lớp học",
+            detail=f'Mở lớp học "{clean_name}"',
+            created_at=datetime.utcnow(),
+        )
+        db.add(tx)
+
+    classroom_id = f"cr_{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}"
+    class_code = generate_unique_class_code(db)
+
+    classroom = models.Classroom(
+        id=classroom_id,
+        teacher_id=current_user.id,
+        name=clean_name,
+        description=clean_desc,
+        grade=body.grade,
+        class_code=class_code,
+        status="active",
+        created_at=datetime.utcnow(),
+    )
+    db.add(classroom)
+    db.commit()
+    db.refresh(classroom)
+
+    return schemas.ClassroomOut(
+        id=classroom.id,
+        teacher_id=classroom.teacher_id,
+        name=classroom.name,
+        description=classroom.description,
+        grade=classroom.grade,
+        class_code=classroom.class_code,
+        status=classroom.status,
+        created_at=classroom.created_at,
+        member_count=0,
+        active_activities_count=0,
+    )
+
+
+@router.get("/classes", response_model=list[schemas.ClassroomOut])
+def list_my_classrooms(
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Lấy danh sách toàn bộ lớp học do chính giáo viên sở hữu (IDOR isolation).
+    """
+    q = db.query(models.Classroom)
+    if current_user.role != "admin":
+        q = q.filter(models.Classroom.teacher_id == current_user.id)
+
+    classrooms = q.order_by(models.Classroom.created_at.desc()).all()
+
+    result = []
+    for c in classrooms:
+        m_count = db.query(models.ClassroomMember).filter_by(classroom_id=c.id, status="active").count()
+        act_count = db.query(models.ClassroomActivity).filter_by(classroom_id=c.id, status="active").count()
+        result.append(
+            schemas.ClassroomOut(
+                id=c.id,
+                teacher_id=c.teacher_id,
+                name=c.name,
+                description=c.description,
+                grade=c.grade,
+                class_code=c.class_code,
+                status=c.status,
+                created_at=c.created_at,
+                member_count=m_count,
+                active_activities_count=act_count,
+            )
+        )
+
+    return result
+
+
+@router.get("/classes/{classroom_id}", response_model=schemas.ClassroomDetailOut)
+def get_classroom_detail(
+    classroom_id: str,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Chi tiết lớp học: thành viên và hoạt động.
+    Bảo vệ IDOR: Chỉ chủ lớp hoặc Admin mới xem được danh sách học sinh.
+    """
+    c = db.get(models.Classroom, classroom_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
+
+    if current_user.role != "admin" and c.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập lớp học này!")
+
+    members = (
+        db.query(models.ClassroomMember)
+        .filter_by(classroom_id=c.id)
+        .order_by(models.ClassroomMember.joined_at.desc())
+        .all()
+    )
+
+    activities = (
+        db.query(models.ClassroomActivity)
+        .filter_by(classroom_id=c.id)
+        .order_by(models.ClassroomActivity.created_at.desc())
+        .all()
+    )
+
+    member_outs = [schemas.ClassroomMemberOut.model_validate(m) for m in members]
+
+    activity_outs = []
+    for a in activities:
+        p_count = db.query(models.ActivityParticipant).filter_by(activity_id=a.id).count()
+        done_count = db.query(models.ActivityParticipant).filter_by(activity_id=a.id, status="completed").count()
+        participants = db.query(models.ActivityParticipant).filter_by(activity_id=a.id).all()
+        avg_score = (sum(p.score for p in participants) / len(participants)) if participants else 0.0
+
+        activity_outs.append(
+            schemas.ClassroomActivityOut(
+                id=a.id,
+                classroom_id=a.classroom_id,
+                teacher_id=a.teacher_id,
+                source_type=a.source_type,
+                source_id=a.source_id,
+                snapshot_version_id=a.snapshot_version_id,
+                title=a.title,
+                description=a.description,
+                status=a.status,
+                activity_code=a.activity_code,
+                allow_guest=a.allow_guest,
+                leaderboard_enabled=a.leaderboard_enabled,
+                max_attempts=a.max_attempts,
+                start_at=a.start_at,
+                end_at=a.end_at,
+                created_at=a.created_at,
+                participant_count=p_count,
+                completed_count=done_count,
+                average_score=round(avg_score, 1),
+            )
+        )
+
+    classroom_out = schemas.ClassroomOut(
+        id=c.id,
+        teacher_id=c.teacher_id,
+        name=c.name,
+        description=c.description,
+        grade=c.grade,
+        class_code=c.class_code,
+        status=c.status,
+        created_at=c.created_at,
+        member_count=len(members),
+        active_activities_count=len([a for a in activities if a.status == "active"]),
+    )
+
+    return schemas.ClassroomDetailOut(
+        classroom=classroom_out,
+        members=member_outs,
+        activities=activity_outs,
+    )
+
+
+@router.patch("/classes/{classroom_id}", response_model=schemas.ClassroomOut)
+def update_classroom(
+    classroom_id: str,
+    body: schemas.ClassroomUpdateIn,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """Cập nhật thông tin lớp học (chỉ chủ lớp hoặc admin)."""
+    c = db.get(models.Classroom, classroom_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
+
+    if current_user.role != "admin" and c.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền sửa lớp học này!")
+
+    if body.name is not None:
+        name = sanitize_text(body.name)
+        if not name:
+            raise HTTPException(status_code=400, detail="Tên lớp học không được để trống!")
+        c.name = name
+
+    if body.description is not None:
+        c.description = sanitize_text(body.description)
+
+    if body.grade is not None:
+        c.grade = int(body.grade)
+
+    if body.status is not None:
+        if body.status in ["active", "archived"]:
+            c.status = body.status
+
+    db.commit()
+    db.refresh(c)
+
+    m_count = db.query(models.ClassroomMember).filter_by(classroom_id=c.id, status="active").count()
+    act_count = db.query(models.ClassroomActivity).filter_by(classroom_id=c.id, status="active").count()
+
+    return schemas.ClassroomOut(
+        id=c.id,
+        teacher_id=c.teacher_id,
+        name=c.name,
+        description=c.description,
+        grade=c.grade,
+        class_code=c.class_code,
+        status=c.status,
+        created_at=c.created_at,
+        member_count=m_count,
+        active_activities_count=act_count,
+    )
+
+
+@router.delete("/classes/{classroom_id}")
+def archive_classroom(
+    classroom_id: str,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """Lưu trữ lớp học (soft delete/archive)."""
+    c = db.get(models.Classroom, classroom_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
+
+    if current_user.role != "admin" and c.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền lưu trữ lớp học này!")
+
+    c.status = "archived"
+    db.commit()
+    return {"success": True, "message": f'Đã lưu trữ lớp học "{c.name}" thành công!'}
+
+
+# ==================== 2. HOẠT ĐỘNG LỚP HỌC (ACTIVITIES) ====================
+
+@router.post("/classes/{classroom_id}/activities", response_model=schemas.ClassroomActivityOut)
+def create_classroom_activity(
+    classroom_id: str,
+    body: schemas.ClassroomActivityCreateIn,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Giao bài cho lớp (Tạo hoạt động mới):
+    1. Kiểm tra quyền sở hữu lớp học.
+    2. Kiểm tra quyền sử dụng nội dung (game do chính teacher tạo, hoặc game marketplace đã mua, hoặc game seed/public).
+    3. KHÓA BẢN CHỤP NỘI DUNG BẤT BIẾN (IMMUTABLE SNAPSHOT):
+       - Tìm bản ghi GameVersion published hiện hành.
+       - Gắn snapshot_version_id = published_gv.id.
+       - Nếu sau này tác giả sửa game, bản chụp của Activity hoàn toàn không thay đổi!
+    4. Sinh mã activity_code duy nhất.
+    """
+    classroom = db.get(models.Classroom, classroom_id)
+    if not classroom:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
+
+    if current_user.role != "admin" and classroom.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền giao bài vào lớp học này!")
+
+    clean_title = sanitize_text(body.title)
+    if not clean_title:
+        raise HTTPException(status_code=400, detail="Tiêu đề hoạt động không được để trống!")
+
+    snapshot_version_id = None
+
+    if body.source_type == "game":
+        game = db.get(models.Game, body.source_id)
+        if not game:
+            raise HTTPException(status_code=404, detail="Không tìm thấy trò chơi để giao bài!")
+
+        # Kiểm tra quyền: game của chính mình HOẶC game đã mua HOẶC game seed/public
+        is_creator = bool(game.creator_id and game.creator_id == current_user.id)
+        is_seed_or_public = bool(game.is_seed or game.is_published)
+        is_purchased = (
+            db.query(models.Purchase)
+            .filter_by(user_id=current_user.id, game_id=game.id)
+            .first()
+            is not None
+        )
+
+        if not (is_creator or is_seed_or_public or is_purchased or current_user.role == "admin"):
+            raise HTTPException(
+                status_code=403,
+                detail="Bạn chưa sở hữu hoặc không có quyền sử dụng trò chơi này để giao bài!",
+            )
+
+        # Lấy bản GameVersion published hiện hành
+        published_gv = (
+            db.query(models.GameVersion)
+            .filter_by(game_id=game.id, status="published")
+            .order_by(models.GameVersion.version_num.desc())
+            .first()
+        )
+        if published_gv:
+            snapshot_version_id = published_gv.id
+        else:
+            # Fallback nếu game chưa có GameVersion: tạo snapshot v1 published đóng băng
+            gv_id = f"gv_{game.id}_v1_{uuid.uuid4().hex[:6]}"
+            new_snapshot = models.GameVersion(
+                id=gv_id,
+                game_id=game.id,
+                version_num=game.current_version_num or 1,
+                status="published",
+                title=game.title,
+                description=game.description,
+                levels=game.levels or [],
+                template_code=game.template_code or "quiz",
+                category=game.category or "iq",
+                published_at=datetime.utcnow(),
+            )
+            db.add(new_snapshot)
+            db.flush()
+            snapshot_version_id = new_snapshot.id
+
+    activity_id = f"act_{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}"
+    activity_code = generate_unique_activity_code(db)
+
+    activity = models.ClassroomActivity(
+        id=activity_id,
+        classroom_id=classroom.id,
+        teacher_id=current_user.id,
+        source_type=body.source_type,
+        source_id=body.source_id,
+        snapshot_version_id=snapshot_version_id,
+        title=clean_title,
+        description=sanitize_text(body.description) if body.description else None,
+        status="active",
+        activity_code=activity_code,
+        allow_guest=body.allow_guest,
+        leaderboard_enabled=body.leaderboard_enabled,
+        max_attempts=max(0, body.max_attempts or 0),
+        start_at=body.start_at or datetime.utcnow(),
+        end_at=body.end_at,
+        created_at=datetime.utcnow(),
+    )
+    db.add(activity)
+    db.commit()
+    db.refresh(activity)
+
+    return schemas.ClassroomActivityOut(
+        id=activity.id,
+        classroom_id=activity.classroom_id,
+        teacher_id=activity.teacher_id,
+        source_type=activity.source_type,
+        source_id=activity.source_id,
+        snapshot_version_id=activity.snapshot_version_id,
+        title=activity.title,
+        description=activity.description,
+        status=activity.status,
+        activity_code=activity.activity_code,
+        allow_guest=activity.allow_guest,
+        leaderboard_enabled=activity.leaderboard_enabled,
+        max_attempts=activity.max_attempts,
+        start_at=activity.start_at,
+        end_at=activity.end_at,
+        created_at=activity.created_at,
+        participant_count=0,
+        completed_count=0,
+        average_score=0.0,
+    )
+
+
+@router.get("/activities/{activity_id}", response_model=schemas.ClassroomActivityDetailOut)
+def get_activity_detail(
+    activity_id: str,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Xem kết quả và danh sách học sinh tham gia hoạt động (Teacher analytics).
+    Bảo vệ IDOR: Chỉ giáo viên tạo bài hoặc Admin mới được xem.
+    """
+    act = db.get(models.ClassroomActivity, activity_id)
+    if not act:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
+
+    if current_user.role != "admin" and act.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền xem kết quả hoạt động này!")
+
+    classroom = db.get(models.Classroom, act.classroom_id)
+    classroom_name = classroom.name if classroom else "Lớp học"
+    teacher_name = act.teacher.name if act.teacher else "Giáo viên"
+
+    participants = (
+        db.query(models.ActivityParticipant)
+        .filter_by(activity_id=act.id)
+        .order_by(models.ActivityParticipant.score.desc(), models.ActivityParticipant.attempt_count.asc())
+        .all()
+    )
+
+    participant_outs = [schemas.ActivityParticipantOut.model_validate(p) for p in participants]
+    done_count = len([p for p in participants if p.status == "completed"])
+    avg_score = (sum(p.score for p in participants) / len(participants)) if participants else 0.0
+
+    # Thông tin xem trước game
+    game_preview = None
+    if act.source_type == "game":
+        game = db.get(models.Game, act.source_id)
+        if game:
+            game_preview = {
+                "id": game.id,
+                "title": game.title,
+                "template_code": game.template_code,
+                "thumbnail": game.thumbnail,
+                "total_levels": len(game.levels) if game.levels else 1,
+            }
+
+    act_out = schemas.ClassroomActivityOut(
+        id=act.id,
+        classroom_id=act.classroom_id,
+        teacher_id=act.teacher_id,
+        source_type=act.source_type,
+        source_id=act.source_id,
+        snapshot_version_id=act.snapshot_version_id,
+        title=act.title,
+        description=act.description,
+        status=act.status,
+        activity_code=act.activity_code,
+        allow_guest=act.allow_guest,
+        leaderboard_enabled=act.leaderboard_enabled,
+        max_attempts=act.max_attempts,
+        start_at=act.start_at,
+        end_at=act.end_at,
+        created_at=act.created_at,
+        participant_count=len(participants),
+        completed_count=done_count,
+        average_score=round(avg_score, 1),
+    )
+
+    return schemas.ClassroomActivityDetailOut(
+        activity=act_out,
+        classroom_name=classroom_name,
+        teacher_name=teacher_name,
+        participants=participant_outs,
+        game_preview=game_preview,
+    )
+
+
+@router.patch("/activities/{activity_id}", response_model=schemas.ClassroomActivityOut)
+def update_activity(
+    activity_id: str,
+    body: schemas.ClassroomActivityUpdateIn,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """Cập nhật thông tin/cấu hình hoạt động."""
+    act = db.get(models.ClassroomActivity, activity_id)
+    if not act:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
+
+    if current_user.role != "admin" and act.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền sửa hoạt động này!")
+
+    if body.title is not None:
+        title = sanitize_text(body.title)
+        if not title:
+            raise HTTPException(status_code=400, detail="Tiêu đề hoạt động không được để trống!")
+        act.title = title
+
+    if body.description is not None:
+        act.description = sanitize_text(body.description)
+
+    if body.status is not None:
+        if body.status in ["draft", "active", "closed"]:
+            act.status = body.status
+
+    if body.allow_guest is not None:
+        act.allow_guest = body.allow_guest
+
+    if body.leaderboard_enabled is not None:
+        act.leaderboard_enabled = body.leaderboard_enabled
+
+    if body.max_attempts is not None:
+        act.max_attempts = max(0, body.max_attempts)
+
+    if body.end_at is not None:
+        act.end_at = body.end_at
+
+    db.commit()
+    db.refresh(act)
+
+    p_count = db.query(models.ActivityParticipant).filter_by(activity_id=act.id).count()
+    done_count = db.query(models.ActivityParticipant).filter_by(activity_id=act.id, status="completed").count()
+
+    return schemas.ClassroomActivityOut(
+        id=act.id,
+        classroom_id=act.classroom_id,
+        teacher_id=act.teacher_id,
+        source_type=act.source_type,
+        source_id=act.source_id,
+        snapshot_version_id=act.snapshot_version_id,
+        title=act.title,
+        description=act.description,
+        status=act.status,
+        activity_code=act.activity_code,
+        allow_guest=act.allow_guest,
+        leaderboard_enabled=act.leaderboard_enabled,
+        max_attempts=act.max_attempts,
+        start_at=act.start_at,
+        end_at=act.end_at,
+        created_at=act.created_at,
+        participant_count=p_count,
+        completed_count=done_count,
+        average_score=0.0,
+    )
+
+
+@router.post("/activities/{activity_id}/close")
+def close_activity(
+    activity_id: str,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """Đóng hoạt động, không cho nộp bài thêm."""
+    act = db.get(models.ClassroomActivity, activity_id)
+    if not act:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
+
+    if current_user.role != "admin" and act.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền đóng hoạt động này!")
+
+    act.status = "closed"
+    db.commit()
+    return {"success": True, "message": f'Đã đóng hoạt động "{act.title}" thành công!'}

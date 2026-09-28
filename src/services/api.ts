@@ -3,7 +3,10 @@ import {
   ScratchCourse, ScratchLesson, ScratchProject, ScratchProjectSummary,
   ScratchAnalytics, AdminStats, GameCategory, QualityReportOut,
   DuplicateCandidateOut, DuplicateCheckOut,
-  AiBatchGenerateQuestionsIn, AiBatchGenerateQuestionsOut
+  AiBatchGenerateQuestionsIn, AiBatchGenerateQuestionsOut,
+  Classroom, ClassroomMember, ClassroomDetail,
+  ClassroomActivity, ActivityParticipant, ClassroomActivityDetail,
+  JoinClassPreview, JoinActivityPreview
 } from '../types';
 
 const BASE_URL = '/api';
@@ -96,6 +99,18 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
 export const api = {
   // ---------- AUTH & USER ----------
   auth: {
+    guest: (data: { display_name: string }) =>
+      apiRequest<{ access_token: string; refresh_token: string; user: any; wallet: any }>('/auth/guest', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    completeAccount: (data: { username: string; password?: string; name: string }) =>
+      apiRequest<{ success: boolean; user: any }>('/auth/complete-account', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
     register: (data: { username: string; password?: string; name: string; role?: string; grade?: number | null; avatar?: string }) =>
       apiRequest<{ access_token: string; refresh_token: string; user: any }>('/auth/register', {
         method: 'POST',
@@ -178,7 +193,8 @@ export const api = {
       return apiRequest<any>(`/games${query ? `?${query}` : ''}`);
     },
 
-    getGameById: (gameId: string) => apiRequest<Game>(`/games/${gameId}`),
+    getGameById: (gameId: string, activityId?: string) =>
+      apiRequest<Game>(`/games/${gameId}${activityId ? `?activity_id=${encodeURIComponent(activityId)}` : ''}`),
 
     purchaseGame: (userId: string, gameId: string) =>
       apiRequest<{
@@ -199,6 +215,7 @@ export const api = {
       userId?: string;
       gameId: string;
       levelNum: number;
+      activityId?: string;
       score?: number;
       completed?: boolean;
       duration?: number;
@@ -931,4 +948,95 @@ export const api = {
         { method: 'DELETE' },
       ),
   },
+
+  // ---------- TEACHER & CLASSROOM ----------
+  teacher: {
+    createClass: (data: { name: string; description?: string; grade?: number | null }) =>
+      apiRequest<Classroom>('/teacher/classes', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    listClasses: () =>
+      apiRequest<Classroom[]>('/teacher/classes'),
+
+    getClass: (classId: string) =>
+      apiRequest<ClassroomDetail>(`/teacher/classes/${encodeURIComponent(classId)}`),
+
+    updateClass: (classId: string, data: { name?: string; description?: string; grade?: number | null; status?: string }) =>
+      apiRequest<Classroom>(`/teacher/classes/${encodeURIComponent(classId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+
+    createActivity: (classId: string, data: {
+      source_type?: string;
+      source_id: string;
+      title: string;
+      description?: string;
+      due_date?: string | null;
+      allow_guest?: boolean;
+      max_attempts?: number;
+    }) =>
+      apiRequest<ClassroomActivity>(`/teacher/classes/${encodeURIComponent(classId)}/activities`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    listActivities: (classId: string) =>
+      apiRequest<ClassroomActivity[]>(`/teacher/classes/${encodeURIComponent(classId)}/activities`),
+
+    getActivity: (activityId: string) =>
+      apiRequest<ClassroomActivityDetail>(`/teacher/activities/${encodeURIComponent(activityId)}`),
+
+    updateActivity: (activityId: string, data: {
+      title?: string;
+      description?: string;
+      due_date?: string | null;
+      status?: string;
+    }) =>
+      apiRequest<ClassroomActivity>(`/teacher/activities/${encodeURIComponent(activityId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+
+    closeActivity: (activityId: string) =>
+      apiRequest<{ success: boolean; message: string }>(`/teacher/activities/${encodeURIComponent(activityId)}/close`, {
+        method: 'POST',
+      }),
+  },
+
+  // ---------- STUDENT JOIN & ACTIVITIES ----------
+  join: {
+    previewClass: (code: string) =>
+      apiRequest<JoinClassPreview>(`/join/class/${encodeURIComponent(code)}`),
+
+    previewActivity: (code: string) =>
+      apiRequest<JoinActivityPreview>(`/join/activity/${encodeURIComponent(code)}`),
+
+    joinClass: (code: string, data?: { display_name?: string }) =>
+      apiRequest<{ success: boolean; already_joined: boolean; classroom: any }>(`/join/class/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        body: JSON.stringify(data || {}),
+      }),
+
+    joinActivity: (code: string) =>
+      apiRequest<{
+        activity_id: string;
+        classroom_id: string;
+        source_type: string;
+        source_id: string;
+        title: string;
+        levels: any[];
+      }>(`/join/activity/${encodeURIComponent(code)}`, {
+        method: 'POST',
+      }),
+
+    myClasses: () =>
+      apiRequest<Classroom[]>('/join/my-classes'),
+
+    myActivities: () =>
+      apiRequest<any[]>('/join/my-activities'),
+  },
 };
+

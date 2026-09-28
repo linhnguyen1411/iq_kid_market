@@ -20,11 +20,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onPlayGame,
   onNavigateToWallet,
 }) => {
-  const { user, wallet, purchases, refreshSession, authToken, openAuthModal } = useAuth();
+  const { user, wallet, purchases, refreshSession, authToken, openAuthModal, completeAccount } = useAuth();
 
   const [name, setName] = useState(user?.name || '');
   const [grade, setGrade] = useState<number>(user?.grade || 2);
   const [avatar, setAvatar] = useState(user?.avatar || 'smile_tiger');
+
+  // Guest account upgrade states
+  const [guestUsername, setGuestUsername] = useState('');
+  const [guestPassword, setGuestPassword] = useState('');
+  const [guestName, setGuestName] = useState(user?.name || '');
+  const [guestMsg, setGuestMsg] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [guestLoading, setGuestLoading] = useState(false);
 
   // Change password states
   const [oldPassword, setOldPassword] = useState('');
@@ -155,8 +162,103 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
     }
   };
 
+  const handleCompleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!guestUsername.trim() || !guestPassword.trim()) {
+      setGuestMsg({ type: 'error', message: 'Vui lòng điền tên đăng nhập và mật khẩu!' });
+      return;
+    }
+    setGuestLoading(true);
+    setGuestMsg(null);
+    try {
+      await completeAccount({
+        username: guestUsername.trim(),
+        password: guestPassword,
+        name: guestName.trim() || user?.name || 'Học Sinh',
+      });
+      playSynthSound('victory');
+      setGuestMsg({
+        type: 'success',
+        message: 'Kích hoạt tài khoản chính thức thành công! Toàn bộ điểm và lịch sử bài tập đã được bảo lưu an toàn. 🎉',
+      });
+    } catch (err: any) {
+      playSynthSound('incorrect');
+      setGuestMsg({ type: 'error', message: err.message || 'Lỗi khi hoàn thiện tài khoản.' });
+    } finally {
+      setGuestLoading(false);
+    }
+  };
+
   return (
     <div className="max-w-5xl mx-auto flex flex-col gap-8 text-left">
+      {/* 0. Guest Account Upgrade Banner */}
+      {user?.is_guest && (
+        <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white font-extrabold text-xs uppercase tracking-wider mb-2">
+                <span>⚠️ Tài Khoản Tạm (Khách)</span>
+              </div>
+              <h3 className="text-xl font-black">Lưu lại toàn bộ thành tích & lớp học của bé!</h3>
+              <p className="text-sm text-white/90 mt-1 max-w-xl">
+                Bạn đang chơi bằng tài khoản Khách. Hãy thiết lập tên đăng nhập và mật khẩu để không bị mất cúp, XP, xu và bài tập khi đổi máy hoặc xoá lịch sử trình duyệt.
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleCompleteAccount} className="mt-4 pt-4 border-t border-white/20 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-white/90 mb-1">Tên hiển thị của bé</label>
+              <input
+                type="text"
+                value={guestName}
+                onChange={(e) => setGuestName(e.target.value)}
+                placeholder="Ví dụ: Bé Minh Khang"
+                className="w-full px-3 py-2 rounded-xl bg-white text-slate-800 text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-white/90 mb-1">Tên đăng nhập mới</label>
+              <input
+                type="text"
+                value={guestUsername}
+                onChange={(e) => setGuestUsername(e.target.value)}
+                placeholder="minhkhang2016"
+                className="w-full px-3 py-2 rounded-xl bg-white text-slate-800 text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-white/90 mb-1">Mật khẩu mới (≥6 ký tự)</label>
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={guestPassword}
+                  onChange={(e) => setGuestPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full px-3 py-2 rounded-xl bg-white text-slate-800 text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={guestLoading}
+                  className="px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black transition-all shrink-0 cursor-pointer shadow-md disabled:opacity-50"
+                >
+                  {guestLoading ? 'Đang lưu...' : 'Kích hoạt'}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          {guestMsg && (
+            <div className={`mt-3 p-3 rounded-xl text-xs font-bold ${guestMsg.type === 'success' ? 'bg-emerald-500 text-white' : 'bg-red-900/80 text-white'}`}>
+              {guestMsg.message}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* 1. VIP 3D Student / Teacher Card */}
       <div className="bg-gradient-to-r from-indigo-700 via-purple-700 to-pink-600 rounded-3xl p-6 md:p-8 text-white shadow-2xl relative overflow-hidden flex flex-col md:flex-row items-center gap-6 border border-white/20">
         {/* Background glow ornaments */}

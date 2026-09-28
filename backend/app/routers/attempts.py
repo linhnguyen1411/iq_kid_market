@@ -207,9 +207,18 @@ def submit_attempt(
     )
     is_creator = bool(game.creator_id and user.id == game.creator_id)
     is_admin = (user.role == "admin")
+
+    active_classroom_activity = None
+    if body.activityId:
+        act = db.get(models.ClassroomActivity, body.activityId)
+        if act and act.status == "active" and act.source_id == body.gameId:
+            mem = db.query(models.ClassroomMember).filter_by(classroom_id=act.classroom_id, user_id=user.id).first()
+            if mem:
+                active_classroom_activity = act
+
     if not can_access_level(
         body.levelNum,
-        owned,
+        owned or (active_classroom_activity is not None),
         is_admin_preview=is_admin,
         is_creator=is_creator,
     ):
@@ -222,11 +231,22 @@ def submit_attempt(
         )
 
     # 1. Xác định snapshot nội dung chuẩn để định vị màn chơi & chấm điểm
-    resolved_levels, effective_gv = schemas.resolve_game_version_content(
-        game,
-        db,
-        is_creator_or_admin=(is_creator or is_admin),
-    )
+    if active_classroom_activity and active_classroom_activity.snapshot_version_id:
+        gv = db.get(models.GameVersion, active_classroom_activity.snapshot_version_id)
+        if gv and gv.levels:
+            resolved_levels, effective_gv = gv.levels, gv
+        else:
+            resolved_levels, effective_gv = schemas.resolve_game_version_content(
+                game,
+                db,
+                is_creator_or_admin=(is_creator or is_admin),
+            )
+    else:
+        resolved_levels, effective_gv = schemas.resolve_game_version_content(
+            game,
+            db,
+            is_creator_or_admin=(is_creator or is_admin),
+        )
 
     level_data = None
     for lv in (resolved_levels or []):
@@ -310,12 +330,13 @@ def submit_attempt(
     prior_completed = _completed_level_nums(db, user.id, body.gameId)
     had_full_clear = bool(required_levels) and required_levels.issubset(prior_completed)
 
-    # 4. Ghi nhận lượt làm bài vào Database (gắn game_version_id của snapshot)
+    # 4. Ghi nhận lượt làm bài vào Database (gắn game_version_id của snapshot và activity_id nếu có)
     attempt = models.Attempt(
         id=attempt_id,
         user_id=user.id,
         game_id=body.gameId,
         game_version_id=effective_gv.id if effective_gv else None,
+        activity_id=active_classroom_activity.id if active_classroom_activity else None,
         level_num=body.levelNum,
         score=score,
         completed=is_correct,
@@ -323,6 +344,23 @@ def submit_attempt(
         created_at=now_dt,
     )
     db.add(attempt)
+
+    if active_classroom_activity:
+        participant = (
+            db.query(models.ActivityParticipant)
+            .filter_by(activity_id=active_classroom_activity.id, user_id=user.id)
+            .first()
+        )
+        if participant:
+            participant.attempt_count = (participant.attempt_count or 0) + 1
+            participant.last_attempt_at = now_dt
+            participant.score = (participant.score or 0) + score
+            if is_correct:
+                participant.status = "completed"
+                participant.completed_at = now_dt
+            elif participant.status == "joined":
+                participant.status = "in_progress"
+
     db.flush()
 
     # Nếu câu trả lời không đúng -> không cộng tiến trình, không thưởng
@@ -473,6 +511,7 @@ def get_attempt_history(
             "score": att.score,
             "completed": att.completed,
             "durationSecs": att.duration_secs,
+            "activityId": att.activity_id,
             "createdAt": att.created_at.isoformat() if att.created_at else None,
         }
         for att in history

@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, engine, SessionLocal
-from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints
+from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints, classrooms, join
 from . import seed as seed_module
 from .migrate_currency import run_currency_migration
 
@@ -41,6 +41,8 @@ app.include_router(misc.router)
 app.include_router(quests.router)
 app.include_router(questions.router)
 app.include_router(blueprints.router)
+app.include_router(classrooms.router)
+app.include_router(join.router)
 
 
 

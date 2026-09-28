@@ -22,6 +22,7 @@ class User(Base):
     level = Column(Integer, default=1)
     streak = Column(Integer, default=0, index=True)
     last_active_date = Column(DateTime, nullable=True)
+    is_guest = Column(Boolean, default=False, nullable=False, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     wallet = relationship("Wallet", uselist=False, back_populates="user", cascade="all, delete-orphan")
@@ -30,6 +31,9 @@ class User(Base):
     games_created = relationship("Game", back_populates="creator")
     questions = relationship("Question", back_populates="creator")
     topup_intents = relationship("TopupIntent", back_populates="user", cascade="all, delete-orphan")
+    classroom_memberships = relationship("ClassroomMember", back_populates="user", cascade="all, delete-orphan")
+    created_classrooms = relationship("Classroom", back_populates="teacher")
+    activity_participations = relationship("ActivityParticipant", back_populates="user", cascade="all, delete-orphan")
 
 
 class Wallet(Base):
@@ -189,11 +193,13 @@ class Attempt(Base):
     score = Column(Integer, default=0, index=True)
     completed = Column(Boolean, default=False)
     duration_secs = Column(Integer, default=0)
+    activity_id = Column(String(50), ForeignKey("classroom_activities.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
     user = relationship("User", back_populates="attempts")
     game = relationship("Game", back_populates="attempts")
     game_version = relationship("GameVersion", back_populates="attempts")
+    activity = relationship("ClassroomActivity", back_populates="attempts")
 
 
 class Achievement(Base):
@@ -423,4 +429,107 @@ class GameBlueprint(Base):
     is_active = Column(Boolean, default=True, nullable=False, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class Classroom(Base):
+    """Lớp học trực tuyến do Giáo viên/Tác giả (Teacher/Creator) quản lý."""
+    __tablename__ = "classrooms"
+
+    id = Column(String(50), primary_key=True)  # "cr_<ts>_<uuid4[:6]>"
+    teacher_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(150), nullable=False)
+    description = Column(Text, nullable=True)
+    grade = Column(Integer, nullable=True, index=True)
+    class_code = Column(String(10), unique=True, nullable=False, index=True)
+    status = Column(String(20), default="active", nullable=False, index=True)  # active | archived
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    teacher = relationship("User", back_populates="created_classrooms")
+    members = relationship("ClassroomMember", back_populates="classroom", cascade="all, delete-orphan")
+    activities = relationship("ClassroomActivity", back_populates="classroom", cascade="all, delete-orphan")
+
+
+class ClassroomMember(Base):
+    """Học sinh thành viên của Lớp học (bảo đảm tính lũy đẳng idempotency qua unique classroom_id + user_id)."""
+    __tablename__ = "classroom_members"
+
+    id = Column(String(60), primary_key=True)  # "cm_<classroom_id>_<user_id>"
+    classroom_id = Column(String(50), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    display_name = Column(String(150), nullable=False)
+    joined_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    status = Column(String(20), default="active", nullable=False)  # active | blocked | left
+    join_method = Column(String(30), default="code", nullable=False)  # code | url | manual
+
+    classroom = relationship("Classroom", back_populates="members")
+    user = relationship("User", back_populates="classroom_memberships")
+
+    __table_args__ = (
+        UniqueConstraint("classroom_id", "user_id", name="uq_classroom_member"),
+    )
+
+
+class ClassroomActivity(Base):
+    """Hoạt động/Bài tập giao cho lớp học (khóa snapshot phiên bản GameVersion để bảo đảm nội dung bất biến)."""
+    __tablename__ = "classroom_activities"
+
+    id = Column(String(50), primary_key=True)  # "act_<ts>_<uuid4[:6]>"
+    classroom_id = Column(String(50), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
+    teacher_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_type = Column(String(30), default="game", nullable=False, index=True)  # game | training_course | question_set
+    source_id = Column(String(80), nullable=False, index=True)
+    snapshot_version_id = Column(String(80), ForeignKey("game_versions.id", ondelete="SET NULL"), nullable=True, index=True)
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True)
+    status = Column(String(20), default="active", nullable=False, index=True)  # draft | active | closed
+    activity_code = Column(String(12), unique=True, nullable=False, index=True)
+    allow_guest = Column(Boolean, default=True, nullable=False)
+    leaderboard_enabled = Column(Boolean, default=True, nullable=False)
+    max_attempts = Column(Integer, default=0, nullable=False)  # 0 = không giới hạn
+    start_at = Column(DateTime, nullable=True)
+    end_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    classroom = relationship("Classroom", back_populates="activities")
+    teacher = relationship("User")
+    snapshot_version = relationship("GameVersion")
+    participants = relationship("ActivityParticipant", back_populates="activity", cascade="all, delete-orphan")
+    attempts = relationship("Attempt", back_populates="activity")
+
+
+class ActivityParticipant(Base):
+    """Tiến độ và kết quả làm bài của học sinh trong một hoạt động lớp học."""
+    __tablename__ = "activity_participants"
+
+    id = Column(String(80), primary_key=True)  # "ap_<activity_id>_<user_id>"
+    activity_id = Column(String(50), ForeignKey("classroom_activities.id", ondelete="CASCADE"), nullable=False, index=True)
+    classroom_id = Column(String(50), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    display_name = Column(String(150), nullable=False)
+    status = Column(String(20), default="joined", nullable=False, index=True)  # joined | in_progress | completed
+    score = Column(Integer, default=0, nullable=False)
+    attempt_count = Column(Integer, default=0, nullable=False)
+    first_attempt_at = Column(DateTime, nullable=True)
+    last_attempt_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+
+    activity = relationship("ClassroomActivity", back_populates="participants")
+    classroom = relationship("Classroom")
+    user = relationship("User", back_populates="activity_participations")
+
+    __table_args__ = (
+        UniqueConstraint("activity_id", "user_id", name="uq_activity_participant"),
+    )
+
+
+class PlatformSetting(Base):
+    """Tham số cấu hình hệ thống (Admin điều chỉnh linh hoạt, không hard-code)."""
+    __tablename__ = "platform_settings"
+
+    key = Column(String(50), primary_key=True)  # e.g. "classroom_enabled", "classroom_price_stars"
+    value = Column(String(255), nullable=False)
+    description = Column(String(255), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

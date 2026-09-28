@@ -14,6 +14,7 @@ const LEVEL_POPUP_MS = 2000;
 interface GamePlayPageProps {
   game: Game;
   initialLevelNum?: number;
+  activityId?: string;
   onBack: () => void;
   onRequestUnlock?: (game: Game) => void;
 }
@@ -21,13 +22,14 @@ interface GamePlayPageProps {
 export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   game,
   initialLevelNum = 1,
+  activityId,
   onBack,
   onRequestUnlock,
 }) => {
   const { user, wallet, purchases, updateUserStats, updateUserWallet } = useAuth();
   const isAdminPreview = user?.role === 'admin';
   const isCreator = Boolean(user && game.creator_id && user.id === game.creator_id);
-  const isPurchased = isAdminPreview || isCreator || purchases.includes(game.id);
+  const isPurchased = isAdminPreview || isCreator || Boolean(activityId) || purchases.includes(game.id);
   const accessOpts = { isAdminPreview, isCreator };
 
   const safeInitial = canAccessLevel(initialLevelNum, isPurchased, accessOpts) ? initialLevelNum : 1;
@@ -94,6 +96,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         userId: user.id,
         gameId: game.id,
         levelNum: levelJustFinished,
+        activityId,
         score,
         completed: true,
         submittedAnswer,

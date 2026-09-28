@@ -143,6 +143,7 @@ def get_my_games(
 def get_game_detail(
     game_id: str,
     version: int | None = Query(None, description="Tùy chọn tải phiên bản cụ thể"),
+    activity_id: str | None = Query(None, description="Tùy chọn gắn với bài tập lớp học để tải snapshot tương ứng"),
     current_user: models.User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
@@ -155,6 +156,11 @@ def get_game_detail(
     game = db.get(models.Game, game_id)
     if not game:
         raise HTTPException(status_code=404, detail="Không tìm thấy trò chơi yêu cầu!")
+
+    if activity_id and version is None:
+        activity = db.get(models.ClassroomActivity, activity_id)
+        if activity and activity.snapshot_version:
+            version = activity.snapshot_version.version_num
 
     is_editor_or_admin = bool(
         current_user
