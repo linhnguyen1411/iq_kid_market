@@ -374,23 +374,37 @@ def create_classroom_activity(
         if published_gv:
             snapshot_version_id = published_gv.id
         else:
-            # Fallback nếu game chưa có GameVersion: tạo snapshot v1 published đóng băng
-            gv_id = f"gv_{game.id}_v1_{uuid.uuid4().hex[:6]}"
-            new_snapshot = models.GameVersion(
-                id=gv_id,
-                game_id=game.id,
-                version_num=game.current_version_num or 1,
-                status="published",
-                title=game.title,
-                description=game.description,
-                levels=game.levels or [],
-                template_code=game.template_code or "quiz",
-                category=game.category or "iq",
-                published_at=datetime.utcnow(),
+            # Fallback nếu game chưa có GameVersion published:
+            # Kiểm tra xem đã có GameVersion nào khác của game này chưa (ví dụ draft / pending_review)
+            existing_gv = (
+                db.query(models.GameVersion)
+                .filter_by(game_id=game.id)
+                .order_by(models.GameVersion.version_num.desc())
+                .first()
             )
-            db.add(new_snapshot)
-            db.flush()
-            snapshot_version_id = new_snapshot.id
+            if existing_gv:
+                # Nếu đã có GameVersion draft/pending_review thì xuất bản nó làm snapshot
+                existing_gv.status = "published"
+                existing_gv.published_at = datetime.utcnow()
+                db.flush()
+                snapshot_version_id = existing_gv.id
+            else:
+                gv_id = f"gv_{game.id}_v1_{uuid.uuid4().hex[:6]}"
+                new_snapshot = models.GameVersion(
+                    id=gv_id,
+                    game_id=game.id,
+                    version_num=1,
+                    status="published",
+                    title=game.title,
+                    description=game.description,
+                    levels=game.levels or [],
+                    template_code=game.template_code or "quiz",
+                    category=game.category or "iq",
+                    published_at=datetime.utcnow(),
+                )
+                db.add(new_snapshot)
+                db.flush()
+                snapshot_version_id = new_snapshot.id
 
     activity_id = f"act_{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}"
     activity_code = generate_unique_activity_code(db)

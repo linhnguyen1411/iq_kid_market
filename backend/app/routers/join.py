@@ -348,11 +348,11 @@ def join_activity(
             classroom_id=act.classroom_id,
             user_id=current_user.id,
             display_name=current_user.name or "Học sinh",
-            status="in_progress",
+            status="joined",
             score=0,
             attempt_count=0,
-            first_attempt_at=now,
-            last_attempt_at=now,
+            first_attempt_at=None,
+            last_attempt_at=None,
         )
         db.add(participant)
         db.commit()

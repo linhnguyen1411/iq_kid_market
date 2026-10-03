@@ -29,6 +29,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   // Guest account upgrade states
   const [guestUsername, setGuestUsername] = useState('');
   const [guestPassword, setGuestPassword] = useState('');
+  const [guestConfirmPassword, setGuestConfirmPassword] = useState('');
   const [guestName, setGuestName] = useState(user?.name || '');
   const [guestMsg, setGuestMsg] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [guestLoading, setGuestLoading] = useState(false);
@@ -168,6 +169,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       setGuestMsg({ type: 'error', message: 'Vui lòng điền tên đăng nhập và mật khẩu!' });
       return;
     }
+    if (guestUsername.trim().length < 3) {
+      setGuestMsg({ type: 'error', message: 'Tên đăng nhập phải có ít nhất 3 ký tự!' });
+      return;
+    }
+    if (guestPassword.length < 4) {
+      setGuestMsg({ type: 'error', message: 'Mật khẩu phải có ít nhất 4 ký tự!' });
+      return;
+    }
+    if (guestPassword !== guestConfirmPassword) {
+      playSynthSound('incorrect');
+      setGuestMsg({ type: 'error', message: 'Mật khẩu xác nhận không khớp!' });
+      return;
+    }
     setGuestLoading(true);
     setGuestMsg(null);
     try {
@@ -206,7 +220,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             </div>
           </div>
 
-          <form onSubmit={handleCompleteAccount} className="mt-4 pt-4 border-t border-white/20 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <form onSubmit={handleCompleteAccount} className="mt-4 pt-4 border-t border-white/20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
             <div>
               <label className="block text-[11px] font-bold text-white/90 mb-1">Tên hiển thị của bé</label>
               <input
@@ -230,12 +244,23 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-white/90 mb-1">Mật khẩu mới (≥6 ký tự)</label>
+              <label className="block text-[11px] font-bold text-white/90 mb-1">Mật khẩu mới (≥4 ký tự)</label>
+              <input
+                type="password"
+                value={guestPassword}
+                onChange={(e) => setGuestPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full px-3 py-2 rounded-xl bg-white text-slate-800 text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-white/90 mb-1">Xác nhận mật khẩu</label>
               <div className="flex gap-2">
                 <input
                   type="password"
-                  value={guestPassword}
-                  onChange={(e) => setGuestPassword(e.target.value)}
+                  value={guestConfirmPassword}
+                  onChange={(e) => setGuestConfirmPassword(e.target.value)}
                   placeholder="••••••••"
                   className="w-full px-3 py-2 rounded-xl bg-white text-slate-800 text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
                   required

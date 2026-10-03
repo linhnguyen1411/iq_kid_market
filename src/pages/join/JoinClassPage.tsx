@@ -16,10 +16,12 @@ export const JoinClassPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Guest onboarding state
+  // Guest onboarding state & choice state: null | 'has_account' | 'no_account'
+  const [accountChoice, setAccountChoice] = useState<'has_account' | 'no_account' | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [joining, setJoining] = useState(false);
   const [joinedSuccess, setJoinedSuccess] = useState(false);
+  const [waitingAuthToJoin, setWaitingAuthToJoin] = useState(false);
 
   useEffect(() => {
     if (!code) return;
@@ -36,6 +38,14 @@ export const JoinClassPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, [code]);
 
+  // Seamless auto-join after successful login
+  useEffect(() => {
+    if (user && waitingAuthToJoin && code && !joining && !joinedSuccess) {
+      setWaitingAuthToJoin(false);
+      handleJoinLoggedIn();
+    }
+  }, [user, waitingAuthToJoin, code, joining, joinedSuccess]);
+
   const handleJoinLoggedIn = async () => {
     if (!code) return;
     setJoining(true);
@@ -49,6 +59,11 @@ export const JoinClassPage: React.FC = () => {
     } finally {
       setJoining(false);
     }
+  };
+
+  const handleChooseHasAccount = () => {
+    setWaitingAuthToJoin(true);
+    openAuthModal('login');
   };
 
   const handleJoinGuest = async (e: React.FormEvent) => {
@@ -163,43 +178,106 @@ export const JoinClassPage: React.FC = () => {
           </button>
         </div>
       ) : (
-        /* User is not logged in: Fast 1-Click Guest or Login */
+        /* User is not logged in: Prompt "Bạn đã có tài khoản IQ Kid chưa?" with 2 explicit choices */
         <div className="mt-6 pt-6 border-t border-slate-100 text-left">
-          <form onSubmit={handleJoinGuest} className="flex flex-col gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Nhập họ và tên của bé <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Ví dụ: Bé Minh Khang"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                required
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={joining}
-              className="w-full mt-1 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-xs sm:text-sm rounded-2xl transition-all shadow-md shadow-indigo-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>{joining ? 'Đang vào lớp...' : 'Vào lớp ngay (1-Click)'}</span>
-            </button>
-          </form>
-
-          <div className="mt-4 pt-4 border-t border-slate-100 text-center">
-            <button
-              type="button"
-              onClick={() => openAuthModal('login')}
-              className="text-xs font-bold text-slate-500 hover:text-indigo-600 transition-colors cursor-pointer inline-flex items-center gap-1"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>Đã có tài khoản? Đăng nhập</span>
-            </button>
+          <div className="text-center mb-5">
+            <h3 className="text-sm font-black text-slate-800">
+              Bạn đã có tài khoản IQ Kid chưa?
+            </h3>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Chọn cách tham gia thuận tiện nhất để vào lớp của thầy cô
+            </p>
           </div>
+
+          {accountChoice === null && (
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={handleChooseHasAccount}
+                className="w-full py-3 px-4 rounded-2xl border-2 border-indigo-500 bg-indigo-50/60 hover:bg-indigo-100 text-indigo-700 font-black text-xs sm:text-sm flex items-center justify-between transition-all cursor-pointer shadow-xs"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                    <LogIn className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <span className="block font-black">Đã có tài khoản</span>
+                    <span className="block text-[10px] text-indigo-500 font-normal">Đăng nhập & lưu lớp vào tài khoản</span>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-indigo-600 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAccountChoice('no_account')}
+                className="w-full py-3 px-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/60 hover:bg-emerald-100 text-emerald-800 font-black text-xs sm:text-sm flex items-center justify-between transition-all cursor-pointer shadow-xs"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-7 h-7 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div className="text-left">
+                    <span className="block font-black">Chưa có tài khoản</span>
+                    <span className="block text-[10px] text-emerald-600 font-normal">Vào lớp ngay chỉ với tên (1-Click)</span>
+                  </div>
+                </div>
+                <ArrowRight className="w-4 h-4 text-emerald-600 shrink-0" />
+              </button>
+            </div>
+          )}
+
+          {accountChoice === 'no_account' && (
+            <form onSubmit={handleJoinGuest} className="flex flex-col gap-3">
+              <div className="p-3 bg-emerald-50/60 rounded-2xl border border-emerald-100 text-xs text-emerald-900 font-medium">
+                ✨ <strong>Vào lớp nhanh:</strong> Chỉ cần nhập họ và tên của bé, giáo viên sẽ thấy em trong danh sách lớp mà không cần tạo mật khẩu trước.
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Nhập họ và tên của bé <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Ví dụ: Bé Minh Khang"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  required
+                  autoFocus
+                />
+              </div>
+
+              <div className="flex gap-2 mt-1">
+                <button
+                  type="button"
+                  onClick={() => setAccountChoice(null)}
+                  className="py-3 px-3 rounded-2xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Quay lại
+                </button>
+                <button
+                  type="submit"
+                  disabled={joining}
+                  className="flex-1 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-black text-xs sm:text-sm rounded-2xl transition-all shadow-md shadow-indigo-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>{joining ? 'Đang vào lớp...' : 'Vào lớp ngay (1-Click)'}</span>
+                </button>
+              </div>
+
+              <div className="pt-2 text-center">
+                <button
+                  type="button"
+                  onClick={handleChooseHasAccount}
+                  className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer inline-flex items-center gap-1"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Tôi muốn đăng nhập tài khoản đã có</span>
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       )}
     </div>
