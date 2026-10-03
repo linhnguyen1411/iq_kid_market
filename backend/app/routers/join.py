@@ -190,6 +190,11 @@ def join_classroom(
         .first()
     )
     if existing_member:
+        if existing_member.status in ["removed", "blocked"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Bạn đã bị giáo viên xóa khỏi lớp học này và không thể tham gia lại!",
+            )
         return {
             "success": True,
             "message": f'Bạn đã là thành viên của lớp "{classroom.name}"!',
@@ -322,6 +327,11 @@ def join_activity(
         .filter_by(classroom_id=act.classroom_id, user_id=current_user.id)
         .first()
     )
+    if existing_member and existing_member.status in ["removed", "blocked"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Bạn đã bị giáo viên xóa khỏi lớp học này và không thể tham gia bài tập!",
+        )
     if not existing_member:
         new_member = models.ClassroomMember(
             id=f"cm_{act.classroom_id}_{current_user.id}",

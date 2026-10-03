@@ -6,6 +6,7 @@ import {
   AiBatchGenerateQuestionsIn, AiBatchGenerateQuestionsOut,
   Classroom, ClassroomMember, ClassroomDetail,
   ClassroomActivity, ActivityParticipant, ClassroomActivityDetail,
+  ActivityProgressMatrix, ActivityProgressItem,
   JoinClassPreview, JoinActivityPreview
 } from '../types';
 
@@ -967,8 +968,24 @@ export const api = {
 
     updateClass: (classId: string, data: { name?: string; description?: string; grade?: number | null; status?: string }) =>
       apiRequest<Classroom>(`/teacher/classes/${encodeURIComponent(classId)}`, {
-        method: 'PUT',
+        method: 'PATCH',
         body: JSON.stringify(data),
+      }),
+
+    regenerateClassCode: (classId: string) =>
+      apiRequest<{ success: boolean; class_code: string; message: string }>(`/teacher/classes/${encodeURIComponent(classId)}/regenerate-code`, {
+        method: 'POST',
+      }),
+
+    removeMember: (classId: string, userId: string) =>
+      apiRequest<{ success: boolean; message: string }>(`/teacher/classes/${encodeURIComponent(classId)}/members/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+      }),
+
+    updateMemberDisplayName: (classId: string, userId: string, displayName: string) =>
+      apiRequest<ClassroomMember>(`/teacher/classes/${encodeURIComponent(classId)}/members/${encodeURIComponent(userId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ display_name: displayName }),
       }),
 
     createActivity: (classId: string, data: {
@@ -998,7 +1015,7 @@ export const api = {
       status?: string;
     }) =>
       apiRequest<ClassroomActivity>(`/teacher/activities/${encodeURIComponent(activityId)}`, {
-        method: 'PUT',
+        method: 'PATCH',
         body: JSON.stringify(data),
       }),
 
@@ -1006,6 +1023,19 @@ export const api = {
       apiRequest<{ success: boolean; message: string }>(`/teacher/activities/${encodeURIComponent(activityId)}/close`, {
         method: 'POST',
       }),
+
+    reopenActivity: (activityId: string) =>
+      apiRequest<{ success: boolean; status: string; message: string }>(`/teacher/activities/${encodeURIComponent(activityId)}/reopen`, {
+        method: 'POST',
+      }),
+
+    archiveActivity: (activityId: string) =>
+      apiRequest<{ success: boolean; status: string; message: string }>(`/teacher/activities/${encodeURIComponent(activityId)}/archive`, {
+        method: 'POST',
+      }),
+
+    getProgressMatrix: (activityId: string) =>
+      apiRequest<ActivityProgressMatrix>(`/teacher/activities/${encodeURIComponent(activityId)}/progress-matrix`),
   },
 
   // ---------- STUDENT JOIN & ACTIVITIES ----------

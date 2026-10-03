@@ -211,10 +211,16 @@ def submit_attempt(
     active_classroom_activity = None
     if body.activityId:
         act = db.get(models.ClassroomActivity, body.activityId)
-        if act and act.status == "active" and act.source_id == body.gameId:
-            mem = db.query(models.ClassroomMember).filter_by(classroom_id=act.classroom_id, user_id=user.id).first()
-            if mem:
-                active_classroom_activity = act
+        if not act:
+            raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động lớp học.")
+        if act.status != "active":
+            raise HTTPException(status_code=400, detail="Hoạt động lớp học đã đóng hoặc được lưu trữ, không thể nộp bài mới.")
+        if act.source_id != body.gameId:
+            raise HTTPException(status_code=400, detail="Hoạt động không khớp với trò chơi đang nộp bài.")
+        mem = db.query(models.ClassroomMember).filter_by(classroom_id=act.classroom_id, user_id=user.id).first()
+        if not mem or mem.status != "active":
+            raise HTTPException(status_code=403, detail="Bạn không phải là thành viên hợp lệ của lớp học này hoặc đã bị xóa khỏi lớp.")
+        active_classroom_activity = act
 
     if not can_access_level(
         body.levelNum,
@@ -352,14 +358,38 @@ def submit_attempt(
             .first()
         )
         if participant:
+            if active_classroom_activity.max_attempts > 0 and (participant.attempt_count or 0) >= active_classroom_activity.max_attempts:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Bạn đã hết số lần làm bài cho hoạt động này (Tối đa {active_classroom_activity.max_attempts} lần)!",
+                )
             participant.attempt_count = (participant.attempt_count or 0) + 1
+            if not participant.first_attempt_at:
+                participant.first_attempt_at = now_dt
             participant.last_attempt_at = now_dt
-            participant.score = (participant.score or 0) + score
+            # P0 Best score semantics: max score across all attempts
+            participant.score = max(participant.score or 0, score)
             if is_correct:
                 participant.status = "completed"
-                participant.completed_at = now_dt
+                if not participant.completed_at:
+                    participant.completed_at = now_dt
             elif participant.status == "joined":
                 participant.status = "in_progress"
+        else:
+            participant = models.ActivityParticipant(
+                id=f"ap_{active_classroom_activity.id}_{user.id}",
+                activity_id=active_classroom_activity.id,
+                classroom_id=active_classroom_activity.classroom_id,
+                user_id=user.id,
+                display_name=mem.display_name if (mem and mem.display_name) else (user.display_name or user.username or "Học sinh"),
+                status="completed" if is_correct else "in_progress",
+                score=score,
+                attempt_count=1,
+                first_attempt_at=now_dt,
+                last_attempt_at=now_dt,
+                completed_at=now_dt if is_correct else None,
+            )
+            db.add(participant)
 
     db.flush()
 

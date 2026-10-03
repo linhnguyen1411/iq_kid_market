@@ -3,8 +3,8 @@ import uuid
 import secrets
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import or_, func, case
 
 from .. import models, schemas
 from ..database import get_db
@@ -128,17 +128,38 @@ def list_my_classrooms(
 ):
     """
     Lấy danh sách toàn bộ lớp học do chính giáo viên sở hữu (IDOR isolation).
+    Tối ưu truy vấn N+1 bằng aggregation group_by.
     """
     q = db.query(models.Classroom)
     if current_user.role != "admin":
         q = q.filter(models.Classroom.teacher_id == current_user.id)
 
     classrooms = q.order_by(models.Classroom.created_at.desc()).all()
+    if not classrooms:
+        return []
+
+    c_ids = [c.id for c in classrooms]
+    member_counts = {}
+    activity_counts = {}
+
+    for cid, cnt in (
+        db.query(models.ClassroomMember.classroom_id, func.count(models.ClassroomMember.id))
+        .filter(models.ClassroomMember.classroom_id.in_(c_ids), models.ClassroomMember.status == "active")
+        .group_by(models.ClassroomMember.classroom_id)
+        .all()
+    ):
+        member_counts[cid] = cnt
+
+    for cid, cnt in (
+        db.query(models.ClassroomActivity.classroom_id, func.count(models.ClassroomActivity.id))
+        .filter(models.ClassroomActivity.classroom_id.in_(c_ids), models.ClassroomActivity.status == "active")
+        .group_by(models.ClassroomActivity.classroom_id)
+        .all()
+    ):
+        activity_counts[cid] = cnt
 
     result = []
     for c in classrooms:
-        m_count = db.query(models.ClassroomMember).filter_by(classroom_id=c.id, status="active").count()
-        act_count = db.query(models.ClassroomActivity).filter_by(classroom_id=c.id, status="active").count()
         result.append(
             schemas.ClassroomOut(
                 id=c.id,
@@ -149,8 +170,8 @@ def list_my_classrooms(
                 class_code=c.class_code,
                 status=c.status,
                 created_at=c.created_at,
-                member_count=m_count,
-                active_activities_count=act_count,
+                member_count=member_counts.get(c.id, 0),
+                active_activities_count=activity_counts.get(c.id, 0),
             )
         )
 
@@ -166,6 +187,7 @@ def get_classroom_detail(
     """
     Chi tiết lớp học: thành viên và hoạt động.
     Bảo vệ IDOR: Chỉ chủ lớp hoặc Admin mới xem được danh sách học sinh.
+    Tối ưu truy vấn N+1 bằng aggregation group_by.
     """
     c = db.get(models.Classroom, classroom_id)
     if not c:
@@ -176,6 +198,7 @@ def get_classroom_detail(
 
     members = (
         db.query(models.ClassroomMember)
+        .options(joinedload(models.ClassroomMember.user))
         .filter_by(classroom_id=c.id)
         .order_by(models.ClassroomMember.joined_at.desc())
         .all()
@@ -188,15 +211,45 @@ def get_classroom_detail(
         .all()
     )
 
-    member_outs = [schemas.ClassroomMemberOut.model_validate(m) for m in members]
+    member_outs = [
+        schemas.ClassroomMemberOut(
+            id=m.id,
+            classroom_id=m.classroom_id,
+            user_id=m.user_id,
+            display_name=m.display_name,
+            joined_at=m.joined_at,
+            status=m.status,
+            join_method=m.join_method,
+            username=m.user.username if m.user else None,
+            is_guest=m.user.is_guest if m.user else False,
+        )
+        for m in members
+    ]
+
+    a_ids = [a.id for a in activities]
+    part_stats = {}
+    if a_ids:
+        stats = (
+            db.query(
+                models.ActivityParticipant.activity_id,
+                func.count(models.ActivityParticipant.id).label("p_count"),
+                func.count(case((models.ActivityParticipant.status == "completed", 1))).label("done_count"),
+                func.coalesce(func.avg(models.ActivityParticipant.score), 0.0).label("avg_score"),
+            )
+            .filter(models.ActivityParticipant.activity_id.in_(a_ids))
+            .group_by(models.ActivityParticipant.activity_id)
+            .all()
+        )
+        for row in stats:
+            part_stats[row.activity_id] = {
+                "p_count": row.p_count,
+                "done_count": row.done_count,
+                "avg_score": float(row.avg_score),
+            }
 
     activity_outs = []
     for a in activities:
-        p_count = db.query(models.ActivityParticipant).filter_by(activity_id=a.id).count()
-        done_count = db.query(models.ActivityParticipant).filter_by(activity_id=a.id, status="completed").count()
-        participants = db.query(models.ActivityParticipant).filter_by(activity_id=a.id).all()
-        avg_score = (sum(p.score for p in participants) / len(participants)) if participants else 0.0
-
+        st = part_stats.get(a.id, {"p_count": 0, "done_count": 0, "avg_score": 0.0})
         activity_outs.append(
             schemas.ClassroomActivityOut(
                 id=a.id,
@@ -215,11 +268,14 @@ def get_classroom_detail(
                 start_at=a.start_at,
                 end_at=a.end_at,
                 created_at=a.created_at,
-                participant_count=p_count,
-                completed_count=done_count,
-                average_score=round(avg_score, 1),
+                participant_count=st["p_count"],
+                completed_count=st["done_count"],
+                average_score=round(st["avg_score"], 1),
             )
         )
+
+    active_members_count = len([m for m in members if m.status == "active"])
+    active_activities_count = len([a for a in activities if a.status == "active"])
 
     classroom_out = schemas.ClassroomOut(
         id=c.id,
@@ -230,8 +286,8 @@ def get_classroom_detail(
         class_code=c.class_code,
         status=c.status,
         created_at=c.created_at,
-        member_count=len(members),
-        active_activities_count=len([a for a in activities if a.status == "active"]),
+        member_count=active_members_count,
+        active_activities_count=active_activities_count,
     )
 
     return schemas.ClassroomDetailOut(
@@ -309,6 +365,136 @@ def archive_classroom(
     c.status = "archived"
     db.commit()
     return {"success": True, "message": f'Đã lưu trữ lớp học "{c.name}" thành công!'}
+
+
+@router.post("/classes/{classroom_id}/regenerate-code")
+def regenerate_class_code(
+    classroom_id: str,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Tạo mới mã lớp (Regenerate Class Code):
+    - Vô hiệu hóa mã cũ, sinh mã mới collision-safe.
+    - Học sinh đã vào lớp vẫn giữ nguyên.
+    - IDOR check: Chỉ giáo viên sở hữu lớp hoặc Admin mới được phép.
+    """
+    c = db.get(models.Classroom, classroom_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
+
+    if current_user.role != "admin" and c.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền quản lý lớp học này!")
+
+    new_code = generate_unique_class_code(db)
+    c.class_code = new_code
+    db.commit()
+    db.refresh(c)
+
+    return {
+        "success": True,
+        "class_code": new_code,
+        "message": "Mã lớp đã được tạo mới thành công!",
+    }
+
+
+@router.delete("/classes/{classroom_id}/members/{user_id}")
+def remove_classroom_member(
+    classroom_id: str,
+    user_id: str,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Xóa học sinh khỏi lớp học (Soft removal):
+    - status = 'removed'
+    - Bảo toàn User, Attempt, ActivityParticipant
+    - Ngăn chặn IDOR: Chỉ giáo viên sở hữu lớp mới được xóa.
+    - Học sinh không thể tự gọi xóa thành viên khác.
+    """
+    c = db.get(models.Classroom, classroom_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
+
+    if current_user.role != "admin" and c.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền quản lý lớp học này!")
+
+    member = (
+        db.query(models.ClassroomMember)
+        .filter_by(classroom_id=classroom_id, user_id=user_id)
+        .first()
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="Không tìm thấy học sinh trong lớp học!")
+
+    member.status = "removed"
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f'Đã xóa học sinh "{member.display_name}" khỏi lớp học.',
+    }
+
+
+@router.patch("/classes/{classroom_id}/members/{user_id}", response_model=schemas.ClassroomMemberOut)
+def update_classroom_member(
+    classroom_id: str,
+    user_id: str,
+    body: schemas.ClassroomMemberUpdateIn,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Cập nhật tên hiển thị cục bộ của học sinh trong lớp học:
+    - Chỉ đổi ClassroomMember.display_name (không sửa global User.name)
+    - Đồng bộ display_name trong ActivityParticipant thuộc lớp này.
+    - IDOR check: Chỉ giáo viên sở hữu lớp mới được sửa.
+    """
+    c = db.get(models.Classroom, classroom_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
+
+    if current_user.role != "admin" and c.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền quản lý lớp học này!")
+
+    member = (
+        db.query(models.ClassroomMember)
+        .options(joinedload(models.ClassroomMember.user))
+        .filter_by(classroom_id=classroom_id, user_id=user_id)
+        .first()
+    )
+    if not member:
+        raise HTTPException(status_code=404, detail="Không tìm thấy học sinh trong lớp học!")
+
+    if body.display_name is not None:
+        clean_name = sanitize_text(body.display_name.strip())
+        if not clean_name:
+            raise HTTPException(status_code=400, detail="Tên hiển thị không được để trống!")
+        member.display_name = clean_name
+
+        # Cập nhật tên trong các activity participant của lớp
+        participants = (
+            db.query(models.ActivityParticipant)
+            .filter_by(classroom_id=classroom_id, user_id=user_id)
+            .all()
+        )
+        for p in participants:
+            p.display_name = clean_name
+
+    db.commit()
+    db.refresh(member)
+
+    return schemas.ClassroomMemberOut(
+        id=member.id,
+        classroom_id=member.classroom_id,
+        user_id=member.user_id,
+        display_name=member.display_name,
+        joined_at=member.joined_at,
+        status=member.status,
+        join_method=member.join_method,
+        username=member.user.username if member.user else None,
+        is_guest=member.user.is_guest if member.user else False,
+    )
 
 
 # ==================== 2. HOẠT ĐỘNG LỚP HỌC (ACTIVITIES) ====================
@@ -514,12 +700,43 @@ def get_activity_detail(
 
     participants = (
         db.query(models.ActivityParticipant)
+        .options(joinedload(models.ActivityParticipant.user))
         .filter_by(activity_id=act.id)
         .order_by(models.ActivityParticipant.score.desc(), models.ActivityParticipant.attempt_count.asc())
         .all()
     )
 
-    participant_outs = [schemas.ActivityParticipantOut.model_validate(p) for p in participants]
+    recent_attempts = (
+        db.query(models.Attempt.user_id, models.Attempt.score)
+        .filter(models.Attempt.activity_id == act.id)
+        .order_by(models.Attempt.created_at.desc())
+        .all()
+    )
+    latest_score_map = {}
+    for uid, sc in recent_attempts:
+        if uid not in latest_score_map:
+            latest_score_map[uid] = sc
+
+    participant_outs = []
+    for p in participants:
+        participant_outs.append(
+            schemas.ActivityParticipantOut(
+                id=p.id,
+                activity_id=p.activity_id,
+                classroom_id=p.classroom_id,
+                user_id=p.user_id,
+                display_name=p.display_name,
+                status=p.status,
+                score=p.score,
+                best_score=p.score,
+                latest_score=latest_score_map.get(p.user_id, p.score),
+                attempt_count=p.attempt_count,
+                first_attempt_at=p.first_attempt_at,
+                last_attempt_at=p.last_attempt_at,
+                completed_at=p.completed_at,
+                is_guest=p.user.is_guest if p.user else False,
+            )
+        )
     done_count = len([p for p in participants if p.status == "completed"])
     avg_score = (sum(p.score for p in participants) / len(participants)) if participants else 0.0
 
@@ -592,7 +809,7 @@ def update_activity(
         act.description = sanitize_text(body.description)
 
     if body.status is not None:
-        if body.status in ["draft", "active", "closed"]:
+        if body.status in ["draft", "active", "closed", "archived"]:
             act.status = body.status
 
     if body.allow_guest is not None:
@@ -653,3 +870,158 @@ def close_activity(
     act.status = "closed"
     db.commit()
     return {"success": True, "message": f'Đã đóng hoạt động "{act.title}" thành công!'}
+
+
+@router.post("/activities/{activity_id}/reopen")
+def reopen_activity(
+    activity_id: str,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """Mở lại hoạt động đã đóng hoặc lưu trữ (chuyển sang 'active')."""
+    act = db.get(models.ClassroomActivity, activity_id)
+    if not act:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
+
+    if current_user.role != "admin" and act.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền mở lại hoạt động này!")
+
+    act.status = "active"
+    db.commit()
+    return {"success": True, "status": "active", "message": f'Đã mở lại hoạt động "{act.title}" thành công!'}
+
+
+@router.post("/activities/{activity_id}/archive")
+def archive_activity(
+    activity_id: str,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """Lưu trữ hoạt động (chuyển sang 'archived', chỉ đọc)."""
+    act = db.get(models.ClassroomActivity, activity_id)
+    if not act:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
+
+    if current_user.role != "admin" and act.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền lưu trữ hoạt động này!")
+
+    act.status = "archived"
+    db.commit()
+    return {"success": True, "status": "archived", "message": f'Đã lưu trữ hoạt động "{act.title}" thành công!'}
+
+
+@router.get("/activities/{activity_id}/progress-matrix", response_model=schemas.ActivityProgressMatrixOut)
+def get_activity_progress_matrix(
+    activity_id: str,
+    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Ma trận tiến độ học tập của hoạt động:
+    - Trả về TOÀN BỘ học sinh active trong lớp.
+    - Phân loại rõ: NOT_STARTED, IN_PROGRESS, COMPLETED.
+    - Điểm cao nhất (best_score) và điểm lần gần nhất (latest_score).
+    - Thống kê tổng hợp số lượng và điểm trung bình.
+    """
+    act = db.get(models.ClassroomActivity, activity_id)
+    if not act:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
+
+    if current_user.role != "admin" and act.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền xem ma trận tiến độ hoạt động này!")
+
+    c = db.get(models.Classroom, act.classroom_id)
+
+    # Lấy toàn bộ học sinh active trong lớp
+    members = (
+        db.query(models.ClassroomMember)
+        .options(joinedload(models.ClassroomMember.user))
+        .filter_by(classroom_id=act.classroom_id, status="active")
+        .order_by(models.ClassroomMember.joined_at.asc())
+        .all()
+    )
+
+    participants = {
+        p.user_id: p
+        for p in (
+            db.query(models.ActivityParticipant)
+            .options(joinedload(models.ActivityParticipant.user))
+            .filter_by(activity_id=act.id)
+            .all()
+        )
+    }
+
+    # Lấy điểm lần làm bài gần nhất của từng học sinh cho activity này
+    recent_attempts = (
+        db.query(models.Attempt.user_id, models.Attempt.score)
+        .filter(models.Attempt.activity_id == act.id)
+        .order_by(models.Attempt.created_at.desc())
+        .all()
+    )
+    latest_score_map = {}
+    for uid, sc in recent_attempts:
+        if uid not in latest_score_map:
+            latest_score_map[uid] = sc
+
+    items = []
+    for m in members:
+        p = participants.get(m.user_id)
+        u = m.user
+        if p:
+            if p.status == "completed":
+                item_status = "COMPLETED"
+            elif p.status == "in_progress" or (p.attempt_count and p.attempt_count > 0):
+                item_status = "IN_PROGRESS"
+            else:
+                item_status = "NOT_STARTED"
+            best_score = p.score
+            latest_score = latest_score_map.get(m.user_id, p.score)
+            attempt_count = p.attempt_count or 0
+            first_attempt_at = p.first_attempt_at
+            last_attempt_at = p.last_attempt_at
+            completed_at = p.completed_at
+        else:
+            item_status = "NOT_STARTED"
+            best_score = None
+            latest_score = None
+            attempt_count = 0
+            first_attempt_at = None
+            last_attempt_at = None
+            completed_at = None
+
+        items.append(
+            schemas.ActivityProgressItemOut(
+                user_id=m.user_id,
+                display_name=m.display_name,
+                username=u.username if u else None,
+                is_guest=u.is_guest if u else False,
+                status=item_status,
+                best_score=best_score,
+                latest_score=latest_score,
+                attempt_count=attempt_count,
+                first_attempt_at=first_attempt_at,
+                last_attempt_at=last_attempt_at,
+                completed_at=completed_at,
+            )
+        )
+
+    total_students = len(members)
+    completed_count = sum(1 for i in items if i.status == "COMPLETED")
+    in_progress_count = sum(1 for i in items if i.status == "IN_PROGRESS")
+    not_started_count = sum(1 for i in items if i.status == "NOT_STARTED")
+    scores = [i.best_score for i in items if i.best_score is not None]
+    avg_score = round(sum(scores) / len(scores), 1) if scores else 0.0
+
+    return schemas.ActivityProgressMatrixOut(
+        activity_id=act.id,
+        activity_title=act.title,
+        classroom_id=act.classroom_id,
+        classroom_name=c.name if c else "",
+        max_attempts=act.max_attempts,
+        total_students=total_students,
+        completed_count=completed_count,
+        in_progress_count=in_progress_count,
+        not_started_count=not_started_count,
+        average_score=avg_score,
+        items=items,
+    )

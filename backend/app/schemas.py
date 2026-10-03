@@ -1150,6 +1150,10 @@ class ClassroomUpdateIn(BaseModel):
     status: Optional[str] = None
 
 
+class ClassroomMemberUpdateIn(BaseModel):
+    display_name: Optional[str] = None
+
+
 class ClassroomMemberOut(BaseModel):
     id: str
     classroom_id: str
@@ -1158,6 +1162,8 @@ class ClassroomMemberOut(BaseModel):
     joined_at: datetime
     status: str
     join_method: str
+    username: Optional[str] = None
+    is_guest: Optional[bool] = False
 
     class Config:
         from_attributes = True
@@ -1213,9 +1219,40 @@ class ActivityParticipantOut(BaseModel):
     first_attempt_at: Optional[datetime] = None
     last_attempt_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
+    best_score: Optional[int] = None
+    latest_score: Optional[int] = None
+    is_guest: Optional[bool] = False
 
     class Config:
         from_attributes = True
+
+
+class ActivityProgressItemOut(BaseModel):
+    user_id: str
+    display_name: str
+    username: Optional[str] = None
+    is_guest: bool = False
+    status: str  # NOT_STARTED | IN_PROGRESS | COMPLETED
+    best_score: Optional[int] = None
+    latest_score: Optional[int] = None
+    attempt_count: int = 0
+    first_attempt_at: Optional[datetime] = None
+    last_attempt_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+
+class ActivityProgressMatrixOut(BaseModel):
+    activity_id: str
+    activity_title: str
+    classroom_id: str
+    classroom_name: str
+    max_attempts: int
+    total_students: int
+    completed_count: int
+    in_progress_count: int
+    not_started_count: int
+    average_score: float
+    items: list[ActivityProgressItemOut] = []
 
 
 class ClassroomActivityOut(BaseModel):
