@@ -125,6 +125,16 @@ export const TeacherDashboardPage: React.FC = () => {
             <Plus className="w-4 h-4" />
             <span>Tạo lớp học</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => navigate(paths.studio)}
+            className="flex-1 md:flex-initial px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm transition-all border border-white/20 flex items-center justify-center gap-2 cursor-pointer"
+            title="Mở Studio sáng tạo game mới"
+          >
+            <Settings className="w-4 h-4" />
+            <span>Studio Game</span>
+          </button>
         </div>
 
         {/* Glow decoration */}

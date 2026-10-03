@@ -652,7 +652,12 @@ def sanitize_game_levels_for_learner(levels: Any) -> Any:
 
         # Nếu level có trực tiếp thuộc tính 'data'
         if "data" in clean_lv and isinstance(clean_lv["data"], dict):
-            q_type = clean_lv.get("template_code") or clean_lv.get("question_type") or ""
+            q_type = (
+                clean_lv.get("template_code")
+                or clean_lv.get("question_type")
+                or clean_lv["data"].get("question_type")
+                or ""
+            )
             clean_lv["data"] = sanitize_question_data_for_learner(q_type, clean_lv["data"])
 
         sanitized_levels.append(clean_lv)

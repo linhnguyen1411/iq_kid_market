@@ -196,6 +196,8 @@ export const api = {
     getGameById: (gameId: string, activityId?: string) =>
       apiRequest<Game>(`/games/${gameId}${activityId ? `?activity_id=${encodeURIComponent(activityId)}` : ''}`),
 
+    getMyGames: () => apiRequest<Game[]>('/games/mine'),
+
     purchaseGame: (userId: string, gameId: string) =>
       apiRequest<{
         success: boolean;

@@ -1,7 +1,7 @@
 import time
 import uuid
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
@@ -340,6 +340,43 @@ def create_classroom_activity(
     clean_title = sanitize_text(body.title)
     if not clean_title:
         raise HTTPException(status_code=400, detail="Tiêu đề hoạt động không được để trống!")
+
+    # Chống click đúp (Double-submit Idempotency):
+    # Nếu trong 5 giây vừa qua giáo viên đã tạo hoạt động giống hệt cho cùng lớp và cùng nguồn, trả về bản ghi đó
+    recent_threshold = datetime.utcnow() - timedelta(seconds=5)
+    recent_dup = (
+        db.query(models.ClassroomActivity)
+        .filter(
+            models.ClassroomActivity.classroom_id == classroom.id,
+            models.ClassroomActivity.teacher_id == current_user.id,
+            models.ClassroomActivity.source_id == body.source_id,
+            models.ClassroomActivity.title == clean_title,
+            models.ClassroomActivity.created_at >= recent_threshold,
+        )
+        .first()
+    )
+    if recent_dup:
+        return schemas.ClassroomActivityOut(
+            id=recent_dup.id,
+            classroom_id=recent_dup.classroom_id,
+            teacher_id=recent_dup.teacher_id,
+            source_type=recent_dup.source_type,
+            source_id=recent_dup.source_id,
+            snapshot_version_id=recent_dup.snapshot_version_id,
+            title=recent_dup.title,
+            description=recent_dup.description,
+            status=recent_dup.status,
+            activity_code=recent_dup.activity_code,
+            allow_guest=recent_dup.allow_guest,
+            leaderboard_enabled=recent_dup.leaderboard_enabled,
+            max_attempts=recent_dup.max_attempts,
+            start_at=recent_dup.start_at,
+            end_at=recent_dup.end_at,
+            created_at=recent_dup.created_at,
+            participant_count=0,
+            completed_count=0,
+            average_score=0.0,
+        )
 
     snapshot_version_id = None
 
