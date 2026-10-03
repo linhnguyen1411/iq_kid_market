@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { paths } from '../../routes/paths';
+import { api } from '../../services/api';
 import { playSynthSound } from '../../components/game-engines/soundUtils';
+
 
 export const JoinCodeInputPage: React.FC = () => {
   const navigate = useNavigate();
@@ -20,10 +22,20 @@ export const JoinCodeInputPage: React.FC = () => {
     playSynthSound('click');
     if (cleanCode.startsWith('ACT')) {
       navigate(paths.joinActivity(cleanCode));
+    } else if (cleanCode.startsWith('L') && cleanCode.length === 6) {
+      // Look up live session by code
+      api.live.lookupByCode(cleanCode)
+        .then((res) => {
+          navigate(paths.studentLiveRoom(res.session_id));
+        })
+        .catch(() => {
+          setError('Mã PIN phiên Live không tồn tại hoặc đã kết thúc!');
+        });
     } else {
       navigate(paths.joinClass(cleanCode));
     }
   };
+
 
   return (
     <div className="max-w-md mx-auto my-12 p-6 sm:p-8 bg-white rounded-3xl border border-slate-200/80 shadow-xl text-center relative overflow-hidden">

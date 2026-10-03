@@ -157,6 +157,10 @@ class ConfirmTopupIn(BaseModel):
     amount: Optional[int] = None
 
 
+class RevenueShareSettingIn(BaseModel):
+    percent: int = Field(..., ge=0, le=100, description="Tỷ lệ chia sẻ doanh thu cho tác giả (0-100%)")
+
+
 class CreatorEarningsOut(BaseModel):
     creatorId: str
     creatorName: str
@@ -481,6 +485,8 @@ class SubmitAttemptIn(BaseModel):
     submittedAnswer: Optional[Any] = None
     clientAttemptId: Optional[str] = None
     activityId: Optional[str] = None
+    liveSessionId: Optional[str] = None
+
 
 
 class SubmitAttemptOut(BaseModel):
@@ -1326,3 +1332,55 @@ class JoinClassIn(BaseModel):
 class JoinActivityIn(BaseModel):
     guest_display_name: Optional[str] = None
     display_name: Optional[str] = None
+
+
+# ---------- Classroom Live Session Schemas (Phase T12) ----------
+class LiveSessionOut(BaseModel):
+    id: str
+    activity_id: str
+    classroom_id: str
+    teacher_id: str
+    session_code: str
+    status: str
+    current_level_num: int = 1
+    settings: dict[str, Any] = {}
+    started_at: Optional[datetime] = None
+    ended_at: Optional[datetime] = None
+    created_at: datetime
+    activity_title: Optional[str] = None
+    classroom_name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class LiveSessionCreateIn(BaseModel):
+    pass  # settings default is empty dict, can be expanded if needed
+
+
+class LiveSessionTicketOut(BaseModel):
+    ticket: str
+    expires_in: int = 60
+    session_id: str
+    ws_url: str
+
+
+class LiveParticipantProgress(BaseModel):
+    user_id: str
+    display_name: str
+    avatar: Optional[str] = None
+    score: int
+    current_level: int
+    last_active: Optional[datetime] = None
+    status: str  # joined | in_progress | completed | kicked
+    online: bool = False
+
+
+class LiveSnapshotOut(BaseModel):
+    session: LiveSessionOut
+    participants: list[LiveParticipantProgress] = []
+    leaderboard: list[dict[str, Any]] = []
+    current_level_num: int = 1
+    online_count: int = 0
+    server_time: datetime
+

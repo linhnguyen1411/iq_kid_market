@@ -12,6 +12,8 @@ export const paths = {
   teacher: '/teacher',
   teacherClassDetail: (id: string) => `/teacher/classes/${encodeURIComponent(id)}`,
   teacherActivityDetail: (id: string) => `/teacher/activities/${encodeURIComponent(id)}`,
+  teacherLiveRoom: (sessionId: string) => `/teacher/live/${encodeURIComponent(sessionId)}`,
+  studentLiveRoom: (sessionId: string) => `/live/${encodeURIComponent(sessionId)}`,
   join: '/join',
   joinClass: (code: string) => `/join/class/${encodeURIComponent(code)}`,
   joinActivity: (code: string) => `/join/activity/${encodeURIComponent(code)}`,
@@ -24,6 +26,7 @@ export const paths = {
     categories: '/admin/the-loai',
   },
 } as const;
+
 
 export const pageTitles: Record<string, string> = {
   [paths.home]: 'Khám phá — IQ Kids Market',

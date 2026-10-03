@@ -15,17 +15,22 @@ interface GamePlayPageProps {
   game: Game;
   initialLevelNum?: number;
   activityId?: string;
+  liveSessionId?: string;
   onBack: () => void;
   onRequestUnlock?: (game: Game) => void;
+  onLevelCompleteNotify?: (levelNum: number, score: number) => void;
 }
 
 export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   game,
   initialLevelNum = 1,
   activityId,
+  liveSessionId,
   onBack,
   onRequestUnlock,
+  onLevelCompleteNotify,
 }) => {
+
   const { user, wallet, purchases, updateUserStats, updateUserWallet } = useAuth();
   const isAdminPreview = user?.role === 'admin';
   const isCreator = Boolean(user && game.creator_id && user.id === game.creator_id);
@@ -97,6 +102,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         gameId: game.id,
         levelNum: levelJustFinished,
         activityId,
+        liveSessionId,
         score,
         completed: true,
         submittedAnswer,
@@ -105,6 +111,9 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       if (!res?.success || res?.isCorrect === false) {
         throw new Error(res?.feedback || 'Máy chủ không xác nhận hoàn thành màn. Thử lại nhé!');
       }
+
+      onLevelCompleteNotify?.(levelJustFinished, score);
+
 
       if (!isAdminPreview) {
         updateUserStats(res.xpAwarded ?? 0, res.newLevel, res.newStreak);

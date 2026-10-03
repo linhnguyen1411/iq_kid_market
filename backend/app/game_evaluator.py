@@ -71,8 +71,9 @@ def evaluate_game_answer(
 
     # 1. QUIZ (Trac nghiem)
     if q_type == "quiz":
-        target = _clean_str(data.get("answer"))
+        target = _clean_str(data.get("answer") or data.get("correct_answer"))
         if isinstance(submitted_answer, dict):
+
             user_choice = _clean_str(
                 submitted_answer.get("selectedOption")
                 or submitted_answer.get("choice")

@@ -452,4 +452,70 @@ export interface JoinActivityPreview {
   status: string;
 }
 
+// ==================== CLASSROOM LIVE (PHASE T12) ====================
+export type LiveSessionStatus = 'waiting' | 'live' | 'paused' | 'ended';
+
+export interface LiveSession {
+  id: string;
+  activity_id: string;
+  classroom_id: string;
+  teacher_id: string;
+  session_code: string;
+  status: LiveSessionStatus;
+  current_level_num: number;
+  settings?: Record<string, any>;
+  started_at?: string | null;
+  ended_at?: string | null;
+  created_at: string;
+  activity_title?: string | null;
+  classroom_name?: string | null;
+}
+
+export interface LiveParticipantProgress {
+  user_id: string;
+  display_name: string;
+  avatar?: string | null;
+  score: number;
+  current_level: number;
+  last_active?: string | null;
+  status: 'joined' | 'in_progress' | 'completed' | 'kicked' | string;
+  online: boolean;
+}
+
+export interface LiveLeaderboardItem {
+  user_id: string;
+  display_name: string;
+  avatar?: string | null;
+  score: number;
+  attempt_count: number;
+  status: string;
+  completed_at?: string | null;
+  online?: boolean;
+}
+
+export interface LiveSnapshot {
+  session: LiveSession;
+  participants: LiveParticipantProgress[];
+  leaderboard: LiveLeaderboardItem[];
+  current_level_num: number;
+  online_count: number;
+  server_time: string;
+}
+
+export interface LiveTicketOut {
+  ticket: string;
+  expires_in: number;
+  session_id: string;
+  ws_url: string;
+}
+
+export interface LiveEventEnvelope<T = any> {
+  type: string;
+  session_id: string;
+  seq: number;
+  timestamp: string;
+  data: T;
+}
+
+
 

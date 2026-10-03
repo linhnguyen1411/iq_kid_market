@@ -3,8 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Copy, Check, RefreshCw, Trophy, Users,
   CheckCircle2, Clock, Play, Lock, ExternalLink, Archive,
-  AlertCircle, HelpCircle
+  AlertCircle, HelpCircle, Radio
 } from 'lucide-react';
+
 import { ClassroomActivityDetail, ActivityParticipant, ActivityProgressMatrix } from '../../types';
 import { api } from '../../services/api';
 import { paths } from '../../routes/paths';
@@ -131,7 +132,18 @@ export const ActivityDetailPage: React.FC = () => {
     }
   };
 
+  const handleStartLive = async () => {
+    try {
+      playSynthSound('click');
+      const liveSession = await api.live.createOrGetSession(activity.id);
+      navigate(paths.teacherLiveRoom(liveSession.id));
+    } catch (err: any) {
+      alert(err.message || 'Lỗi khi mở phiên trực tiếp.');
+    }
+  };
+
   // Matrix items & metrics
+
   const totalStudents = matrix ? matrix.total_students : participants.length;
   const completedCount = matrix ? matrix.completed_count : participants.filter(p => p.status === 'completed').length;
   const inProgressCount = matrix ? matrix.in_progress_count : participants.filter(p => p.status === 'in_progress').length;
@@ -234,6 +246,18 @@ export const ActivityDetailPage: React.FC = () => {
             {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
             <span>{copiedLink ? 'Đã chép link' : 'Sao chép link làm bài'}</span>
           </button>
+
+          {activity.status === 'active' && (
+            <button
+              type="button"
+              onClick={handleStartLive}
+              className="min-h-[44px] w-full py-2 bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Radio className="w-4 h-4 animate-pulse" />
+              <span>Bắt đầu Live trên lớp 🔴</span>
+            </button>
+          )}
+
 
           {activity.status === 'active' && (
             <button

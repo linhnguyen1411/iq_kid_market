@@ -205,6 +205,37 @@ def ensure_admin_user(db: Session) -> None:
         db.add(models.Wallet(user_id="u_admin", balance=0))
         db.commit()
 
+    # Kho Bạc Nền Tảng (System Platform Treasury)
+    treasury_user = db.query(models.User).filter(models.User.id == "system_treasury").first()
+    if not treasury_user:
+        db.add(models.User(
+            id="system_treasury",
+            username="system_treasury",
+            name="Kho Bạc Nền Tảng (Treasury)",
+            role="system",
+            password_hash="",
+            is_guest=False,
+        ))
+        db.commit()
+
+    treasury_wallet = db.query(models.Wallet).filter(models.Wallet.user_id == "system_treasury").first()
+    if not treasury_wallet:
+        db.add(models.Wallet(user_id="system_treasury", balance=0, currency="VND"))
+        db.commit()
+
+    # Cài đặt nền tảng mặc định (Platform Settings)
+    default_settings = [
+        ("classroom_enabled", "true", "Cho phép tính năng Lớp học trực tuyến"),
+        ("classroom_price_stars", "0", "Chi phí mở lớp học (0 = miễn phí)"),
+        ("classroom_max_students", "50", "Số lượng học sinh tối đa mỗi lớp"),
+        ("creator_revenue_share_percent", "80", "Tỷ lệ chia sẻ doanh thu cho tác giả game (%)"),
+    ]
+    for s_key, s_val, s_desc in default_settings:
+        existing_setting = db.query(models.PlatformSetting).filter(models.PlatformSetting.key == s_key).first()
+        if not existing_setting:
+            db.add(models.PlatformSetting(key=s_key, value=s_val, description=s_desc))
+    db.commit()
+
     # Migrate role phụ huynh → học sinh (ví xu thuộc học sinh)
     parents = db.query(models.User).filter(models.User.role == "parent").all()
     if parents:

@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, engine, SessionLocal
-from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints, classrooms, join
+from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints, classrooms, join, live
 from . import seed as seed_module
 from .migrate_currency import run_currency_migration
 
@@ -43,10 +43,12 @@ app.include_router(questions.router)
 app.include_router(blueprints.router)
 app.include_router(classrooms.router)
 app.include_router(join.router)
+app.include_router(live.router)
 
 
 
 from sqlalchemy import inspect, text
+
 
 def ensure_scratch_columns(target_engine):
     try:
@@ -81,8 +83,19 @@ def ensure_scratch_columns(target_engine):
                 if "game_version_id" not in att_cols:
                     conn.execute(text("ALTER TABLE attempts ADD COLUMN game_version_id VARCHAR(80)"))
                     conn.commit()
+            if "live_sessions" in tables:
+                # Tạo partial unique index bảo đảm tại 1 thời điểm 1 hoạt động chỉ có tối đa 1 session active (waiting/live/paused)
+                try:
+                    conn.execute(text(
+                        "CREATE UNIQUE INDEX IF NOT EXISTS uq_live_session_single_active "
+                        "ON live_sessions (activity_id) WHERE status IN ('waiting', 'live', 'paused')"
+                    ))
+                    conn.commit()
+                except Exception as ex_idx:
+                    pass
     except Exception as e:
         print(f"[db_compat] Notice: {e}")
+
 
 
 @app.on_event("startup")

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from .. import models, schemas
+from .. import models, schemas, financial_service
 from ..database import get_db
 from ..auth_utils import get_current_user_optional, get_current_user_required
 
@@ -226,41 +226,59 @@ def purchase_game(
     if already:
         raise HTTPException(status_code=400, detail="Bạn đã mua và sở hữu trò chơi này trước đó!")
 
-    # 3. Kiểm tra số dư ví
-    if wallet.balance < game.price:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Số dư trong ví ({wallet.balance:,} Sao IQ) không đủ để mua game này ({game.price:,} Sao IQ). Vui lòng nạp thêm!",
+    # 3. Lấy cấu hình tỷ lệ chia sẻ doanh thu và tính toán phân bổ doanh thu
+    share_percent = financial_service.get_creator_revenue_share_percent(db)
+    has_eligible_creator = (
+        bool(game.creator_id)
+        and game.creator_id != "system"
+        and game.creator_id != financial_service.SYSTEM_TREASURY_USER_ID
+        and game.creator_id != buyer_id
+    )
+
+    if has_eligible_creator:
+        creator_amount, platform_amount = financial_service.calculate_revenue_split(game.price, share_percent)
+    else:
+        # Không có creator bên thứ 3 -> 100% doanh thu về Kho Bạc Nền Tảng
+        creator_amount = 0
+        platform_amount = game.price
+
+    # 4. Trừ tiền người mua (nếu price > 0)
+    if game.price > 0:
+        if wallet.balance < game.price:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Số dư trong ví ({wallet.balance:,} Sao IQ) không đủ để mua game này ({game.price:,} Sao IQ). Vui lòng nạp thêm!",
+            )
+        financial_service.atomic_wallet_debit(
+            db=db,
+            wallet=wallet,
+            amount=game.price,
+            tx_type="mua game",
+            detail=f'Mua bản quyền game "{game.title}"',
+            reference_type="purchase",
+            reference_id=str(body.gameId),
         )
 
-    # 4. Trừ tiền người mua & Lưu transaction log
-    wallet.balance -= game.price
-    now_ts = int(time.time() * 1000)
-    entropy = uuid.uuid4().hex[:6]
-    tx_buyer = models.WalletTransaction(
-        id=f"tx_buy_{now_ts}_{entropy}",
-        wallet_user_id=wallet.user_id,
-        amount=-game.price,
-        type="mua game",
-        detail=f'Mua bản quyền game "{game.title}"',
-    )
-    db.add(tx_buyer)
-
-    # Gắn bản quyền với GameVersion đang xuất bản tại thời điểm mua (nếu có)
+    # 5. Ghi nhận snapshot bản quyền Purchase bất biến tại thời điểm mua
     _, published_gv = schemas.resolve_game_version_content(game, db, is_creator_or_admin=False)
     game_version_id = published_gv.id if published_gv else None
 
-    db.add(
-        models.Purchase(
-            user_id=buyer_id,
-            game_id=body.gameId,
-            game_version_id=game_version_id,
-            purchased_price=game.price,
-        )
+    purchase_record = models.Purchase(
+        user_id=buyer_id,
+        game_id=body.gameId,
+        game_version_id=game_version_id,
+        purchased_price=game.price,
+        creator_id=game.creator_id if has_eligible_creator else None,
+        creator_revenue_share_percent=share_percent,
+        creator_amount=creator_amount,
+        platform_amount=platform_amount,
+        currency="VND",
     )
+    db.add(purchase_record)
+    db.flush()
 
-    # 5. Chia sẻ 80% doanh thu cho Creator nếu game do creator/teacher tạo
-    if game.creator_id and game.creator_id != "system" and game.creator_id != buyer_id:
+    # 6. Cộng tiền ví Creator (nếu có creator_amount > 0)
+    if has_eligible_creator and creator_amount > 0:
         creator_wallet = (
             db.query(models.Wallet)
             .filter(models.Wallet.user_id == game.creator_id)
@@ -268,16 +286,41 @@ def purchase_game(
             .first()
         )
         if creator_wallet:
-            revenue_share = int(game.price * 0.8)
-            creator_wallet.balance += revenue_share
-            tx_creator = models.WalletTransaction(
-                id=f"tx_rev_{now_ts}_{uuid.uuid4().hex[:6]}",
-                wallet_user_id=creator_wallet.user_id,
-                amount=revenue_share,
-                type="nhận doanh thu",
-                detail=f'Doanh thu tác giả (80%) từ game "{game.title}" (Người mua: {buyer_id})',
+            financial_service.atomic_wallet_credit(
+                db=db,
+                wallet=creator_wallet,
+                amount=creator_amount,
+                tx_type="nhận doanh thu",
+                detail=f'Doanh thu tác giả ({share_percent}%) từ game "{game.title}" (Người mua: {buyer_id})',
+                reference_type="purchase",
+                reference_id=str(purchase_record.id),
             )
-            db.add(tx_creator)
+
+    # 7. Ghi nhận doanh thu nền tảng vào Platform Treasury (nếu platform_amount > 0)
+    if platform_amount > 0:
+        treasury_wallet = (
+            db.query(models.Wallet)
+            .filter(models.Wallet.user_id == financial_service.SYSTEM_TREASURY_USER_ID)
+            .with_for_update()
+            .first()
+        )
+        if not treasury_wallet:
+            treasury_wallet = financial_service.ensure_platform_treasury(db)
+            treasury_wallet = (
+                db.query(models.Wallet)
+                .filter(models.Wallet.user_id == financial_service.SYSTEM_TREASURY_USER_ID)
+                .with_for_update()
+                .first()
+            )
+        financial_service.atomic_wallet_credit(
+            db=db,
+            wallet=treasury_wallet,
+            amount=platform_amount,
+            tx_type="doanh thu nền tảng",
+            detail=f'Doanh thu nền tảng ({100 - share_percent if has_eligible_creator else 100}%) từ game "{game.title}"',
+            reference_type="purchase",
+            reference_id=str(purchase_record.id),
+        )
 
     # Tăng số lượt chơi/lượt tải của game
     game.plays_count = (game.plays_count or 0) + 1

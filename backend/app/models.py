@@ -1,7 +1,7 @@
 from datetime import datetime
 from sqlalchemy import (
     Column, String, Integer, Float, Boolean, ForeignKey, DateTime, Text, JSON,
-    UniqueConstraint,
+    UniqueConstraint, CheckConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
@@ -26,7 +26,7 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     wallet = relationship("Wallet", uselist=False, back_populates="user", cascade="all, delete-orphan")
-    purchases = relationship("Purchase", back_populates="user", cascade="all, delete-orphan")
+    purchases = relationship("Purchase", foreign_keys="[Purchase.user_id]", back_populates="user", cascade="all, delete-orphan")
     attempts = relationship("Attempt", back_populates="user", cascade="all, delete-orphan")
     games_created = relationship("Game", back_populates="creator")
     questions = relationship("Question", back_populates="creator")
@@ -49,6 +49,10 @@ class Wallet(Base):
         cascade="all, delete-orphan", order_by="desc(WalletTransaction.created_at)"
     )
 
+    __table_args__ = (
+        CheckConstraint("balance >= 0", name="chk_wallet_balance_non_negative"),
+    )
+
 
 class WalletTransaction(Base):
     __tablename__ = "wallet_transactions"
@@ -56,11 +60,19 @@ class WalletTransaction(Base):
     id = Column(String(50), primary_key=True)  # "tx_<timestamp>"
     wallet_user_id = Column(String(50), ForeignKey("wallets.user_id", ondelete="CASCADE"), nullable=False, index=True)
     amount = Column(Integer, nullable=False)  # dương = nạp, âm = trừ
-    type = Column(String(50))  # "nạp tiền" | "mua game"
+    type = Column(String(50))  # "nạp tiền" | "mua game" | "nhận doanh thu" | "doanh thu nền tảng"
     detail = Column(String(255))
+    reference_type = Column(String(50), nullable=True, index=True)
+    reference_id = Column(String(80), nullable=True, index=True)
+    balance_before = Column(Integer, nullable=True)
+    balance_after = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
     wallet = relationship("Wallet", back_populates="transactions")
+
+    __table_args__ = (
+        CheckConstraint("amount != 0", name="chk_wallet_transaction_amount_non_zero"),
+    )
 
 
 class TopupIntent(Base):
@@ -171,14 +183,24 @@ class Purchase(Base):
     game_id = Column(String(80), ForeignKey("games.id", ondelete="CASCADE"), nullable=False, index=True)
     game_version_id = Column(String(80), ForeignKey("game_versions.id", ondelete="SET NULL"), nullable=True)
     purchased_price = Column(Integer, default=0)
+    creator_id = Column(String(50), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    creator_revenue_share_percent = Column(Integer, default=80, nullable=False)
+    creator_amount = Column(Integer, default=0, nullable=False)
+    platform_amount = Column(Integer, default=0, nullable=False)
+    currency = Column(String(10), default="VND", nullable=False)
     purchased_at = Column(DateTime, default=datetime.utcnow)
 
-    user = relationship("User", back_populates="purchases")
+    user = relationship("User", foreign_keys=[user_id], back_populates="purchases")
+    creator = relationship("User", foreign_keys=[creator_id])
     game = relationship("Game", back_populates="purchases")
     game_version = relationship("GameVersion", back_populates="purchases")
 
     __table_args__ = (
         UniqueConstraint("user_id", "game_id", name="uq_user_game_purchase"),
+        CheckConstraint("purchased_price >= 0", name="chk_purchase_price_non_negative"),
+        CheckConstraint("creator_amount >= 0", name="chk_purchase_creator_amount_non_negative"),
+        CheckConstraint("platform_amount >= 0", name="chk_purchase_platform_amount_non_negative"),
+        CheckConstraint("creator_amount + platform_amount = purchased_price", name="chk_purchase_split_sum"),
     )
 
 
@@ -497,6 +519,8 @@ class ClassroomActivity(Base):
     snapshot_version = relationship("GameVersion")
     participants = relationship("ActivityParticipant", back_populates="activity", cascade="all, delete-orphan")
     attempts = relationship("Attempt", back_populates="activity")
+    live_sessions = relationship("LiveSession", back_populates="activity", cascade="all, delete-orphan")
+
 
 
 class ActivityParticipant(Base):
@@ -524,6 +548,27 @@ class ActivityParticipant(Base):
     )
 
 
+class LiveSession(Base):
+    """Phiên chơi trực tiếp của hoạt động lớp học (Classroom Live Session)."""
+    __tablename__ = "live_sessions"
+
+    id = Column(String(50), primary_key=True)  # "live_<activity_id>_<uuid4[:6]>"
+    activity_id = Column(String(50), ForeignKey("classroom_activities.id", ondelete="CASCADE"), nullable=False, index=True)
+    classroom_id = Column(String(50), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True)
+    teacher_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    session_code = Column(String(12), unique=True, nullable=False, index=True)
+    status = Column(String(20), default="waiting", nullable=False, index=True)  # waiting | live | paused | ended
+    current_level_num = Column(Integer, default=1, nullable=False)
+    settings = Column(JSON, default=dict)
+    started_at = Column(DateTime, nullable=True)
+    ended_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    activity = relationship("ClassroomActivity", back_populates="live_sessions")
+    classroom = relationship("Classroom")
+    teacher = relationship("User")
+
+
 class PlatformSetting(Base):
     """Tham số cấu hình hệ thống (Admin điều chỉnh linh hoạt, không hard-code)."""
     __tablename__ = "platform_settings"
@@ -532,4 +577,5 @@ class PlatformSetting(Base):
     value = Column(String(255), nullable=False)
     description = Column(String(255), nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
 

@@ -7,8 +7,10 @@ import {
   Classroom, ClassroomMember, ClassroomDetail,
   ClassroomActivity, ActivityParticipant, ClassroomActivityDetail,
   ActivityProgressMatrix, ActivityProgressItem,
-  JoinClassPreview, JoinActivityPreview
+  JoinClassPreview, JoinActivityPreview,
+  LiveSession, LiveSnapshot, LiveTicketOut
 } from '../types';
+
 
 const BASE_URL = '/api';
 
@@ -219,12 +221,14 @@ export const api = {
       gameId: string;
       levelNum: number;
       activityId?: string;
+      liveSessionId?: string;
       score?: number;
       completed?: boolean;
       duration?: number;
       submittedAnswer?: any;
       clientAttemptId?: string;
     }) =>
+
       apiRequest<{
         success: boolean;
         score?: number;
@@ -1070,5 +1074,68 @@ export const api = {
     myActivities: () =>
       apiRequest<any[]>('/join/my-activities'),
   },
+
+  // ---------- CLASSROOM LIVE (PHASE T12) ----------
+  live: {
+    createOrGetSession: (activityId: string) =>
+      apiRequest<LiveSession>(`/teacher/activities/${encodeURIComponent(activityId)}/live`, {
+        method: 'POST',
+      }),
+
+    getSession: (sessionId: string) =>
+      apiRequest<LiveSession>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}`),
+
+    lookupByCode: (code: string) =>
+      apiRequest<{
+        session_id: string;
+        session_code: string;
+        activity_id: string;
+        activity_code: string;
+        classroom_id: string;
+        activity_title: string;
+        status: string;
+      }>(`/live/lookup/${encodeURIComponent(code)}`),
+
+    getTicket: (sessionId: string) =>
+      apiRequest<LiveTicketOut>(`/live/sessions/${encodeURIComponent(sessionId)}/ticket`, {
+        method: 'POST',
+      }),
+
+    getSnapshot: (sessionId: string) =>
+      apiRequest<LiveSnapshot>(`/live/sessions/${encodeURIComponent(sessionId)}/snapshot`),
+
+    startSession: (sessionId: string) =>
+      apiRequest<{ success: boolean; status: string }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/start`, {
+        method: 'POST',
+      }),
+
+    pauseSession: (sessionId: string) =>
+      apiRequest<{ success: boolean; status: string }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/pause`, {
+        method: 'POST',
+      }),
+
+    resumeSession: (sessionId: string) =>
+      apiRequest<{ success: boolean; status: string }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/resume`, {
+        method: 'POST',
+      }),
+
+    endSession: (sessionId: string) =>
+      apiRequest<{ success: boolean; status: string; leaderboard: any[] }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/end`, {
+        method: 'POST',
+      }),
+
+    kickStudent: (sessionId: string, userId: string, reason?: string) =>
+      apiRequest<{ success: boolean; kicked_user_id: string }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/kick`, {
+        method: 'POST',
+        body: JSON.stringify({ user_id: userId, reason }),
+      }),
+
+    broadcast: (sessionId: string, message: string) =>
+      apiRequest<{ success: boolean }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/broadcast`, {
+        method: 'POST',
+        body: JSON.stringify({ message }),
+      }),
+  },
 };
+
 

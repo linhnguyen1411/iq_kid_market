@@ -25,6 +25,9 @@ const ActivityDetailPage = lazy(() => import('./pages/teacher/ActivityDetailPage
 const JoinClassPage = lazy(() => import('./pages/join/JoinClassPage'));
 const JoinActivityPage = lazy(() => import('./pages/join/JoinActivityPage'));
 const JoinCodeInputPage = lazy(() => import('./pages/join/JoinCodeInputPage'));
+const LiveTeacherRoomPage = lazy(() => import('./pages/teacher/LiveTeacherRoomPage'));
+const LiveStudentRoomPage = lazy(() => import('./pages/live/LiveStudentRoomPage'));
+
 
 const JoinCodeResolver = () => {
   const { code } = useParams<{ code: string }>();
@@ -67,8 +70,11 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="teacher/classroom/:id" element={<ClassroomDetailPage />} />
                 <Route path="teacher/activities/:id" element={<ActivityDetailPage />} />
                 <Route path="teacher/activity/:id" element={<ActivityDetailPage />} />
+                <Route path="teacher/live/:sessionId" element={<LiveTeacherRoomPage />} />
+                <Route path="live/:sessionId" element={<LiveStudentRoomPage />} />
 
                 {/* Student Fast Join routes */}
+
                 <Route path="join" element={<JoinCodeInputPage />} />
                 <Route path="join/:code" element={<JoinCodeResolver />} />
                 <Route path="join/class/:code" element={<JoinClassPage />} />

@@ -5,7 +5,7 @@ import urllib.parse
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from .. import models, schemas
+from .. import models, schemas, financial_service
 from ..database import get_db
 from ..auth_utils import get_current_user_required, get_current_user_optional
 from ..tx_utils import generate_unique_tx_id
@@ -42,6 +42,12 @@ def topup_wallet(
         raise HTTPException(status_code=400, detail="Số tiền nạp phải lớn hơn 0!")
 
     target_user_id = body.userId or current_user.id
+    if target_user_id == financial_service.SYSTEM_TREASURY_USER_ID:
+        raise HTTPException(
+            status_code=400,
+            detail="Không thể nạp tiền trực tiếp vào tài khoản Kho Bạc Nền Tảng!",
+        )
+
     wallet = (
         db.query(models.Wallet)
         .filter(models.Wallet.user_id == target_user_id)
@@ -126,6 +132,12 @@ def create_topup_intent(
         raise HTTPException(
             status_code=403,
             detail="Bạn không thể tạo mã nạp tiền cho tài khoản khác!",
+        )
+
+    if target_user_id == financial_service.SYSTEM_TREASURY_USER_ID:
+        raise HTTPException(
+            status_code=400,
+            detail="Không thể tạo yêu cầu nạp tiền cho tài khoản Kho Bạc Nền Tảng!",
         )
 
     user = db.get(models.User, target_user_id)
@@ -307,8 +319,9 @@ def get_creator_earnings(
     total_sales_count = 0
 
     for g in games_created:
-        purchases_count = db.query(models.Purchase).filter(models.Purchase.game_id == g.id).count()
-        game_revenue = int(purchases_count * g.price * 0.8)
+        purchases = db.query(models.Purchase).filter(models.Purchase.game_id == g.id).all()
+        purchases_count = len(purchases)
+        game_revenue = sum(p.creator_amount for p in purchases)
         total_sales_count += purchases_count
         game_breakdown.append({
             "gameId": g.id,

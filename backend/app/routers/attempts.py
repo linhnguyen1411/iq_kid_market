@@ -9,6 +9,9 @@ from ..auth_utils import get_current_user_required, get_current_user_optional
 from ..game_evaluator import evaluate_game_answer
 from ..daily_quests import unlock_daily_spin, update_quest_progress, update_daily_streak, XP_PER_LEVEL
 from ..game_config import can_access_level, FREE_LEVEL_COUNT
+from .live import manager as live_manager
+import asyncio
+
 
 router = APIRouter(tags=["attempts"])
 
@@ -222,9 +225,33 @@ def submit_attempt(
             raise HTTPException(status_code=403, detail="Bạn không phải là thành viên hợp lệ của lớp học này hoặc đã bị xóa khỏi lớp.")
         active_classroom_activity = act
 
+    active_live_session = None
+    if body.liveSessionId:
+        live_s = db.get(models.LiveSession, body.liveSessionId)
+        if not live_s or live_s.status == "ended":
+            raise HTTPException(status_code=400, detail="Phiên chơi trực tiếp đã kết thúc!")
+        if live_s.status == "paused":
+            raise HTTPException(status_code=400, detail="Phiên chơi trực tiếp đang tạm dừng, vui lòng chờ giáo viên tiếp tục!")
+        active_live_session = live_s
+    elif active_classroom_activity:
+        # Check if there is an active live session for this activity
+        live_s = (
+            db.query(models.LiveSession)
+            .filter(
+                models.LiveSession.activity_id == active_classroom_activity.id,
+                models.LiveSession.status.in_(["waiting", "live", "paused"]),
+            )
+            .first()
+        )
+        if live_s:
+            if live_s.status == "paused":
+                raise HTTPException(status_code=400, detail="Phiên chơi trực tiếp đang tạm dừng, vui lòng chờ giáo viên tiếp tục!")
+            active_live_session = live_s
+
     if not can_access_level(
         body.levelNum,
         owned or (active_classroom_activity is not None),
+
         is_admin_preview=is_admin,
         is_creator=is_creator,
     ):
@@ -396,6 +423,27 @@ def submit_attempt(
     # Nếu câu trả lời không đúng -> không cộng tiến trình, không thưởng
     if not is_correct:
         db.commit()
+
+        # Publish post-commit live event if active live session exists
+        if active_live_session:
+            try:
+                loop = asyncio.get_event_loop()
+                if loop.is_running():
+                    loop.create_task(live_manager.broadcast(
+                        active_live_session.id,
+                        "participant.progress",
+                        {
+                            "user_id": user.id,
+                            "display_name": user.name or user.username,
+                            "score": score,
+                            "current_level": body.levelNum,
+                            "is_correct": False,
+                            "status": "in_progress",
+                        },
+                    ))
+            except Exception:
+                pass
+
         return {
             "success": False,
             "score": score,
@@ -415,6 +463,7 @@ def submit_attempt(
             "gameCleared": False,
             "alreadyRewarded": False,
         }
+
 
     # 5. Khi hoàn thành đúng màn: cập nhật tiến trình quest và vòng quay may mắn
     update_quest_progress(db, user.id, "play_count")
@@ -471,6 +520,28 @@ def submit_attempt(
 
     db.commit()
     db.refresh(user)
+
+    # Publish post-commit live event if active live session exists
+    if active_live_session:
+        try:
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                effective_score = participant.score if participant else score
+                loop.create_task(live_manager.broadcast(
+                    active_live_session.id,
+                    "participant.progress",
+                    {
+                        "user_id": user.id,
+                        "display_name": user.name or user.username,
+                        "score": effective_score,
+                        "current_level": body.levelNum,
+                        "is_correct": True,
+                        "status": "completed",
+                    },
+                ))
+        except Exception:
+            pass
+
 
     if first_full_clear:
         message = f"Hoàn thành toàn bộ game! Nhận +{xp_reward} XP và +{coin_reward} Sao IQ 🎉"
