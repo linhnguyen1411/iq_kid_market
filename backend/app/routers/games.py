@@ -195,38 +195,45 @@ def purchase_game(
     db: Session = Depends(get_db),
 ):
     """
-    Quy trình Mua Game An Toàn (ACID Transaction):
+    Quy trình Mua Game An Toàn (ACID Transaction - Hardened T13.4):
     1. Xác thực danh tính qua JWT Token (current_user). Chống IDOR trừ tiền ví người khác.
-    2. Khóa hàng ví người mua (with_for_update) chống race condition.
-    3. Kiểm tra quyền sở hữu & số dư ví.
-    4. Trừ tiền người mua + Ghi log giao dịch ví.
-    5. Tự động chia sẻ 80% doanh thu cho Ví của Creator (nếu có).
-    6. Cấp bản quyền game (Purchase record gắn snapshot game_version_id) & Tăng lượt chơi.
+    2. Kiểm tra trạng thái xuất bản (is_published) và kiểm duyệt (review_status == 'approved').
+    3. Chặn tác giả tự mua trò chơi của chính mình (self-purchase guard).
+    4. Kiểm tra quyền sở hữu trước đó (duplicate purchase guard).
+    5. Khóa hàng ví theo thứ tự xác định (Deterministic Wallet Locking - sorted user IDs) chống deadlock.
+    6. Kiểm tra số dư ví & khấu trừ tiền nguyên tử (atomic_wallet_debit).
+    7. Snapshot GameVersion bất biến tại thời điểm mua (Purchase record).
+    8. Tự động phân bổ doanh thu theo tỷ lệ cấu hình cho Creator & Platform Treasury.
+    9. Tăng lượt chơi/tải game & bắt lỗi ràng buộc cơ sở dữ liệu phân loại chi tiết.
     """
     buyer_id = current_user.id
     if body.userId and body.userId != current_user.id and current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Bạn không thể dùng ví của người khác để mua game!")
 
-    # 1. Khóa hàng ví người mua để đảm bảo số dư nhất quán
-    wallet = (
-        db.query(models.Wallet)
-        .filter(models.Wallet.user_id == buyer_id)
-        .with_for_update()
-        .first()
-    )
-    if not wallet:
-        raise HTTPException(status_code=404, detail="Không tìm thấy ví người dùng!")
-
     game = db.get(models.Game, body.gameId)
     if not game:
         raise HTTPException(status_code=404, detail="Trò chơi không tồn tại!")
 
-    # 2. Kiểm tra xem người dùng đã sở hữu game chưa
+    # 1. Kiểm tra trạng thái mở bán và kiểm duyệt của game
+    if not game.is_published or game.review_status != "approved":
+        raise HTTPException(
+            status_code=400,
+            detail="Trò chơi này hiện chưa được mở bán trên Chợ Game!",
+        )
+
+    # 2. Chặn tác giả tự mua trò chơi của chính mình (đã có toàn quyền miễn phí)
+    if game.creator_id and game.creator_id == buyer_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Bạn là tác giả của trò chơi này nên có toàn quyền sử dụng miễn phí, không cần mua!",
+        )
+
+    # 3. Kiểm tra xem người dùng đã sở hữu game chưa
     already = db.query(models.Purchase).filter_by(user_id=buyer_id, game_id=body.gameId).first()
     if already:
         raise HTTPException(status_code=400, detail="Bạn đã mua và sở hữu trò chơi này trước đó!")
 
-    # 3. Lấy cấu hình tỷ lệ chia sẻ doanh thu và tính toán phân bổ doanh thu
+    # 4. Lấy cấu hình tỷ lệ chia sẻ doanh thu và tính toán phân bổ doanh thu
     share_percent = financial_service.get_creator_revenue_share_percent(db)
     has_eligible_creator = (
         bool(game.creator_id)
@@ -242,16 +249,52 @@ def purchase_game(
         creator_amount = 0
         platform_amount = game.price
 
-    # 4. Trừ tiền người mua (nếu price > 0)
+    # 5. Deterministic Wallet Locking: Xác định toàn bộ ID ví cần khóa và sắp xếp theo thứ tự từ điển
+    target_user_ids = {buyer_id}
+    if has_eligible_creator and creator_amount > 0:
+        target_user_ids.add(game.creator_id)
+    if platform_amount > 0:
+        target_user_ids.add(financial_service.SYSTEM_TREASURY_USER_ID)
+        financial_service.ensure_platform_treasury(db)
+
+    sorted_uids = sorted(list(target_user_ids))
+    locked_wallets = (
+        db.query(models.Wallet)
+        .filter(models.Wallet.user_id.in_(sorted_uids))
+        .order_by(models.Wallet.user_id.asc())
+        .with_for_update()
+        .all()
+    )
+    wallet_map = {w.user_id: w for w in locked_wallets}
+
+    buyer_wallet = wallet_map.get(buyer_id)
+    if not buyer_wallet:
+        raise HTTPException(status_code=404, detail="Không tìm thấy ví người dùng!")
+
+    creator_wallet = None
+    if has_eligible_creator and creator_amount > 0:
+        creator_wallet = wallet_map.get(game.creator_id)
+        if not creator_wallet:
+            creator_wallet = models.Wallet(user_id=game.creator_id, balance=0, currency="VND")
+            db.add(creator_wallet)
+            db.flush()
+
+    treasury_wallet = None
+    if platform_amount > 0:
+        treasury_wallet = wallet_map.get(financial_service.SYSTEM_TREASURY_USER_ID)
+        if not treasury_wallet:
+            treasury_wallet = financial_service.ensure_platform_treasury(db)
+
+    # 6. Trừ tiền người mua (nếu price > 0)
     if game.price > 0:
-        if wallet.balance < game.price:
+        if buyer_wallet.balance < game.price:
             raise HTTPException(
                 status_code=400,
-                detail=f"Số dư trong ví ({wallet.balance:,} Sao IQ) không đủ để mua game này ({game.price:,} Sao IQ). Vui lòng nạp thêm!",
+                detail=f"Số dư trong ví ({buyer_wallet.balance:,} Sao IQ) không đủ để mua game này ({game.price:,} Sao IQ). Vui lòng nạp thêm!",
             )
         financial_service.atomic_wallet_debit(
             db=db,
-            wallet=wallet,
+            wallet=buyer_wallet,
             amount=game.price,
             tx_type="mua game",
             detail=f'Mua bản quyền game "{game.title}"',
@@ -259,7 +302,7 @@ def purchase_game(
             reference_id=str(body.gameId),
         )
 
-    # 5. Ghi nhận snapshot bản quyền Purchase bất biến tại thời điểm mua
+    # 7. Ghi nhận snapshot bản quyền Purchase bất biến tại thời điểm mua
     _, published_gv = schemas.resolve_game_version_content(game, db, is_creator_or_admin=False)
     game_version_id = published_gv.id if published_gv else None
 
@@ -274,44 +317,50 @@ def purchase_game(
         platform_amount=platform_amount,
         currency="VND",
     )
+    def _handle_integrity_error(exc: IntegrityError):
+        db.rollback()
+        err_str = str(exc.orig) if hasattr(exc, "orig") else str(exc)
+        if "uq_user_game_purchase" in err_str:
+            raise HTTPException(
+                status_code=400,
+                detail="Bạn đã mua và sở hữu trò chơi này trước đó!",
+            )
+        elif "chk_wallet_balance_non_negative" in err_str:
+            raise HTTPException(
+                status_code=400,
+                detail="Số dư ví không đủ để thực hiện giao dịch!",
+            )
+        elif "chk_purchase_" in err_str:
+            raise HTTPException(
+                status_code=500,
+                detail="Lỗi vi phạm ràng buộc tài chính của hệ thống!",
+            )
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Giao dịch không hợp lệ hoặc đã tồn tại!",
+            )
+
     db.add(purchase_record)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        _handle_integrity_error(exc)
 
-    # 6. Cộng tiền ví Creator (nếu có creator_amount > 0)
-    if has_eligible_creator and creator_amount > 0:
-        creator_wallet = (
-            db.query(models.Wallet)
-            .filter(models.Wallet.user_id == game.creator_id)
-            .with_for_update()
-            .first()
+    # 8. Cộng tiền ví Creator (nếu có creator_amount > 0)
+    if has_eligible_creator and creator_amount > 0 and creator_wallet:
+        financial_service.atomic_wallet_credit(
+            db=db,
+            wallet=creator_wallet,
+            amount=creator_amount,
+            tx_type="nhận doanh thu",
+            detail=f'Doanh thu tác giả ({share_percent}%) từ game "{game.title}" (Người mua: {buyer_id})',
+            reference_type="purchase",
+            reference_id=str(purchase_record.id),
         )
-        if creator_wallet:
-            financial_service.atomic_wallet_credit(
-                db=db,
-                wallet=creator_wallet,
-                amount=creator_amount,
-                tx_type="nhận doanh thu",
-                detail=f'Doanh thu tác giả ({share_percent}%) từ game "{game.title}" (Người mua: {buyer_id})',
-                reference_type="purchase",
-                reference_id=str(purchase_record.id),
-            )
 
-    # 7. Ghi nhận doanh thu nền tảng vào Platform Treasury (nếu platform_amount > 0)
-    if platform_amount > 0:
-        treasury_wallet = (
-            db.query(models.Wallet)
-            .filter(models.Wallet.user_id == financial_service.SYSTEM_TREASURY_USER_ID)
-            .with_for_update()
-            .first()
-        )
-        if not treasury_wallet:
-            treasury_wallet = financial_service.ensure_platform_treasury(db)
-            treasury_wallet = (
-                db.query(models.Wallet)
-                .filter(models.Wallet.user_id == financial_service.SYSTEM_TREASURY_USER_ID)
-                .with_for_update()
-                .first()
-            )
+    # 9. Ghi nhận doanh thu nền tảng vào Platform Treasury (nếu platform_amount > 0)
+    if platform_amount > 0 and treasury_wallet:
         financial_service.atomic_wallet_credit(
             db=db,
             wallet=treasury_wallet,
@@ -322,23 +371,19 @@ def purchase_game(
             reference_id=str(purchase_record.id),
         )
 
-    # Tăng số lượt chơi/lượt tải của game
+    # 10. Tăng số lượt chơi/lượt tải của game
     game.plays_count = (game.plays_count or 0) + 1
     try:
         db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(
-            status_code=400,
-            detail="Bạn đã mua và sở hữu trò chơi này trước đó!",
-        )
+    except IntegrityError as exc:
+        _handle_integrity_error(exc)
 
-    # Lấy danh sách toàn bộ game user đã sở hữu
+    # 11. Lấy danh sách toàn bộ game user đã sở hữu
     purchases = [p.game_id for p in db.query(models.Purchase).filter_by(user_id=buyer_id).all()]
     return {
         "success": True,
-        "balance": wallet.balance,
-        "newBalance": wallet.balance,  # alias tương thích client cũ
+        "balance": buyer_wallet.balance,
+        "newBalance": buyer_wallet.balance,  # alias tương thích client cũ
         "purchases": purchases,
         "message": f'Chúc mừng bạn đã sở hữu thành công game "{game.title}"! 🎉',
     }

@@ -260,7 +260,7 @@ class UpdateGameCategoryIn(BaseModel):
 
 
 class PurchaseIn(BaseModel):
-    userId: str
+    userId: Optional[str] = None
     gameId: str
 
 
