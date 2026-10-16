@@ -34,6 +34,7 @@ class User(Base):
     classroom_memberships = relationship("ClassroomMember", back_populates="user", cascade="all, delete-orphan")
     created_classrooms = relationship("Classroom", back_populates="teacher")
     activity_participations = relationship("ActivityParticipant", back_populates="user", cascade="all, delete-orphan")
+    idempotency_keys = relationship("IdempotencyKey", back_populates="user", cascade="all, delete-orphan")
 
 
 class Wallet(Base):
@@ -90,6 +91,27 @@ class TopupIntent(Base):
     confirmed_by = Column(String(50), nullable=True)
 
     user = relationship("User", back_populates="topup_intents")
+
+
+class IdempotencyKey(Base):
+    """Bản ghi lưu vết Idempotency-Key cho các giao dịch tài chính chống trùng lặp."""
+    __tablename__ = "idempotency_keys"
+
+    id = Column(String(150), primary_key=True)  # "{user_id}:{key}"
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    key = Column(String(100), nullable=False)
+    endpoint = Column(String(100), nullable=False)
+    request_hash = Column(String(64), nullable=False)
+    response_code = Column(Integer, nullable=True)
+    response_body = Column(JSON().with_variant(JSONB, "postgresql"), nullable=False, default=dict)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+
+    user = relationship("User", back_populates="idempotency_keys")
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "key", name="uq_user_idempotency_key"),
+    )
 
 
 class Game(Base):
