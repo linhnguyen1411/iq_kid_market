@@ -16,7 +16,12 @@ import {
   TeacherRoute,
 } from './pages/routePages';
 import { paths } from './routes/paths';
+import { registerSW } from 'virtual:pwa-register';
 import './index.css';
+
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  registerSW({ immediate: true });
+}
 
 const AdminCmsPage = lazy(() => import('./pages/admin-cms/AdminCmsPage'));
 const PlayGameRoute = lazy(() => import('./pages/PlayGameRoute'));
