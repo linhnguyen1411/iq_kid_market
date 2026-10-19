@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
-from .. import models, schemas
+from .. import models, schemas, financial_service
 from ..database import get_db
 from ..auth_utils import require_roles, get_current_user_optional, get_current_user_required, hash_password
 from ..default_templates import build_default_level, default_thumbnail
@@ -290,12 +290,13 @@ def get_stats(
             student_ids = attempt_user_ids.union(purchase_user_ids)
 
             for g in my_games:
-                p_count = (
+                purchases = (
                     db.query(models.Purchase)
                     .filter(models.Purchase.game_id == g.id)
-                    .count()
+                    .all()
                 )
-                g_rev = int(p_count * (g.price or 0) * 0.8)
+                p_count = len(purchases)
+                g_rev = sum(p.creator_amount for p in purchases)
                 calculated_revenue += g_rev
                 game_breakdown.append({
                     "gameId": g.id,
@@ -2272,6 +2273,9 @@ def admin_update_user(
     db: Session = Depends(get_db),
 ):
     """Cập nhật thông tin, đổi mật khẩu và điều chỉnh số dư Sao IQ của người dùng."""
+    if user_id == financial_service.SYSTEM_TREASURY_USER_ID:
+        raise HTTPException(status_code=400, detail="Không thể sửa đổi tài khoản Kho Bạc Nền Tảng!")
+
     target_user = db.get(models.User, user_id)
     if not target_user:
         raise HTTPException(status_code=404, detail="Không tìm thấy người dùng!")
@@ -2339,6 +2343,9 @@ def admin_delete_user(
     """Xóa vĩnh viễn người dùng và dữ liệu liên quan."""
     if user_id == current_user.id:
         raise HTTPException(status_code=400, detail="Không thể xóa tài khoản Admin đang đăng nhập!")
+
+    if user_id == financial_service.SYSTEM_TREASURY_USER_ID:
+        raise HTTPException(status_code=400, detail="Không thể xóa tài khoản Kho Bạc Nền Tảng!")
 
     target_user = db.get(models.User, user_id)
     if not target_user:
@@ -2508,4 +2515,47 @@ def delete_game_category(
         "success": True,
         "deactivated": False,
         "message": f"Đã xóa thể loại “{cat.label}”.",
+    }
+
+
+# ---------- Platform Settings ----------
+@router.get("/settings")
+def get_admin_settings(
+    current_user: models.User = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    """Lấy danh sách các tham số cấu hình hệ thống (Platform Settings)."""
+    settings = db.query(models.PlatformSetting).all()
+    result = {s.key: s.value for s in settings}
+    if "creator_revenue_share_percent" not in result:
+        result["creator_revenue_share_percent"] = str(financial_service.DEFAULT_CREATOR_REVENUE_SHARE_PERCENT)
+    return result
+
+
+@router.put("/settings/revenue-share")
+def update_revenue_share_setting(
+    body: schemas.RevenueShareSettingIn,
+    current_user: models.User = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    """Cập nhật tỷ lệ chia sẻ doanh thu cho tác giả (0 - 100%). Chỉ dành cho Quản trị viên."""
+    if body.percent < 0 or body.percent > 100:
+        raise HTTPException(status_code=400, detail="Tỷ lệ chia sẻ doanh thu phải nằm trong khoảng 0% - 100%!")
+
+    setting = db.query(models.PlatformSetting).filter_by(key="creator_revenue_share_percent").first()
+    if not setting:
+        setting = models.PlatformSetting(
+            key="creator_revenue_share_percent",
+            value=str(body.percent),
+            description="Tỷ lệ chia sẻ doanh thu cho tác giả game (%)",
+        )
+        db.add(setting)
+    else:
+        setting.value = str(body.percent)
+
+    db.commit()
+    return {
+        "success": True,
+        "creator_revenue_share_percent": body.percent,
+        "message": f"Đã cập nhật tỷ lệ chia sẻ doanh thu tác giả thành {body.percent}%! 🎉",
     }

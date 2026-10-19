@@ -16,6 +16,8 @@ interface AuthContextType {
   closeAuthModal: () => void;
   login: (token: string, user: User) => Promise<void>;
   register: (token: string, user: User) => Promise<void>;
+  loginAsGuest: (displayName: string) => Promise<any>;
+  completeAccount: (data: { username: string; password?: string; name: string }) => Promise<any>;
   logout: () => void;
   refreshSession: () => Promise<void>;
   updateUserWallet: (newBalance: number) => void;
@@ -100,6 +102,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     await login(token, registeredUser);
   };
 
+  const loginAsGuest = async (displayName: string) => {
+    const res = await api.auth.guest({ display_name: displayName });
+    await login(res.access_token, res.user);
+    return res;
+  };
+
+  const completeAccount = async (data: { username: string; password?: string; name: string }) => {
+    const res = await api.auth.completeAccount(data);
+    await refreshSession();
+    return res;
+  };
+
   const logout = () => {
     clearAuth();
     setLoadingSession(false);
@@ -174,6 +188,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         closeAuthModal,
         login,
         register,
+        loginAsGuest,
+        completeAccount,
         logout,
         refreshSession,
         updateUserWallet,

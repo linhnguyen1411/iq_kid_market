@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Compass, Gamepad2, Code, Trophy,
-  CreditCard, Settings,
+  CreditCard, Settings, GraduationCap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { paths } from '../routes/paths';
@@ -10,7 +10,8 @@ import { paths } from '../routes/paths';
 export const NavigationTabs: React.FC = () => {
   const { user, authToken } = useAuth();
   const isLoggedIn = Boolean(authToken && user);
-  const isTeacherStudio = isLoggedIn && ['admin', 'teacher', 'creator'].includes(user!.role);
+  const isTeacher = isLoggedIn && user!.role === 'teacher';
+  const isStudioUser = isLoggedIn && ['admin', 'teacher', 'creator'].includes(user!.role);
   const isStudent = isLoggedIn && user!.role === 'student';
 
   const tabs: Array<{ to: string; label: string; icon: React.ReactNode; badge?: string; end?: boolean }> = [
@@ -21,10 +22,25 @@ export const NavigationTabs: React.FC = () => {
   ];
 
   if (isStudent) {
+    tabs.push({
+      to: paths.studentClasses,
+      label: 'Lớp Của Em',
+      icon: <GraduationCap className="w-4 h-4" />,
+      badge: 'Lớp',
+    });
     tabs.push({ to: paths.wallet, label: 'Ví Sao IQ', icon: <CreditCard className="w-4 h-4" /> });
   }
 
-  if (isTeacherStudio) {
+  if (isTeacher) {
+    tabs.push({
+      to: paths.teacher,
+      label: 'Quản Lý Lớp',
+      icon: <GraduationCap className="w-4 h-4" />,
+      badge: 'GV',
+    });
+  }
+
+  if (isStudioUser) {
     tabs.push({
       to: paths.studio,
       label: 'Studio Sáng Tạo',

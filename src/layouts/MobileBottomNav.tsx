@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Compass, Gamepad2, Code, Trophy,
-  Coins, User as UserIcon, ShieldCheck, Settings
+  Coins, User as UserIcon, ShieldCheck, Settings, GraduationCap
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { paths } from '../routes/paths';
@@ -20,14 +20,17 @@ export const MobileBottomNav: React.FC = () => {
   const isLoggedIn = Boolean(authToken && user);
   const isStudent = isLoggedIn && user!.role === 'student';
   const isAdmin = isLoggedIn && user!.role === 'admin';
-  const isTeacherOrCreator = isLoggedIn && ['teacher', 'creator'].includes(user!.role);
+  const isTeacher = isLoggedIn && user!.role === 'teacher';
+  const isCreator = isLoggedIn && user!.role === 'creator';
 
   const fifthTab: MobileNavItem = isAdmin
     ? { to: paths.admin.root, label: 'Quản trị', icon: <ShieldCheck className="w-5 h-5" /> }
-    : isTeacherOrCreator
+    : isTeacher
+    ? { to: paths.teacher, label: 'Lớp học', icon: <GraduationCap className="w-5 h-5" /> }
+    : isCreator
     ? { to: paths.studio, label: 'Studio', icon: <Settings className="w-5 h-5" /> }
     : isStudent
-    ? { to: paths.wallet, label: 'Ví Sao IQ', icon: <Coins className="w-5 h-5" /> }
+    ? { to: paths.studentClasses, label: 'Lớp của em', icon: <GraduationCap className="w-5 h-5" /> }
     : { to: paths.profile, label: 'Tài khoản', icon: <UserIcon className="w-5 h-5" /> };
 
   const navItems: MobileNavItem[] = [

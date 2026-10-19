@@ -1,6 +1,6 @@
 import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider } from './context/AuthContext';
 import { SoundProvider } from './context/SoundContext';
@@ -13,12 +13,32 @@ import {
   WalletRoute,
   ProfileRoute,
   StudioRoute,
+  TeacherRoute,
 } from './pages/routePages';
 import { paths } from './routes/paths';
 import './index.css';
 
 const AdminCmsPage = lazy(() => import('./pages/admin-cms/AdminCmsPage'));
 const PlayGameRoute = lazy(() => import('./pages/PlayGameRoute'));
+const TeacherDashboardPage = lazy(() => import('./pages/teacher/TeacherDashboardPage'));
+const ClassroomDetailPage = lazy(() => import('./pages/teacher/ClassroomDetailPage'));
+const ActivityDetailPage = lazy(() => import('./pages/teacher/ActivityDetailPage'));
+const JoinClassPage = lazy(() => import('./pages/join/JoinClassPage'));
+const JoinActivityPage = lazy(() => import('./pages/join/JoinActivityPage'));
+const JoinCodeInputPage = lazy(() => import('./pages/join/JoinCodeInputPage'));
+const LiveTeacherRoomPage = lazy(() => import('./pages/teacher/LiveTeacherRoomPage'));
+const LiveStudentRoomPage = lazy(() => import('./pages/live/LiveStudentRoomPage'));
+const StudentClassesPage = lazy(() => import('./pages/student/StudentClassesPage'));
+
+
+const JoinCodeResolver = () => {
+  const { code } = useParams<{ code: string }>();
+  const cleanCode = (code || '').trim().toUpperCase();
+  if (cleanCode.startsWith('ACT')) {
+    return <Navigate to={paths.joinActivity(cleanCode)} replace />;
+  }
+  return <Navigate to={paths.joinClass(cleanCode)} replace />;
+};
 
 const GlobalPageLoading = () => (
   <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3 select-none">
@@ -44,6 +64,28 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="ho-so" element={<ProfileRoute />} />
                 <Route path="studio" element={<StudioRoute />} />
                 <Route path="choi/:gameId" element={<PlayGameRoute />} />
+                <Route path="game/:gameId" element={<PlayGameRoute />} />
+
+                {/* Teacher & Classroom routes - Strictly protected for teacher role */}
+                <Route path="teacher" element={<TeacherRoute><TeacherDashboardPage /></TeacherRoute>} />
+                <Route path="teacher/classes/:id" element={<TeacherRoute><ClassroomDetailPage /></TeacherRoute>} />
+                <Route path="teacher/classroom/:id" element={<TeacherRoute><ClassroomDetailPage /></TeacherRoute>} />
+                <Route path="teacher/activities/:id" element={<TeacherRoute><ActivityDetailPage /></TeacherRoute>} />
+                <Route path="teacher/activity/:id" element={<TeacherRoute><ActivityDetailPage /></TeacherRoute>} />
+                <Route path="teacher/live/:sessionId" element={<TeacherRoute><LiveTeacherRoomPage /></TeacherRoute>} />
+                <Route path="live/:sessionId" element={<LiveStudentRoomPage />} />
+
+                {/* Student Classroom & Homework Hub */}
+                <Route path="lop-hoc" element={<StudentClassesPage />} />
+                <Route path="student/classes" element={<StudentClassesPage />} />
+                <Route path="classes" element={<StudentClassesPage />} />
+
+                {/* Student Fast Join routes */}
+
+                <Route path="join" element={<JoinCodeInputPage />} />
+                <Route path="join/:code" element={<JoinCodeResolver />} />
+                <Route path="join/class/:code" element={<JoinClassPage />} />
+                <Route path="join/activity/:code" element={<JoinActivityPage />} />
 
                 <Route path="admin" element={<AdminCmsPage />} />
                 <Route path="admin/nguoi-dung" element={<AdminCmsPage />} />
@@ -52,7 +94,8 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="admin/scratch" element={<AdminCmsPage />} />
                 <Route path="admin/the-loai" element={<AdminCmsPage />} />
 
-                {/* Legacy one-page aliases */}
+                {/* Legacy aliases */}
+                <Route path="my" element={<Navigate to={paths.profile} replace />} />
                 <Route path="marketplace" element={<Navigate to={paths.marketplace} replace />} />
                 <Route path="leaderboard" element={<Navigate to={paths.leaderboard} replace />} />
                 <Route path="wallet" element={<Navigate to={paths.wallet} replace />} />

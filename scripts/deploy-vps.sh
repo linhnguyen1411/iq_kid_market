@@ -99,9 +99,14 @@ ssh "$VPS_HOST" "bash -c '
   # Cài đặt/cập nhật dependencies python nếu có thay đổi
   cd \"$REMOTE_APP_DIR/backend\"
   ./venv/bin/pip install -r requirements.txt --quiet
+
+  # Chạy CSDL migrations (Alembic)
+  echo \"   Chạy CSDL migrations (Alembic)...\"
+  export \$(grep -v '^#' /opt/iqkids/backend.env | xargs)
+  ./venv/bin/alembic upgrade head
 '"
 rm -f "$BUNDLE_FILE"
-echo "   ✓ Mã nguồn và thư mục dist đã được cập nhật an toàn trên VPS."
+echo "   ✓ Mã nguồn, CSDL migrations và thư mục dist đã được cập nhật an toàn trên VPS."
 
 # ------------------------------------------------------------------------------
 # BƯỚC 6: ZERO-DOWNTIME RELOAD DỊCH VỤ FASTAPI & NGINX TRÊN VPS
@@ -160,7 +165,7 @@ fi
 WALLET_TEST=$(curl -s -k -X POST "https://iqkids.odxpo.com/api/wallet/create-topup-intent" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer ${AUTH_TOKEN}" \
-  -d '{"userId": "u1", "amount": 50000}' || true)
+  -d '{"amount": 50000}' || true)
 echo "   Phản hồi API Ví:"
 echo "$WALLET_TEST" | grep -o '"bank_name":"[^"]*"' || true
 echo "$WALLET_TEST" | grep -o '"bank_account":"[^"]*"' || true

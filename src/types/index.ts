@@ -10,6 +10,7 @@ export interface User {
   xp: number;
   level: number;
   streak: number;
+  is_guest?: boolean;
   last_active_date?: string | null;
 }
 
@@ -313,4 +314,208 @@ export interface ScratchAnalytics {
   skills_mastery: ScratchSkillMasteryItem[];
   badges: ScratchBadgeItem[];
 }
+
+export interface Classroom {
+  id: string;
+  teacher_id: string;
+  name: string;
+  description?: string | null;
+  grade?: number | null;
+  class_code: string;
+  status: string;
+  created_at: string;
+  member_count?: number;
+  active_activities_count?: number;
+}
+
+export interface ClassroomMember {
+  id: string;
+  classroom_id: string;
+  user_id: string;
+  display_name: string;
+  role?: string;
+  status: string;
+  join_method?: string;
+  joined_at: string;
+  username?: string | null;
+  is_guest?: boolean;
+  user?: User | null;
+}
+
+export interface ClassroomActivity {
+  id: string;
+  classroom_id: string;
+  creator_id?: string;
+  teacher_id?: string;
+  source_type: string;
+  source_id: string;
+  snapshot_version_id?: string | null;
+  title: string;
+  description?: string | null;
+  activity_code: string;
+  status: string;
+  start_at?: string | null;
+  end_at?: string | null;
+  due_date?: string | null;
+  allow_guest: boolean;
+  leaderboard_enabled?: boolean;
+  max_attempts: number;
+  created_at: string;
+  participant_count?: number;
+  completed_count?: number;
+  average_score?: number;
+  game_thumbnail?: string | null;
+}
+
+export interface ActivityParticipant {
+  id: string;
+  activity_id: string;
+  classroom_id?: string;
+  user_id: string;
+  display_name: string;
+  status: 'joined' | 'in_progress' | 'completed' | string;
+  score: number;
+  best_score?: number | null;
+  latest_score?: number | null;
+  stars?: number;
+  attempt_count: number;
+  first_joined_at?: string;
+  first_attempt_at?: string | null;
+  last_attempt_at?: string | null;
+  completed_at?: string | null;
+  is_guest?: boolean;
+}
+
+export interface ActivityProgressItem {
+  user_id: string;
+  display_name: string;
+  username?: string | null;
+  is_guest: boolean;
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | string;
+  best_score?: number | null;
+  latest_score?: number | null;
+  attempt_count: number;
+  first_attempt_at?: string | null;
+  last_attempt_at?: string | null;
+  completed_at?: string | null;
+}
+
+export interface ActivityProgressMatrix {
+  activity_id: string;
+  activity_title: string;
+  classroom_id: string;
+  classroom_name: string;
+  max_attempts: number;
+  total_students: number;
+  completed_count: number;
+  in_progress_count: number;
+  not_started_count: number;
+  average_score: number;
+  items: ActivityProgressItem[];
+}
+
+export interface ClassroomDetail extends Classroom {
+  members: ClassroomMember[];
+  activities: ClassroomActivity[];
+}
+
+export interface ClassroomActivityDetail {
+  activity: ClassroomActivity;
+  classroom_name?: string;
+  teacher_name?: string;
+  participants: ActivityParticipant[];
+  game_preview?: {
+    id: string;
+    title: string;
+    template_code?: string;
+    thumbnail?: string;
+    total_levels?: number;
+  } | null;
+}
+
+export interface JoinClassPreview {
+  class_name: string;
+  teacher_name: string;
+  grade?: number | null;
+  description?: string | null;
+}
+
+export interface JoinActivityPreview {
+  activity_title: string;
+  class_name: string;
+  teacher_name: string;
+  source_type: string;
+  source_id: string;
+  game_title?: string | null;
+  game_thumbnail?: string | null;
+  allow_guest: boolean;
+  status: string;
+}
+
+// ==================== CLASSROOM LIVE (PHASE T12) ====================
+export type LiveSessionStatus = 'waiting' | 'live' | 'paused' | 'ended';
+
+export interface LiveSession {
+  id: string;
+  activity_id: string;
+  classroom_id: string;
+  teacher_id: string;
+  session_code: string;
+  status: LiveSessionStatus;
+  current_level_num: number;
+  settings?: Record<string, any>;
+  started_at?: string | null;
+  ended_at?: string | null;
+  created_at: string;
+  activity_title?: string | null;
+  classroom_name?: string | null;
+}
+
+export interface LiveParticipantProgress {
+  user_id: string;
+  display_name: string;
+  avatar?: string | null;
+  score: number;
+  current_level: number;
+  last_active?: string | null;
+  status: 'joined' | 'in_progress' | 'completed' | 'kicked' | string;
+  online: boolean;
+}
+
+export interface LiveLeaderboardItem {
+  user_id: string;
+  display_name: string;
+  avatar?: string | null;
+  score: number;
+  attempt_count: number;
+  status: string;
+  completed_at?: string | null;
+  online?: boolean;
+}
+
+export interface LiveSnapshot {
+  session: LiveSession;
+  participants: LiveParticipantProgress[];
+  leaderboard: LiveLeaderboardItem[];
+  current_level_num: number;
+  online_count: number;
+  server_time: string;
+}
+
+export interface LiveTicketOut {
+  ticket: string;
+  expires_in: number;
+  session_id: string;
+  ws_url: string;
+}
+
+export interface LiveEventEnvelope<T = any> {
+  type: string;
+  session_id: string;
+  seq: number;
+  timestamp: string;
+  data: T;
+}
+
+
 

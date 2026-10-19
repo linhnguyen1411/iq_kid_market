@@ -31,6 +31,7 @@ export default function PlayGameRoute() {
   // Ưu tiên bản fetched (tải đầy đủ levels/questions từ /api/games/:id)
   const game = fetched || (hasFullLevels ? gameFromList : null);
   const levelNum = Math.max(1, parseInt(search.get('man') || '1', 10) || 1);
+  const activityId = search.get('activityId') || undefined;
 
   useEffect(() => {
     outlet?.setHideChrome?.(true);
@@ -39,14 +40,14 @@ export default function PlayGameRoute() {
 
   useEffect(() => {
     if (!gameId) return;
-    if (hasFullLevels && gameFromList) {
+    if (!activityId && hasFullLevels && gameFromList) {
       setFetched(gameFromList);
       return;
     }
 
     let cancelled = false;
     setLoading(true);
-    api.games.getGameById(gameId)
+    api.games.getGameById(gameId, activityId)
       .then((g) => {
         if (!cancelled) setFetched(g);
       })
@@ -61,7 +62,7 @@ export default function PlayGameRoute() {
     return () => {
       cancelled = true;
     };
-  }, [gameId, hasFullLevels, gameFromList]);
+  }, [gameId, activityId, hasFullLevels, gameFromList]);
 
   if (!gameId) return <Navigate to={paths.marketplace} replace />;
   if (gameId === 'g_scratch_studio' || game?.category === 'scratch' || gameFromList?.category === 'scratch') {
@@ -103,6 +104,7 @@ export default function PlayGameRoute() {
       <GamePlayPage
         game={game}
         initialLevelNum={levelNum}
+        activityId={activityId}
         onBack={() => navigate(paths.marketplace)}
         onRequestUnlock={(g) => setUnlockGame(g)}
       />

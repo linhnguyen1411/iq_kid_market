@@ -18,6 +18,7 @@ class UserOut(BaseModel):
     xp: int
     level: int
     streak: int
+    is_guest: bool = False
 
     class Config:
         from_attributes = True
@@ -77,6 +78,16 @@ class AdminUpdateUserIn(BaseModel):
 class LoginIn(BaseModel):
     username: str
     password: str
+
+
+class GuestRegisterIn(BaseModel):
+    display_name: str
+
+
+class CompleteAccountIn(BaseModel):
+    username: str
+    password: str
+    name: Optional[str] = None
 
 
 class AuthOut(BaseModel):
@@ -144,6 +155,10 @@ class ConfirmTopupIn(BaseModel):
     tx_id: str
     userId: Optional[str] = None
     amount: Optional[int] = None
+
+
+class RevenueShareSettingIn(BaseModel):
+    percent: int = Field(..., ge=0, le=100, description="Tỷ lệ chia sẻ doanh thu cho tác giả (0-100%)")
 
 
 class CreatorEarningsOut(BaseModel):
@@ -245,7 +260,7 @@ class UpdateGameCategoryIn(BaseModel):
 
 
 class PurchaseIn(BaseModel):
-    userId: str
+    userId: Optional[str] = None
     gameId: str
 
 
@@ -469,6 +484,9 @@ class SubmitAttemptIn(BaseModel):
     duration: Optional[int] = 15
     submittedAnswer: Optional[Any] = None
     clientAttemptId: Optional[str] = None
+    activityId: Optional[str] = None
+    liveSessionId: Optional[str] = None
+
 
 
 class SubmitAttemptOut(BaseModel):
@@ -640,7 +658,12 @@ def sanitize_game_levels_for_learner(levels: Any) -> Any:
 
         # Nếu level có trực tiếp thuộc tính 'data'
         if "data" in clean_lv and isinstance(clean_lv["data"], dict):
-            q_type = clean_lv.get("template_code") or clean_lv.get("question_type") or ""
+            q_type = (
+                clean_lv.get("template_code")
+                or clean_lv.get("question_type")
+                or clean_lv["data"].get("question_type")
+                or ""
+            )
             clean_lv["data"] = sanitize_question_data_for_learner(q_type, clean_lv["data"])
 
         sanitized_levels.append(clean_lv)
@@ -1117,3 +1140,255 @@ class AiBatchGenerateQuestionsOut(BaseModel):
     total_verified: int
     saved_to_bank_count: int
     items: list[VerifiedQuestionItem]
+
+
+# ---------- Teacher Classroom & Activity Schemas ----------
+class ClassroomCreateIn(BaseModel):
+    name: str
+    description: Optional[str] = None
+    grade: Optional[int] = None
+
+
+class ClassroomUpdateIn(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    grade: Optional[int] = None
+    status: Optional[str] = None
+
+
+class ClassroomMemberUpdateIn(BaseModel):
+    display_name: Optional[str] = None
+
+
+class ClassroomMemberOut(BaseModel):
+    id: str
+    classroom_id: str
+    user_id: str
+    display_name: str
+    joined_at: datetime
+    status: str
+    join_method: str
+    username: Optional[str] = None
+    is_guest: Optional[bool] = False
+
+    class Config:
+        from_attributes = True
+
+
+class ClassroomOut(BaseModel):
+    id: str
+    teacher_id: str
+    name: str
+    description: Optional[str] = None
+    grade: Optional[int] = None
+    class_code: str
+    status: str
+    created_at: datetime
+    member_count: int = 0
+    active_activities_count: int = 0
+
+    class Config:
+        from_attributes = True
+
+
+class ClassroomActivityCreateIn(BaseModel):
+    source_type: str = "game"  # game | training_course | question_set
+    source_id: Optional[str] = None
+    title: str
+    description: Optional[str] = None
+    allow_guest: bool = True
+    leaderboard_enabled: bool = True
+    max_attempts: int = 0  # 0 = unlimited
+    start_at: Optional[datetime] = None
+    end_at: Optional[datetime] = None
+    new_game: Optional[dict] = None
+
+
+class ClassroomActivityUpdateIn(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[str] = None  # draft | active | closed
+    allow_guest: Optional[bool] = None
+    leaderboard_enabled: Optional[bool] = None
+    max_attempts: Optional[int] = None
+    end_at: Optional[datetime] = None
+
+
+class TeacherGradeIn(BaseModel):
+    score: Optional[int] = None
+    teacher_feedback: Optional[str] = None
+
+
+class ActivityParticipantOut(BaseModel):
+    id: str
+    activity_id: str
+    classroom_id: str
+    user_id: str
+    display_name: str
+    status: str
+    score: int
+    attempt_count: int
+    first_attempt_at: Optional[datetime] = None
+    last_attempt_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    best_score: Optional[int] = None
+    latest_score: Optional[int] = None
+    is_guest: Optional[bool] = False
+    teacher_feedback: Optional[str] = None
+    teacher_graded_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class ActivityProgressItemOut(BaseModel):
+    user_id: str
+    display_name: str
+    username: Optional[str] = None
+    is_guest: bool = False
+    status: str  # NOT_STARTED | IN_PROGRESS | COMPLETED
+    best_score: Optional[int] = None
+    latest_score: Optional[int] = None
+    attempt_count: int = 0
+    first_attempt_at: Optional[datetime] = None
+    last_attempt_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+
+class ActivityProgressMatrixOut(BaseModel):
+    activity_id: str
+    activity_title: str
+    classroom_id: str
+    classroom_name: str
+    max_attempts: int
+    total_students: int
+    completed_count: int
+    in_progress_count: int
+    not_started_count: int
+    average_score: float
+    items: list[ActivityProgressItemOut] = []
+
+
+class ClassroomActivityOut(BaseModel):
+    id: str
+    classroom_id: str
+    teacher_id: str
+    source_type: str
+    source_id: str
+    snapshot_version_id: Optional[str] = None
+    title: str
+    description: Optional[str] = None
+    status: str
+    activity_code: str
+    allow_guest: bool
+    leaderboard_enabled: bool
+    max_attempts: int
+    start_at: Optional[datetime] = None
+    end_at: Optional[datetime] = None
+    created_at: datetime
+    participant_count: int = 0
+    completed_count: int = 0
+    average_score: float = 0.0
+
+    class Config:
+        from_attributes = True
+
+
+class ClassroomActivityDetailOut(BaseModel):
+    activity: ClassroomActivityOut
+    classroom_name: str
+    teacher_name: str
+    participants: list[ActivityParticipantOut] = []
+    game_preview: Optional[dict[str, Any]] = None
+
+
+class ClassroomDetailOut(BaseModel):
+    classroom: ClassroomOut
+    members: list[ClassroomMemberOut] = []
+    activities: list[ClassroomActivityOut] = []
+
+
+class JoinClassPreviewOut(BaseModel):
+    class_code: str
+    class_name: str
+    teacher_name: str
+    grade: Optional[int] = None
+    description: Optional[str] = None
+    active_activities: list[dict[str, Any]] = []
+
+
+class JoinActivityPreviewOut(BaseModel):
+    activity_code: str
+    title: str
+    description: Optional[str] = None
+    class_name: str
+    teacher_name: str
+    allow_guest: bool
+    max_attempts: int
+    end_at: Optional[datetime] = None
+    status: str
+    source_type: str = "game"
+    source_id: str = ""
+    template_code: Optional[str] = None
+
+
+class JoinClassIn(BaseModel):
+    display_name: Optional[str] = None
+    guest_display_name: Optional[str] = None
+
+
+class JoinActivityIn(BaseModel):
+    guest_display_name: Optional[str] = None
+    display_name: Optional[str] = None
+
+
+# ---------- Classroom Live Session Schemas (Phase T12) ----------
+class LiveSessionOut(BaseModel):
+    id: str
+    activity_id: str
+    classroom_id: str
+    teacher_id: str
+    session_code: str
+    status: str
+    current_level_num: int = 1
+    settings: dict[str, Any] = {}
+    started_at: Optional[datetime] = None
+    ended_at: Optional[datetime] = None
+    created_at: datetime
+    activity_title: Optional[str] = None
+    classroom_name: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class LiveSessionCreateIn(BaseModel):
+    pass  # settings default is empty dict, can be expanded if needed
+
+
+class LiveSessionTicketOut(BaseModel):
+    ticket: str
+    expires_in: int = 60
+    session_id: str
+    ws_url: str
+
+
+class LiveParticipantProgress(BaseModel):
+    user_id: str
+    display_name: str
+    avatar: Optional[str] = None
+    score: int
+    current_level: int
+    last_active: Optional[datetime] = None
+    status: str  # joined | in_progress | completed | kicked
+    online: bool = False
+
+
+class LiveSnapshotOut(BaseModel):
+    session: LiveSessionOut
+    participants: list[LiveParticipantProgress] = []
+    leaderboard: list[dict[str, Any]] = []
+    current_level_num: int = 1
+    online_count: int = 0
+    server_time: datetime
+

@@ -3,8 +3,14 @@ import {
   ScratchCourse, ScratchLesson, ScratchProject, ScratchProjectSummary,
   ScratchAnalytics, AdminStats, GameCategory, QualityReportOut,
   DuplicateCandidateOut, DuplicateCheckOut,
-  AiBatchGenerateQuestionsIn, AiBatchGenerateQuestionsOut
+  AiBatchGenerateQuestionsIn, AiBatchGenerateQuestionsOut,
+  Classroom, ClassroomMember, ClassroomDetail,
+  ClassroomActivity, ActivityParticipant, ClassroomActivityDetail,
+  ActivityProgressMatrix, ActivityProgressItem,
+  JoinClassPreview, JoinActivityPreview,
+  LiveSession, LiveSnapshot, LiveTicketOut
 } from '../types';
+
 
 const BASE_URL = '/api';
 
@@ -96,6 +102,18 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
 export const api = {
   // ---------- AUTH & USER ----------
   auth: {
+    guest: (data: { display_name: string }) =>
+      apiRequest<{ access_token: string; refresh_token: string; user: any; wallet: any }>('/auth/guest', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    completeAccount: (data: { username: string; password?: string; name: string }) =>
+      apiRequest<{ success: boolean; user: any }>('/auth/complete-account', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
     register: (data: { username: string; password?: string; name: string; role?: string; grade?: number | null; avatar?: string }) =>
       apiRequest<{ access_token: string; refresh_token: string; user: any }>('/auth/register', {
         method: 'POST',
@@ -178,7 +196,10 @@ export const api = {
       return apiRequest<any>(`/games${query ? `?${query}` : ''}`);
     },
 
-    getGameById: (gameId: string) => apiRequest<Game>(`/games/${gameId}`),
+    getGameById: (gameId: string, activityId?: string) =>
+      apiRequest<Game>(`/games/${gameId}${activityId ? `?activity_id=${encodeURIComponent(activityId)}` : ''}`),
+
+    getMyGames: () => apiRequest<Game[]>('/games/mine'),
 
     purchaseGame: (userId: string, gameId: string) =>
       apiRequest<{
@@ -199,12 +220,15 @@ export const api = {
       userId?: string;
       gameId: string;
       levelNum: number;
+      activityId?: string;
+      liveSessionId?: string;
       score?: number;
       completed?: boolean;
       duration?: number;
       submittedAnswer?: any;
       clientAttemptId?: string;
     }) =>
+
       apiRequest<{
         success: boolean;
         score?: number;
@@ -931,4 +955,245 @@ export const api = {
         { method: 'DELETE' },
       ),
   },
+
+  // ---------- TEACHER & CLASSROOM ----------
+  teacher: {
+    createClass: (data: { name: string; description?: string; grade?: number | null }) =>
+      apiRequest<Classroom>('/teacher/classes', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    listClasses: () =>
+      apiRequest<Classroom[]>('/teacher/classes'),
+
+    getClass: (classId: string) =>
+      apiRequest<ClassroomDetail>(`/teacher/classes/${encodeURIComponent(classId)}`),
+
+    updateClass: (classId: string, data: { name?: string; description?: string; grade?: number | null; status?: string }) =>
+      apiRequest<Classroom>(`/teacher/classes/${encodeURIComponent(classId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+
+    regenerateClassCode: (classId: string) =>
+      apiRequest<{ success: boolean; class_code: string; message: string }>(`/teacher/classes/${encodeURIComponent(classId)}/regenerate-code`, {
+        method: 'POST',
+      }),
+
+    removeMember: (classId: string, userId: string) =>
+      apiRequest<{ success: boolean; message: string }>(`/teacher/classes/${encodeURIComponent(classId)}/members/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+      }),
+
+    updateMemberDisplayName: (classId: string, userId: string, displayName: string) =>
+      apiRequest<ClassroomMember>(`/teacher/classes/${encodeURIComponent(classId)}/members/${encodeURIComponent(userId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ display_name: displayName }),
+      }),
+
+    deleteClass: (classId: string) =>
+      apiRequest<{ success: boolean; message: string }>(`/teacher/classes/${encodeURIComponent(classId)}`, {
+        method: 'DELETE',
+      }),
+
+    getClassMatrix: (classId: string) =>
+      apiRequest<any>(`/teacher/classes/${encodeURIComponent(classId)}/matrix`),
+
+    exportClassMatrixCsvUrl: (classId: string) =>
+      `${BASE_URL}/teacher/classes/${encodeURIComponent(classId)}/export-matrix`,
+
+    createActivity: (classId: string, data: {
+      source_type?: string;
+      source_id?: string | null;
+      title: string;
+      description?: string;
+      due_date?: string | null;
+      allow_guest?: boolean;
+      max_attempts?: number;
+      new_game?: any;
+    }) =>
+      apiRequest<ClassroomActivity>(`/teacher/classes/${encodeURIComponent(classId)}/activities`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    listActivities: (classId: string) =>
+      apiRequest<ClassroomActivity[]>(`/teacher/classes/${encodeURIComponent(classId)}/activities`),
+
+    getActivity: (activityId: string) =>
+      apiRequest<ClassroomActivityDetail>(`/teacher/activities/${encodeURIComponent(activityId)}`),
+
+    updateActivity: (activityId: string, data: {
+      title?: string;
+      description?: string;
+      due_date?: string | null;
+      status?: string;
+    }) =>
+      apiRequest<ClassroomActivity>(`/teacher/activities/${encodeURIComponent(activityId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+
+    closeActivity: (activityId: string) =>
+      apiRequest<{ success: boolean; message: string }>(`/teacher/activities/${encodeURIComponent(activityId)}/close`, {
+        method: 'POST',
+      }),
+
+    reopenActivity: (activityId: string) =>
+      apiRequest<{ success: boolean; status?: string; message: string }>(`/teacher/activities/${encodeURIComponent(activityId)}/reopen`, {
+        method: 'POST',
+      }),
+
+    archiveActivity: (activityId: string) =>
+      apiRequest<{ success: boolean; status: string; message: string }>(`/teacher/activities/${encodeURIComponent(activityId)}/archive`, {
+        method: 'POST',
+      }),
+
+    getProgressMatrix: (activityId: string) =>
+      apiRequest<ActivityProgressMatrix>(`/teacher/activities/${encodeURIComponent(activityId)}/progress-matrix`),
+
+    gradeParticipant: (activityId: string, userId: string, data: { score?: number; teacher_feedback?: string }) =>
+      apiRequest<{ success: boolean; message: string; participant: any }>(
+        `/teacher/activities/${encodeURIComponent(activityId)}/grade/${encodeURIComponent(userId)}`,
+        {
+          method: 'POST',
+          body: JSON.stringify(data),
+        },
+      ),
+  },
+
+  // ---------- STUDENT JOIN & ACTIVITIES ----------
+  join: {
+    previewClass: (code: string) =>
+      apiRequest<JoinClassPreview>(`/join/class/${encodeURIComponent(code)}`),
+
+    previewActivity: (code: string) =>
+      apiRequest<JoinActivityPreview>(`/join/activity/${encodeURIComponent(code)}`),
+
+    joinClass: (code: string, data?: { display_name?: string }) =>
+      apiRequest<{ success: boolean; already_joined: boolean; classroom: any }>(`/join/class/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        body: JSON.stringify(data || {}),
+      }),
+
+    joinActivity: (code: string) =>
+      apiRequest<{
+        activity_id: string;
+        classroom_id: string;
+        source_type: string;
+        source_id: string;
+        title: string;
+        levels: any[];
+      }>(`/join/activity/${encodeURIComponent(code)}`, {
+        method: 'POST',
+      }),
+
+    myClasses: () =>
+      apiRequest<any[]>('/student/classrooms'),
+
+    myActivities: () =>
+      apiRequest<any[]>('/student/activities'),
+  },
+
+  // ---------- STUDENT CLASSROOMS & ACTIVITIES ----------
+  student: {
+    myClassrooms: () =>
+      apiRequest<Array<{
+        classroom_id: string;
+        class_name: string;
+        description?: string;
+        grade?: number;
+        class_code: string;
+        teacher_name: string;
+        joined_at: string;
+        active_activities_count: number;
+      }>>('/student/classrooms'),
+
+    myActivities: () =>
+      apiRequest<Array<{
+        activity_id: string;
+        activity_code: string;
+        title: string;
+        description?: string;
+        source_type: string;
+        source_id: string;
+        classroom_id: string;
+        classroom_name: string;
+        teacher_name: string;
+        status: string;
+        end_at?: string | null;
+        my_status: 'not_started' | 'in_progress' | 'completed';
+        my_score: number;
+        my_attempt_count: number;
+        max_attempts?: number | null;
+        completed_at?: string | null;
+        teacher_feedback?: string | null;
+        teacher_graded_at?: string | null;
+      }>>('/student/activities'),
+  },
+
+  // ---------- CLASSROOM LIVE (PHASE T12) ----------
+  live: {
+    createOrGetSession: (activityId: string) =>
+      apiRequest<LiveSession>(`/teacher/activities/${encodeURIComponent(activityId)}/live`, {
+        method: 'POST',
+      }),
+
+    getSession: (sessionId: string) =>
+      apiRequest<LiveSession>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}`),
+
+    lookupByCode: (code: string) =>
+      apiRequest<{
+        session_id: string;
+        session_code: string;
+        activity_id: string;
+        activity_code: string;
+        classroom_id: string;
+        activity_title: string;
+        status: string;
+      }>(`/live/lookup/${encodeURIComponent(code)}`),
+
+    getTicket: (sessionId: string) =>
+      apiRequest<LiveTicketOut>(`/live/sessions/${encodeURIComponent(sessionId)}/ticket`, {
+        method: 'POST',
+      }),
+
+    getSnapshot: (sessionId: string) =>
+      apiRequest<LiveSnapshot>(`/live/sessions/${encodeURIComponent(sessionId)}/snapshot`),
+
+    startSession: (sessionId: string) =>
+      apiRequest<{ success: boolean; status: string }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/start`, {
+        method: 'POST',
+      }),
+
+    pauseSession: (sessionId: string) =>
+      apiRequest<{ success: boolean; status: string }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/pause`, {
+        method: 'POST',
+      }),
+
+    resumeSession: (sessionId: string) =>
+      apiRequest<{ success: boolean; status: string }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/resume`, {
+        method: 'POST',
+      }),
+
+    endSession: (sessionId: string) =>
+      apiRequest<{ success: boolean; status: string; leaderboard: any[] }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/end`, {
+        method: 'POST',
+      }),
+
+    kickStudent: (sessionId: string, userId: string, reason?: string) =>
+      apiRequest<{ success: boolean; kicked_user_id: string }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/kick`, {
+        method: 'POST',
+        body: JSON.stringify({ user_id: userId, reason }),
+      }),
+
+    broadcast: (sessionId: string, message: string) =>
+      apiRequest<{ success: boolean }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/broadcast`, {
+        method: 'POST',
+        body: JSON.stringify({ message }),
+      }),
+  },
 };
+
+
