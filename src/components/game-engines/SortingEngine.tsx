@@ -76,7 +76,7 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
               type="button"
               key={idx}
               onClick={() => handleReturnItem(item)}
-              className="bg-indigo-600 hover:bg-rose-500 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"
+              className="bg-indigo-600 hover:bg-rose-500 text-white px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"
               title="Chạm để đưa thẻ này về khay"
             >
               <span className="bg-indigo-500 text-white w-4 h-4 rounded-full text-xxs flex items-center justify-center">{idx + 1}</span>
@@ -95,7 +95,7 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
           <button
             key={item.id}
             onClick={() => handleItemSelect(item)}
-            className="p-3 bg-white border-2 border-slate-200 hover:border-indigo-500 font-black rounded-xl text-xs text-slate-700 shadow-sm hover:-translate-y-0.5 transition-all text-center"
+            className="p-3 min-h-[48px] flex items-center justify-center bg-white border-2 border-slate-200 hover:border-indigo-500 font-black rounded-xl text-xs text-slate-700 shadow-sm hover:-translate-y-0.5 transition-all text-center cursor-pointer"
           >
             {item.label}
           </button>

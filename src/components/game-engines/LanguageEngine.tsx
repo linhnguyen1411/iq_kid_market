@@ -106,7 +106,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
                   type="button"
                   key={token.id}
                   onClick={() => handleRemoveToken(token.id)}
-                  className="bg-kids-purple text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-md hover:bg-rose-500 transition-colors cursor-pointer"
+                  className="bg-kids-purple text-white px-3 py-1.5 min-h-[44px] inline-flex items-center justify-center rounded-lg text-xs font-bold shadow-md hover:bg-rose-500 transition-colors cursor-pointer"
                   title="Chạm để bỏ từ này"
                 >
                   {token.text} ✕
@@ -124,7 +124,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
                   key={token.id}
                   disabled={isUsed}
                   onClick={() => handleUnscrambleTap(token)}
-                  className={`px-4 py-2 rounded-xl text-xs font-black shadow transition-all ${
+                  className={`px-4 py-2 min-h-[48px] min-w-[48px] inline-flex items-center justify-center rounded-xl text-xs font-black shadow transition-all ${
                     isUsed
                     ? "bg-slate-200 text-slate-400 border border-slate-200 scale-95 opacity-50 cursor-not-allowed"
                     : "bg-white border-2 border-slate-200 text-slate-700 hover:border-kids-purple hover:-translate-y-0.5 cursor-pointer"
@@ -150,7 +150,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
                 <button
                   key={opt}
                   onClick={() => handleBlankChoice(opt)}
-                  className={`p-3 text-xs md:text-sm font-black rounded-xl border-2 transition-all transform active:scale-95 ${
+                  className={`p-3 min-h-[48px] flex items-center justify-center text-xs md:text-sm font-black rounded-xl border-2 transition-all transform active:scale-95 ${
                     isSelected && solved
                     ? "bg-emerald-50 border-emerald-400 text-emerald-800"
                     : isWrong

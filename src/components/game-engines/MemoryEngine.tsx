@@ -119,7 +119,7 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
               whileHover={{ scale: visible ? 1 : 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => handleCardClick(idx)}
-              className={`w-18 h-18 md:w-20 md:h-20 rounded-2xl flex items-center justify-center font-display text-2xl md:text-3xl font-bold transition-all duration-300 shadow ${
+              className={`w-[72px] h-[72px] md:w-20 md:h-20 rounded-2xl flex items-center justify-center font-display text-2xl md:text-3xl font-bold transition-all duration-300 shadow ${
                 card.isMatched
                 ? "bg-emerald-50 border-3 border-emerald-300 text-emerald-700 pointer-events-none opacity-80"
                 : card.isFlipped

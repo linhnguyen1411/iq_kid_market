@@ -64,7 +64,7 @@ export default function FlashcardEngine({ question, onComplete }: GameEngineProp
               window.speechSynthesis.speak(utterance);
             }
           }}
-          className="p-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors font-bold flex items-center gap-1 text-xs"
+          className="p-3 min-h-[48px] min-w-[48px] bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors font-bold flex items-center justify-center gap-1 text-xs cursor-pointer"
         >
           <Volume2 className="w-4 h-4 text-kids-purple animate-bounce" /> Đọc âm thanh
         </button>
@@ -77,7 +77,7 @@ export default function FlashcardEngine({ question, onComplete }: GameEngineProp
               setFlashcardIdx(flashcardIdx + 1);
               setCardFlipped(false);
             }}
-            className="px-5 py-3 bg-kids-purple text-white rounded-xl transition-all shadow font-extrabold text-xs hover:-translate-y-0.5"
+            className="px-5 py-3 min-h-[48px] bg-kids-purple text-white rounded-xl transition-all shadow font-extrabold text-xs hover:-translate-y-0.5 cursor-pointer"
           >
             Thẻ tiếp theo ➡️
           </button>
@@ -85,7 +85,7 @@ export default function FlashcardEngine({ question, onComplete }: GameEngineProp
           <button
             type="button"
             onClick={handleLearnComplete}
-            className="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl transition-all font-extrabold text-xs shadow hover:-translate-y-0.5"
+            className="px-6 py-3 min-h-[48px] bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl transition-all font-extrabold text-xs shadow hover:-translate-y-0.5 cursor-pointer"
           >
             🎉 Hoàn thành bài học!
           </button>

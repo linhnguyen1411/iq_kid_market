@@ -215,7 +215,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
             <button
               type="button"
               onClick={() => setShowMobileFilter((v) => !v)}
-              className={`lg:hidden flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
+              className={`lg:hidden flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
                 showMobileFilter || selectedGrade !== 'all' || selectedType !== 'all'
                   ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
                   : 'bg-slate-50 border-slate-200 text-slate-700'
@@ -231,7 +231,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
         </div>
 
         {/* Category Horizontal Quick-Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-0.5 -mx-1 px-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-1 -mx-1 px-1">
           {categoryFilterOptions.map((cat) => (
             <button
               key={cat.code}
@@ -239,7 +239,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                 setSelectedCategory(cat.code);
                 playSynthSound('click');
               }}
-              className={`shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`shrink-0 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
                 selectedCategory === cat.code
                   ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs scale-102'
                   : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
