@@ -151,7 +151,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   };
 
   return (
-    <div className="max-w-4xl mx-auto flex flex-col gap-6">
+    <div className="max-w-4xl mx-auto flex flex-col gap-6 overscroll-y-contain">
       <div className="flex items-center justify-between bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
         <button
           onClick={onBack}
@@ -288,7 +288,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/80 shadow-md">
+        <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/80 shadow-md overscroll-y-contain">
           {currentLevel?.questions?.[0] ? (
             <QuestionRenderer
               key={`${game.id}-${currentLevelNum}`}
