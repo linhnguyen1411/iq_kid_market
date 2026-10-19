@@ -61,6 +61,11 @@ export const ClassroomDetailPage: React.FC = () => {
   const [inputFeedback, setInputFeedback] = useState<string>('');
   const [savingGrade, setSavingGrade] = useState(false);
 
+  // Member management state
+  const [editingMember, setEditingMember] = useState<{ userId: string; currentName: string } | null>(null);
+  const [newNameInput, setNewNameInput] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+
   const fetchDetail = async () => {
     if (!id) return;
     try {
@@ -220,11 +225,8 @@ export const ClassroomDetailPage: React.FC = () => {
     }
   };
 
-  const [editingMember, setEditingMember] = useState<{ userId: string; currentName: string } | null>(null);
-  const [newNameInput, setNewNameInput] = useState('');
-  const [actionLoading, setActionLoading] = useState(false);
-
   const handleRemoveMember = async (userId: string, name: string) => {
+    if (!classroom) return;
     if (!window.confirm(`Bạn có chắc muốn xóa học sinh "${name}" khỏi lớp học? Học sinh này sẽ không thể vào lớp hay làm bài tập nữa.`)) {
       return;
     }
@@ -242,7 +244,7 @@ export const ClassroomDetailPage: React.FC = () => {
   };
 
   const handleSaveDisplayName = async () => {
-    if (!editingMember || !newNameInput.trim()) return;
+    if (!classroom || !editingMember || !newNameInput.trim()) return;
     try {
       setActionLoading(true);
       await api.teacher.updateMemberDisplayName(classroom.classroom.id, editingMember.userId, newNameInput.trim());
