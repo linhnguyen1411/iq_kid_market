@@ -280,7 +280,7 @@ export const ClassroomDetailPage: React.FC = () => {
   const averageClassScore = matrixData?.summary?.overall_average_score ?? 0;
 
   return (
-    <div className="max-w-6xl mx-auto flex flex-col gap-6 text-left pb-16">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col gap-6 text-left pb-16">
       {/* Top Breadcrumb & Controls */}
       <div className="flex items-center justify-between">
         <button
@@ -315,8 +315,8 @@ export const ClassroomDetailPage: React.FC = () => {
       </div>
 
       {/* Classroom Hero Card (Thực thể Lớp học Độc Lập) */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs relative overflow-hidden">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/90 shadow-2xs relative overflow-hidden">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-2">
               <span className="px-3 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-700">
@@ -339,20 +339,20 @@ export const ClassroomDetailPage: React.FC = () => {
               <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl">{classroom.classroom.description}</p>
             )}
 
-            {/* Sĩ số và chỉ số tóm tắt */}
-            <div className="flex flex-wrap items-center gap-3 mt-4 text-xs font-bold text-slate-600">
-              <span className="bg-slate-100 px-3 py-1 rounded-xl">👥 Sĩ số: {totalStudents} học sinh</span>
-              <span className="bg-slate-100 px-3 py-1 rounded-xl">📋 Đã giao: {totalActivities} bài tập</span>
-              <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-xl">
-                📅 Tạo ngày: {new Date(classroom.classroom.created_at).toLocaleDateString('vi-VN')}
+            {/* Sĩ số và ngày tạo */}
+            <div className="flex flex-wrap items-center gap-2.5 mt-3 text-xs font-bold text-slate-600">
+              <span className="bg-slate-100 px-2.5 py-1 rounded-xl">👥 {totalStudents} học sinh</span>
+              <span className="bg-slate-100 px-2.5 py-1 rounded-xl">📋 {totalActivities} bài tập</span>
+              <span className="bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-xl">
+                📅 Tạo: {new Date(classroom.classroom.created_at).toLocaleDateString('vi-VN')}
               </span>
             </div>
           </div>
 
           {/* Quick Invite & Class Code Widget */}
-          <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100 flex flex-col gap-2.5 min-w-[280px] w-full md:w-auto shadow-2xs">
+          <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 flex flex-col gap-2 min-w-[260px] w-full md:w-auto shadow-2xs">
             <span className="text-[10px] uppercase font-black text-indigo-500 tracking-wider">
-              Mã vào lớp (Chia sẻ cho học sinh / phụ huynh)
+              Mã vào lớp (Chia sẻ cho học sinh)
             </span>
             <div className="flex items-center justify-between gap-2">
               <span className="text-2xl font-black font-mono tracking-widest text-indigo-900 bg-white px-3 py-1 rounded-xl border border-indigo-100">
@@ -371,138 +371,286 @@ export const ClassroomDetailPage: React.FC = () => {
             <button
               type="button"
               onClick={handleCopyLink}
-              className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
               {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedLink ? 'Đã sao chép link' : 'Sao chép link mời vào lớp'}</span>
+              <span>{copiedLink ? 'Đã sao chép link' : 'Sao chép link mời'}</span>
             </button>
           </div>
         </div>
 
         {/* 4 Thẻ KPI Chỉ Số Học Tập Của Lớp */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-slate-100">
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-150">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Sĩ số lớp</div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-slate-100">
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-150">
+            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Sĩ số lớp</div>
             <div className="text-xl sm:text-2xl font-black text-slate-900">
               {totalStudents} <span className="text-xs font-medium text-slate-400">em</span>
             </div>
-            <div className="text-[10px] text-slate-400 mt-1">Đã tham gia lớp học</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Đã tham gia lớp học</div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-150">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Bài tập đã giao</div>
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-150">
+            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Bài tập đã giao</div>
             <div className="text-xl sm:text-2xl font-black text-slate-900">
               {totalActivities} <span className="text-xs font-medium text-slate-400">bài</span>
             </div>
-            <div className="text-[10px] text-slate-400 mt-1">
+            <div className="text-[10px] text-slate-400 mt-0.5">
               {classroom.activities?.filter((a) => a.status === 'active').length || 0} đang mở làm bài
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-150">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Tỷ lệ hoàn thành</div>
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-150">
+            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Tỷ lệ hoàn thành</div>
             <div className="text-xl sm:text-2xl font-black text-indigo-600">
               {completionRate}%
             </div>
-            <div className="text-[10px] text-slate-400 mt-1">Tiến độ nộp bài cả lớp</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">Tiến độ nộp bài cả lớp</div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-150">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Điểm TB toàn lớp</div>
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-150">
+            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Điểm TB toàn lớp</div>
             <div className="text-xl sm:text-2xl font-black text-emerald-600">
               {averageClassScore} <span className="text-xs font-medium text-slate-400">/ 100</span>
             </div>
-            <div className="text-[10px] text-slate-400 mt-1">
+            <div className="text-[10px] text-slate-400 mt-0.5">
               {averageClassScore >= 80 ? 'Học lực Xuất sắc 🌟' : averageClassScore >= 65 ? 'Học lực Khá Giỏi' : 'Cần bồi dưỡng thêm'}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Tabs Điều Hướng Quản Trị Lớp Học */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-2">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+      {/* ==================== 2-COLUMN LAYOUT: LEFT MENU + WORKSPACE ==================== */}
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/* LEFT MENU SIDEBAR */}
+        <aside className="w-full lg:w-72 xl:w-80 shrink-0 flex flex-col gap-4 lg:sticky lg:top-20">
+          {/* Nút Hành Động Chính: Giao Bài Tập Mới */}
           <button
             type="button"
-            onClick={() => setActiveTab('activities')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'activities'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
+            onClick={() => setIsCreateActivityOpen(true)}
+            className="w-full py-3.5 px-4 bg-gradient-to-r from-amber-400 via-amber-350 to-amber-400 hover:from-amber-300 hover:to-amber-350 text-slate-950 font-black text-sm rounded-2xl shadow-sm hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer border border-amber-300"
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>📋 Bài Tập & Hoạt Động ({classroom.activities?.length || 0})</span>
+            <Sparkles className="w-4 h-4 text-amber-900" />
+            <span>+ Giao bài tập mới</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('members')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'members'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>👥 Danh Sách Học Sinh ({classroom.members?.length || 0})</span>
-          </button>
+          {/* Left Navigation Menu Card */}
+          <div className="bg-white rounded-3xl p-3 border border-slate-200/90 shadow-2xs">
+            <div className="hidden lg:block px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-400">
+              Menu Quản Lý Lớp
+            </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('matrix');
-              fetchMatrix();
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'matrix'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <CheckSquare className="w-3.5 h-3.5" />
-            <span>📊 Ma Trận Tiến Độ (Sổ Điểm)</span>
-          </button>
+            <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+              {/* 1. Giao bài tập & Hoạt động */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('activities')}
+                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                  activeTab === 'activities'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    activeTab === 'activities' ? 'bg-white/20 text-white' : 'bg-indigo-50 text-indigo-600'
+                  }`}>
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-black text-xs">Giao bài tập & Hoạt động</div>
+                    <div className={`text-[10px] hidden lg:block ${activeTab === 'activities' ? 'text-indigo-100' : 'text-slate-400'}`}>
+                      Quản lý bài giao & hạn nộp
+                    </div>
+                  </div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-black shrink-0 ${
+                  activeTab === 'activities' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                }`}>
+                  {classroom.activities?.length || 0}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('grading');
-              fetchMatrix();
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'grading'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Edit3 className="w-3.5 h-3.5" />
-            <span>✍️ Chấm Bài & Nhận Xét</span>
-          </button>
+              {/* 2. Danh sách Học sinh */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('members')}
+                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                  activeTab === 'members'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    activeTab === 'members' ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-600'
+                  }`}>
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-black text-xs">Danh sách Học sinh</div>
+                    <div className={`text-[10px] hidden lg:block ${activeTab === 'members' ? 'text-indigo-100' : 'text-slate-400'}`}>
+                      Sĩ số, đổi tên & xóa học sinh
+                    </div>
+                  </div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-black shrink-0 ${
+                  activeTab === 'members' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                }`}>
+                  {classroom.members?.length || 0}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('stats')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-              activeTab === 'stats'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>📈 Thống Kê & Báo Cáo</span>
-          </button>
-        </div>
+              {/* 3. Ma trận tiến độ */}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('matrix');
+                  fetchMatrix();
+                }}
+                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                  activeTab === 'matrix'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    activeTab === 'matrix' ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-600'
+                  }`}>
+                    <CheckSquare className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-black text-xs">Ma trận tiến độ</div>
+                    <div className={`text-[10px] hidden lg:block ${activeTab === 'matrix' ? 'text-indigo-100' : 'text-slate-400'}`}>
+                      Sổ điểm lớp học tổng thể
+                    </div>
+                  </div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                  activeTab === 'matrix' ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-700'
+                }`}>
+                  Sổ điểm
+                </span>
+              </button>
 
-        <button
-          type="button"
-          onClick={() => setIsCreateActivityOpen(true)}
-          className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Giao bài tập mới</span>
-        </button>
-      </div>
+              {/* 4. Chấm bài & Nhận xét */}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('grading');
+                  fetchMatrix();
+                }}
+                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                  activeTab === 'grading'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    activeTab === 'grading' ? 'bg-white/20 text-white' : 'bg-purple-50 text-purple-600'
+                  }`}>
+                    <Edit3 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-black text-xs">Chấm bài & Nhận xét</div>
+                    <div className={`text-[10px] hidden lg:block ${activeTab === 'grading' ? 'text-indigo-100' : 'text-slate-400'}`}>
+                      Nhập điểm & gửi lời phê
+                    </div>
+                  </div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                  activeTab === 'grading' ? 'bg-white/20 text-white' : 'bg-purple-50 text-purple-700'
+                }`}>
+                  Chấm bài
+                </span>
+              </button>
+
+              {/* 5. Thống kê & Báo cáo */}
+              <button
+                type="button"
+                onClick={() => setActiveTab('stats')}
+                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                  activeTab === 'stats'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                    activeTab === 'stats' ? 'bg-white/20 text-white' : 'bg-sky-50 text-sky-600'
+                  }`}>
+                    <BarChart3 className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-black text-xs">Thống kê & Báo cáo</div>
+                    <div className={`text-[10px] hidden lg:block ${activeTab === 'stats' ? 'text-indigo-100' : 'text-slate-400'}`}>
+                      Phân tích học lực & nộp bài
+                    </div>
+                  </div>
+                </div>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                  activeTab === 'stats' ? 'bg-white/20 text-white' : 'bg-sky-50 text-sky-700'
+                }`}>
+                  Báo cáo
+                </span>
+              </button>
+            </nav>
+          </div>
+        </aside>
+
+        {/* RIGHT WORKSPACE */}
+        <main className="flex-1 min-w-0 w-full space-y-4">
+          {/* Active Section Header */}
+          <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-lg">
+                  {activeTab === 'activities' && '📋'}
+                  {activeTab === 'members' && '👥'}
+                  {activeTab === 'matrix' && '📊'}
+                  {activeTab === 'grading' && '✍️'}
+                  {activeTab === 'stats' && '📈'}
+                </span>
+                <h2 className="text-base sm:text-lg font-black text-slate-900">
+                  {activeTab === 'activities' && 'Giao Bài Tập & Hoạt Động'}
+                  {activeTab === 'members' && 'Danh Sách Học Sinh'}
+                  {activeTab === 'matrix' && 'Ma Trận Tiến Độ (Sổ Điểm)'}
+                  {activeTab === 'grading' && 'Chấm Bài & Nhận Xét'}
+                  {activeTab === 'stats' && 'Thống Kê & Báo Cáo'}
+                </h2>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {activeTab === 'activities' && 'Quản lý toàn bộ bài học đã giao, theo dõi hạn nộp và mở/đóng bài tập.'}
+                {activeTab === 'members' && 'Danh sách học sinh trong lớp, cập nhật tên hiển thị hoặc xóa khỏi lớp học.'}
+                {activeTab === 'matrix' && 'Sổ điểm toàn diện, tổng hợp điểm số và tiến độ nộp bài của từng học sinh.'}
+                {activeTab === 'grading' && 'Chấm điểm nhanh, gửi nhận xét và lời khen ngợi cho học sinh theo từng bài tập.'}
+                {activeTab === 'stats' && 'Phân tích học lực, tỷ lệ tham gia và học sinh nổi bật trong lớp.'}
+              </p>
+            </div>
+
+            {activeTab === 'activities' && (
+              <button
+                type="button"
+                onClick={() => setIsCreateActivityOpen(true)}
+                className="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Giao bài tập mới</span>
+              </button>
+            )}
+
+            {activeTab === 'matrix' && (
+              <a
+                href={api.teacher.exportClassMatrixCsvUrl(classroom.classroom.id)}
+                download
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Tải Sổ Điểm Excel</span>
+              </a>
+            )}
+          </div>
 
       {/* ==================== TAB 1: BÀI TẬP & HOẠT ĐỘNG (ACTIVITIES) ==================== */}
       {activeTab === 'activities' && (
@@ -1095,6 +1243,8 @@ export const ClassroomDetailPage: React.FC = () => {
           </div>
         </div>
       )}
+        </main>
+      </div>
 
       {/* ==================== MODAL: GIAO BÀI TẬP ==================== */}
       <CreateActivityModal
