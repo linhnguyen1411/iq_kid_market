@@ -38,6 +38,81 @@ export const ScratchPage: React.FC = () => {
   const [loadingProjects, setLoadingProjects] = useState(false);
   const fileUploadInputRef = useRef<HTMLInputElement | null>(null);
 
+  // BUG-05: Mẹo xoay ngang điện thoại khi ở màn hình dọc <= 767px
+  const [isPortraitMobile, setIsPortraitMobile] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.matchMedia('(max-width: 767px) and (orientation: portrait)').matches;
+    } catch {
+      return false;
+    }
+  });
+  const [isDismissed, setIsDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('iqkids_hide_scratch_portrait_hint') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px) and (orientation: portrait)');
+    const handler = (e: MediaQueryListEvent) => {
+      setIsPortraitMobile(e.matches);
+    };
+    if (mq.addEventListener) {
+      mq.addEventListener('change', handler);
+    } else {
+      (mq as any).addListener(handler);
+    }
+    return () => {
+      if (mq.removeEventListener) {
+        mq.removeEventListener('change', handler);
+      } else {
+        (mq as any).removeListener(handler);
+      }
+    };
+  }, []);
+
+  const handleDismissHint = () => {
+    setIsDismissed(true);
+    try {
+      sessionStorage.setItem('iqkids_hide_scratch_portrait_hint', 'true');
+    } catch {}
+  };
+
+  const showPortraitBanner = isPortraitMobile && !isDismissed;
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('resize'));
+    }
+  }, [showPortraitBanner]);
+
+  const portraitBannerNode = showPortraitBanner ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-3.5 py-2.5 text-xs font-bold shadow-md flex items-center justify-between gap-2 z-40 rounded-2xl mb-3 shrink-0 select-none animate-in fade-in"
+    >
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="text-base shrink-0">📱🔄</span>
+        <span className="truncate">
+          Mẹo: xoay ngang điện thoại để ghép khối Scratch dễ hơn nhé!
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={handleDismissHint}
+        className="px-2.5 py-1 bg-white/20 hover:bg-white/30 active:bg-white/40 rounded-xl text-[11px] font-black tracking-wide shrink-0 transition-colors cursor-pointer"
+        aria-label="Ẩn thông báo xoay ngang"
+      >
+        Ẩn
+      </button>
+    </div>
+  ) : null;
+
   const [courses, setCourses] = useState<ScratchCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCourse, setSelectedCourse] = useState<ScratchCourse | null>(null);
@@ -364,6 +439,7 @@ export const ScratchPage: React.FC = () => {
   if (isFreeStudioOpen) {
     return (
       <div className="max-w-6xl mx-auto flex flex-col gap-6 text-left">
+        {portraitBannerNode}
         <ScratchStudioEngine
           isSandboxMode
           initialProjectId={currentProjectId}
@@ -383,6 +459,7 @@ export const ScratchPage: React.FC = () => {
   if (selectedLesson && selectedCourse) {
     return (
       <div className="max-w-6xl mx-auto flex flex-col gap-6 text-left max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-[100dvh] max-lg:w-screen max-lg:overflow-hidden max-lg:p-0 max-lg:gap-0 max-lg:bg-slate-950">
+        {portraitBannerNode}
         {/* Top bar inside player - Chỉ hiện trên Desktop vì mobile đã có Mini Header cố định */}
         <div className="hidden lg:flex items-center justify-between bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
           <button
@@ -447,6 +524,7 @@ export const ScratchPage: React.FC = () => {
         description="Khóa học lập trình khối kéo thả Scratch chuẩn MIT và giải mã mê cung thuật toán tương tác dành cho học sinh từ 6 - 15 tuổi."
         ogType="website"
       />
+      {portraitBannerNode}
       {/* 1. Header Banner */}
       <PixelBackground
         name="bg-10"
