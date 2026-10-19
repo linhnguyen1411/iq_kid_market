@@ -2,7 +2,9 @@ import time
 import uuid
 import secrets
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+import io
+import csv
+from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, func, case
 
@@ -10,6 +12,7 @@ from .. import models, schemas
 from ..database import get_db
 from ..auth_utils import get_current_user_required, require_roles
 from ..sanitizer import sanitize_text
+from ..default_templates import build_default_level, default_thumbnail
 
 router = APIRouter(prefix="/api/teacher", tags=["teacher_classrooms"])
 
@@ -48,12 +51,12 @@ def generate_unique_activity_code(db: Session) -> str:
 @router.post("/classes", response_model=schemas.ClassroomOut)
 def create_classroom(
     body: schemas.ClassroomCreateIn,
-    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    current_user: models.User = Depends(require_roles(["teacher"])),
     db: Session = Depends(get_db),
 ):
     """
     Tạo lớp học mới:
-    - Bắt buộc vai trò teacher | creator | admin.
+    - Bắt buộc vai trò teacher.
     - Tự động sinh mã class_code 6 ký tự an toàn (không O/0, I/1).
     - Kiểm tra cấu hình mở lớp từ platform_settings (nếu có phí thì trừ ví xu của giáo viên).
     """
@@ -67,7 +70,7 @@ def create_classroom(
     price_setting = db.query(models.PlatformSetting).filter_by(key="classroom_price_stars").first()
     price_stars = int(price_setting.value) if price_setting and price_setting.value.isdigit() else 0
 
-    if price_stars > 0 and current_user.role != "admin":
+    if price_stars > 0:
         wallet = (
             db.query(models.Wallet)
             .filter(models.Wallet.user_id == current_user.id)
@@ -123,7 +126,7 @@ def create_classroom(
 
 @router.get("/classes", response_model=list[schemas.ClassroomOut])
 def list_my_classrooms(
-    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    current_user: models.User = Depends(require_roles(["teacher"])),
     db: Session = Depends(get_db),
 ):
     """
@@ -181,7 +184,7 @@ def list_my_classrooms(
 @router.get("/classes/{classroom_id}", response_model=schemas.ClassroomDetailOut)
 def get_classroom_detail(
     classroom_id: str,
-    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    current_user: models.User = Depends(require_roles(["teacher"])),
     db: Session = Depends(get_db),
 ):
     """
@@ -193,7 +196,7 @@ def get_classroom_detail(
     if not c:
         raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
 
-    if current_user.role != "admin" and c.teacher_id != current_user.id:
+    if c.teacher_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập lớp học này!")
 
     members = (
@@ -301,7 +304,7 @@ def get_classroom_detail(
 def update_classroom(
     classroom_id: str,
     body: schemas.ClassroomUpdateIn,
-    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    current_user: models.User = Depends(require_roles(["teacher"])),
     db: Session = Depends(get_db),
 ):
     """Cập nhật thông tin lớp học (chỉ chủ lớp hoặc admin)."""
@@ -309,7 +312,7 @@ def update_classroom(
     if not c:
         raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
 
-    if current_user.role != "admin" and c.teacher_id != current_user.id:
+    if c.teacher_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bạn không có quyền sửa lớp học này!")
 
     if body.name is not None:
@@ -351,7 +354,7 @@ def update_classroom(
 @router.delete("/classes/{classroom_id}")
 def archive_classroom(
     classroom_id: str,
-    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    current_user: models.User = Depends(require_roles(["teacher"])),
     db: Session = Depends(get_db),
 ):
     """Lưu trữ lớp học (soft delete/archive)."""
@@ -359,7 +362,7 @@ def archive_classroom(
     if not c:
         raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
 
-    if current_user.role != "admin" and c.teacher_id != current_user.id:
+    if c.teacher_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bạn không có quyền lưu trữ lớp học này!")
 
     c.status = "archived"
@@ -503,7 +506,7 @@ def update_classroom_member(
 def create_classroom_activity(
     classroom_id: str,
     body: schemas.ClassroomActivityCreateIn,
-    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    current_user: models.User = Depends(require_roles(["teacher"])),
     db: Session = Depends(get_db),
 ):
     """
@@ -520,7 +523,7 @@ def create_classroom_activity(
     if not classroom:
         raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
 
-    if current_user.role != "admin" and classroom.teacher_id != current_user.id:
+    if classroom.teacher_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bạn không có quyền giao bài vào lớp học này!")
 
     clean_title = sanitize_text(body.title)
@@ -565,8 +568,65 @@ def create_classroom_activity(
         )
 
     snapshot_version_id = None
+    source_type = body.source_type
+    source_id = body.source_id
 
-    if body.source_type == "game":
+    if body.new_game:
+        # Giáo viên soạn bài trực tiếp ngay tại màn hình lớp học
+        ng = body.new_game
+        game_title = sanitize_text(ng.get("title") or body.title)
+        template_code = (ng.get("template_code") or "quiz").strip()
+        category = (ng.get("category") or "iq").strip()
+        levels = ng.get("levels") or []
+        if not levels:
+            levels = [build_default_level(template_code)]
+
+        ts = int(time.time() * 1000)
+        game_id = f"custom_g_{ts}_{uuid.uuid4().hex[:4]}"
+        new_game_obj = models.Game(
+            id=game_id,
+            title=game_title,
+            description=sanitize_text(ng.get("description") or body.description or "Bài tập tự soạn của giáo viên"),
+            thumbnail=default_thumbnail(template_code),
+            category=category,
+            template_code=template_code,
+            price=0,
+            grade_from=classroom.grade or 1,
+            grade_to=classroom.grade or 5,
+            creator_id=current_user.id,
+            creator_name=current_user.name or "Giáo viên",
+            review_status="approved",
+            is_published=True,
+            current_version_num=1,
+            levels=levels,
+            created_at=datetime.utcnow(),
+        )
+        db.add(new_game_obj)
+        db.flush()
+
+        # Tạo GameVersion snapshot bất biến cho bài tập này
+        gv_id = f"gv_{new_game_obj.id}_v1_{uuid.uuid4().hex[:6]}"
+        gv = models.GameVersion(
+            id=gv_id,
+            game_id=new_game_obj.id,
+            version_num=1,
+            status="published",
+            title=new_game_obj.title,
+            description=new_game_obj.description,
+            levels=levels,
+            template_code=template_code,
+            category=category,
+            published_at=datetime.utcnow(),
+        )
+        db.add(gv)
+        db.flush()
+
+        source_type = "game"
+        source_id = new_game_obj.id
+        snapshot_version_id = gv.id
+    elif body.source_type == "game":
+        if not body.source_id:
+            raise HTTPException(status_code=400, detail="Vui lòng chọn trò chơi hoặc soạn bài tập mới!")
         game = db.get(models.Game, body.source_id)
         if not game:
             raise HTTPException(status_code=404, detail="Không tìm thấy trò chơi để giao bài!")
@@ -581,7 +641,7 @@ def create_classroom_activity(
             is not None
         )
 
-        if not (is_creator or is_seed_or_public or is_purchased or current_user.role == "admin"):
+        if not (is_creator or is_seed_or_public or is_purchased):
             raise HTTPException(
                 status_code=403,
                 detail="Bạn chưa sở hữu hoặc không có quyền sử dụng trò chơi này để giao bài!",
@@ -636,8 +696,8 @@ def create_classroom_activity(
         id=activity_id,
         classroom_id=classroom.id,
         teacher_id=current_user.id,
-        source_type=body.source_type,
-        source_id=body.source_id,
+        source_type=source_type,
+        source_id=source_id,
         snapshot_version_id=snapshot_version_id,
         title=clean_title,
         description=sanitize_text(body.description) if body.description else None,
@@ -680,7 +740,7 @@ def create_classroom_activity(
 @router.get("/activities/{activity_id}", response_model=schemas.ClassroomActivityDetailOut)
 def get_activity_detail(
     activity_id: str,
-    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    current_user: models.User = Depends(require_roles(["teacher"])),
     db: Session = Depends(get_db),
 ):
     """
@@ -691,7 +751,7 @@ def get_activity_detail(
     if not act:
         raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
 
-    if current_user.role != "admin" and act.teacher_id != current_user.id:
+    if act.teacher_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bạn không có quyền xem kết quả hoạt động này!")
 
     classroom = db.get(models.Classroom, act.classroom_id)
@@ -788,7 +848,7 @@ def get_activity_detail(
 def update_activity(
     activity_id: str,
     body: schemas.ClassroomActivityUpdateIn,
-    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    current_user: models.User = Depends(require_roles(["teacher"])),
     db: Session = Depends(get_db),
 ):
     """Cập nhật thông tin/cấu hình hoạt động."""
@@ -796,7 +856,7 @@ def update_activity(
     if not act:
         raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
 
-    if current_user.role != "admin" and act.teacher_id != current_user.id:
+    if act.teacher_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bạn không có quyền sửa hoạt động này!")
 
     if body.title is not None:
@@ -856,7 +916,7 @@ def update_activity(
 @router.post("/activities/{activity_id}/close")
 def close_activity(
     activity_id: str,
-    current_user: models.User = Depends(require_roles(["teacher", "creator", "admin"])),
+    current_user: models.User = Depends(require_roles(["teacher"])),
     db: Session = Depends(get_db),
 ):
     """Đóng hoạt động, không cho nộp bài thêm."""
@@ -864,7 +924,7 @@ def close_activity(
     if not act:
         raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
 
-    if current_user.role != "admin" and act.teacher_id != current_user.id:
+    if act.teacher_id != current_user.id:
         raise HTTPException(status_code=403, detail="Bạn không có quyền đóng hoạt động này!")
 
     act.status = "closed"
@@ -1025,3 +1085,273 @@ def get_activity_progress_matrix(
         average_score=avg_score,
         items=items,
     )
+
+
+# ==================== 3. MA TRẬN TIẾN ĐỘ, CHẤM BÀI & THỐNG KÊ LỚP HỌC ====================
+
+@router.get("/classes/{classroom_id}/matrix")
+def get_classroom_matrix(
+    classroom_id: str,
+    current_user: models.User = Depends(require_roles(["teacher"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Ma trận tiến độ học tập và sổ điểm toàn diện của lớp học (Student x Activity Matrix).
+    Cung cấp:
+    - Bảng 2 chiều: Học sinh x Từng bài tập đã giao (điểm, trạng thái, số lần làm)
+    - Chỉ số tổng quan lớp (tỷ lệ hoàn thành, điểm TB, phân loại học lực)
+    - Xếp hạng top học sinh chăm chỉ & điểm cao
+    """
+    c = db.get(models.Classroom, classroom_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
+
+    if c.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập lớp học này!")
+
+    members = (
+        db.query(models.ClassroomMember)
+        .filter_by(classroom_id=c.id)
+        .order_by(models.ClassroomMember.joined_at.asc())
+        .all()
+    )
+
+    activities = (
+        db.query(models.ClassroomActivity)
+        .filter_by(classroom_id=c.id)
+        .order_by(models.ClassroomActivity.created_at.asc())
+        .all()
+    )
+
+    participants = (
+        db.query(models.ActivityParticipant)
+        .filter_by(classroom_id=c.id)
+        .all()
+    )
+
+    part_map = {(p.user_id, p.activity_id): p for p in participants}
+
+    activity_summaries = []
+    for a in activities:
+        a_parts = [p for p in participants if p.activity_id == a.id]
+        a_completed = [p for p in a_parts if p.status == "completed"]
+        a_avg = (sum(p.score for p in a_completed) / len(a_completed)) if a_completed else 0.0
+        activity_summaries.append({
+            "id": a.id,
+            "title": a.title,
+            "activity_code": a.activity_code,
+            "status": a.status,
+            "participant_count": len(a_parts),
+            "completed_count": len(a_completed),
+            "average_score": round(a_avg, 1),
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+        })
+
+    student_rows = []
+    total_completed_all = 0
+    all_scores = []
+    distribution = {"excellent": 0, "good": 0, "average": 0, "poor": 0, "not_started": 0}
+
+    for m in members:
+        user = db.get(models.User, m.user_id)
+        is_guest = bool(user and user.is_guest)
+        m_grades = {}
+        m_scores = []
+        completed_count = 0
+
+        for a in activities:
+            p = part_map.get((m.user_id, a.id))
+            if p:
+                if p.status == "completed":
+                    completed_count += 1
+                    total_completed_all += 1
+                    m_scores.append(p.score)
+                    all_scores.append(p.score)
+                m_grades[a.id] = {
+                    "score": p.score,
+                    "status": p.status,
+                    "attempt_count": p.attempt_count,
+                    "completed_at": p.completed_at.isoformat() if p.completed_at else None,
+                    "last_attempt_at": p.last_attempt_at.isoformat() if p.last_attempt_at else None,
+                    "teacher_feedback": p.teacher_feedback,
+                    "teacher_graded_at": p.teacher_graded_at.isoformat() if p.teacher_graded_at else None,
+                }
+            else:
+                m_grades[a.id] = {
+                    "score": 0,
+                    "status": "not_started",
+                    "attempt_count": 0,
+                    "completed_at": None,
+                    "last_attempt_at": None,
+                    "teacher_feedback": None,
+                    "teacher_graded_at": None,
+                }
+
+        m_avg = (sum(m_scores) / len(m_scores)) if m_scores else 0.0
+
+        if completed_count == 0:
+            distribution["not_started"] += 1
+            perf_label = "Chưa làm bài"
+        elif m_avg >= 90:
+            distribution["excellent"] += 1
+            perf_label = "Xuất sắc"
+        elif m_avg >= 75:
+            distribution["good"] += 1
+            perf_label = "Giỏi"
+        elif m_avg >= 50:
+            distribution["average"] += 1
+            perf_label = "Khá"
+        else:
+            distribution["poor"] += 1
+            perf_label = "Cần cố gắng"
+
+        student_rows.append({
+            "user_id": m.user_id,
+            "member_id": m.id,
+            "display_name": m.display_name,
+            "username": user.username if user else "",
+            "is_guest": is_guest,
+            "joined_at": m.joined_at.isoformat() if m.joined_at else None,
+            "completed_count": completed_count,
+            "total_activities": len(activities),
+            "completion_rate": round((completed_count / len(activities) * 100), 1) if activities else 0.0,
+            "average_score": round(m_avg, 1),
+            "performance_label": perf_label,
+            "grades": m_grades,
+        })
+
+    student_rows.sort(key=lambda s: (s["average_score"], s["completed_count"]), reverse=True)
+
+    possible_completions = len(members) * len(activities)
+    overall_completion_rate = (
+        round((total_completed_all / possible_completions * 100), 1) if possible_completions > 0 else 0.0
+    )
+    overall_avg_score = round(sum(all_scores) / len(all_scores), 1) if all_scores else 0.0
+
+    return {
+        "classroom": {
+            "id": c.id,
+            "name": c.name,
+            "grade": c.grade,
+            "description": c.description,
+            "class_code": c.class_code,
+            "status": c.status,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+            "member_count": len(members),
+            "activity_count": len(activities),
+        },
+        "activities": activity_summaries,
+        "students": student_rows,
+        "summary": {
+            "total_students": len(members),
+            "total_activities": len(activities),
+            "overall_completion_rate": overall_completion_rate,
+            "overall_average_score": overall_avg_score,
+            "performance_distribution": distribution,
+            "top_students": student_rows[:5] if student_rows else [],
+        },
+    }
+
+
+@router.get("/classes/{classroom_id}/export-matrix")
+def export_classroom_matrix_csv(
+    classroom_id: str,
+    current_user: models.User = Depends(require_roles(["teacher"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Xuất sổ điểm và bảng ma trận tiến độ học tập lớp ra file CSV (UTF-8 BOM hỗ trợ Excel tiếng Việt).
+    """
+    c = db.get(models.Classroom, classroom_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lớp học!")
+
+    if c.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền xuất sổ điểm lớp học này!")
+
+    matrix_data = get_classroom_matrix(classroom_id, current_user, db)
+
+    output = io.StringIO()
+    # Thêm UTF-8 BOM để Excel hiển thị tiếng Việt có dấu chuẩn 100%
+    output.write("\ufeff")
+
+    writer = csv.writer(output)
+    writer.writerow([f"SỔ ĐIỂM VÀ TIẾN ĐỘ HỌC TẬP - LỚP: {c.name.upper()} (MÃ: {c.class_code})"])
+    writer.writerow([f"Ngày xuất: {datetime.now().strftime('%d/%m/%Y %H:%M')}", f"Khối lớp: {c.grade or 'Tiểu học'}"])
+    writer.writerow([])
+
+    # Header hàng cột
+    header = ["STT", "Họ và tên học sinh", "Tên đăng nhập", "Loại tài khoản", "Số bài hoàn thành", "Điểm trung bình", "Xếp loại"]
+    activities = matrix_data["activities"]
+    for a in activities:
+        header.append(f"{a['title']} (Mã: {a['activity_code']})")
+    writer.writerow(header)
+
+    for idx, s in enumerate(matrix_data["students"], start=1):
+        row = [
+            idx,
+            s["display_name"],
+            s["username"],
+            "Khách" if s["is_guest"] else "Chính thức",
+            f"{s['completed_count']}/{s['total_activities']}",
+            s["average_score"],
+            s["performance_label"],
+        ]
+        for a in activities:
+            g = s["grades"].get(a["id"])
+            if g and g["status"] == "completed":
+                row.append(g["score"])
+            elif g and g["status"] == "in_progress":
+                row.append("Đang làm")
+            else:
+                row.append("Chưa nộp")
+        writer.writerow(row)
+
+    csv_bytes = output.getvalue().encode("utf-8-sig")
+    safe_filename = f"SoDiem_{c.class_code}_{datetime.now().strftime('%Y%m%d')}.csv"
+
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{safe_filename}"'},
+    )
+
+
+@router.post("/activities/{activity_id}/grade/{user_id}")
+def grade_participant(
+    activity_id: str,
+    user_id: str,
+    body: schemas.TeacherGradeIn,
+    current_user: models.User = Depends(require_roles(["teacher"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Giáo viên chấm bài / chỉnh sửa điểm số và gửi lời nhận xét cho học sinh.
+    """
+    act = db.get(models.ClassroomActivity, activity_id)
+    if not act:
+        raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động!")
+
+    if act.teacher_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền chấm bài cho hoạt động này!")
+
+    p = db.query(models.ActivityParticipant).filter_by(activity_id=act.id, user_id=user_id).first()
+    if not p:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài nộp của học sinh này!")
+
+    if body.score is not None:
+        p.score = max(0, min(100, body.score))
+        p.status = "completed"
+
+    if body.teacher_feedback is not None:
+        p.teacher_feedback = sanitize_text(body.teacher_feedback)
+
+    p.teacher_graded_at = datetime.utcnow()
+    db.commit()
+    db.refresh(p)
+
+    return {
+        "success": True,
+        "message": f'Đã cập nhật điểm và lời nhận xét cho học sinh "{p.display_name}" thành công!',
+        "participant": schemas.ActivityParticipantOut.model_validate(p),
+    }

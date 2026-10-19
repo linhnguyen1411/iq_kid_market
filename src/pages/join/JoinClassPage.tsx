@@ -154,6 +154,25 @@ export const JoinClassPage: React.FC = () => {
             Khám phá trò chơi ngay
           </button>
         </div>
+      ) : user?.role === 'teacher' ? (
+        <div className="mt-6 p-6 rounded-2xl bg-amber-50 border border-amber-200 text-center animate-in zoom-in-95 duration-200">
+          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl mx-auto mb-2">
+            👩‍🏫
+          </div>
+          <h3 className="text-sm font-black text-amber-900 mb-1">
+            Bạn đang đăng nhập tài khoản Giáo viên
+          </h3>
+          <p className="text-xs text-amber-700 mb-4 leading-relaxed">
+            Giáo viên không ghi danh vào lớp với tư cách học sinh. Hãy sử dụng Không gian Giáo viên để quản lý lớp học và giao bài tập.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate(paths.teacher)}
+            className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+          >
+            Đến Không Gian Quản Lý Lớp Học
+          </button>
+        </div>
       ) : user ? (
         /* User is already logged in */
         <div className="mt-6 pt-6 border-t border-slate-100 flex flex-col gap-3">

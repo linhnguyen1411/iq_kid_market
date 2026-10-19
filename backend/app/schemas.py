@@ -1193,7 +1193,7 @@ class ClassroomOut(BaseModel):
 
 class ClassroomActivityCreateIn(BaseModel):
     source_type: str = "game"  # game | training_course | question_set
-    source_id: str
+    source_id: Optional[str] = None
     title: str
     description: Optional[str] = None
     allow_guest: bool = True
@@ -1201,6 +1201,7 @@ class ClassroomActivityCreateIn(BaseModel):
     max_attempts: int = 0  # 0 = unlimited
     start_at: Optional[datetime] = None
     end_at: Optional[datetime] = None
+    new_game: Optional[dict] = None
 
 
 class ClassroomActivityUpdateIn(BaseModel):
@@ -1211,6 +1212,11 @@ class ClassroomActivityUpdateIn(BaseModel):
     leaderboard_enabled: Optional[bool] = None
     max_attempts: Optional[int] = None
     end_at: Optional[datetime] = None
+
+
+class TeacherGradeIn(BaseModel):
+    score: Optional[int] = None
+    teacher_feedback: Optional[str] = None
 
 
 class ActivityParticipantOut(BaseModel):
@@ -1228,6 +1234,8 @@ class ActivityParticipantOut(BaseModel):
     best_score: Optional[int] = None
     latest_score: Optional[int] = None
     is_guest: Optional[bool] = False
+    teacher_feedback: Optional[str] = None
+    teacher_graded_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True

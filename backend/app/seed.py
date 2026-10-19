@@ -279,6 +279,13 @@ DEFAULT_GAME_CATEGORIES = [
         "description": "Từ vựng, đọc hiểu và ngôn ngữ.",
         "sort_order": 4,
     },
+    {
+        "code": "english",
+        "label": "Tiếng Anh Tiểu Học",
+        "icon": "🇬🇧",
+        "description": "Từ vựng tiếng Anh, ghép từ, phát âm và ngữ pháp cơ bản theo chuẩn SGK.",
+        "sort_order": 5,
+    },
 ]
 
 

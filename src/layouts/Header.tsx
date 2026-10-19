@@ -103,14 +103,16 @@ export const Header: React.FC = () => {
             </>
           )}
 
-          <Link
-            to={paths.join}
-            title="Nhập mã vào lớp hoặc làm bài tập"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 text-xs font-bold transition-all shadow-xs cursor-pointer"
-          >
-            <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
-            <span>Vào lớp</span>
-          </Link>
+          {user?.role !== 'teacher' && (
+            <Link
+              to={paths.join}
+              title="Nhập mã vào lớp hoặc làm bài tập"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 text-xs font-bold transition-all shadow-xs cursor-pointer"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
+              <span>Vào lớp</span>
+            </Link>
+          )}
 
           <button
             type="button"
@@ -177,7 +179,7 @@ export const Header: React.FC = () => {
                       <span>Hồ sơ cá nhân & Đổi mật khẩu</span>
                     </Link>
 
-                    {['teacher', 'creator', 'admin'].includes(user?.role || '') && (
+                    {user?.role === 'teacher' && (
                       <Link
                         to={paths.teacher}
                         onClick={() => setIsProfileDropdownOpen(false)}
@@ -188,14 +190,27 @@ export const Header: React.FC = () => {
                       </Link>
                     )}
 
-                    <Link
-                      to={paths.join}
-                      onClick={() => setIsProfileDropdownOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
-                    >
-                      <KeyRound className="w-4 h-4 text-slate-400" />
-                      <span>Vào lớp bằng mã</span>
-                    </Link>
+                    {isStudent && (
+                      <Link
+                        to={paths.studentClasses}
+                        onClick={() => setIsProfileDropdownOpen(false)}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50 rounded-xl transition-colors font-bold"
+                      >
+                        <GraduationCap className="w-4 h-4 text-indigo-500" />
+                        <span>Lớp học & Bài tập của em</span>
+                      </Link>
+                    )}
+
+                    {user?.role !== 'teacher' && (
+                      <Link
+                        to={paths.join}
+                        onClick={() => setIsProfileDropdownOpen(false)}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
+                      >
+                        <KeyRound className="w-4 h-4 text-slate-400" />
+                        <span>Vào lớp bằng mã</span>
+                      </Link>
+                    )}
 
                     {isStudent && (
                       <Link

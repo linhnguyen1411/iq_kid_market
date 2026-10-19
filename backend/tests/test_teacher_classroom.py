@@ -291,3 +291,272 @@ def test_guest_cannot_access_teacher_or_admin(client, db_session):
     # Cố gọi endpoint admin
     res2 = client.get("/api/admin/stats", headers=headers)
     assert res2.status_code == 403
+
+
+def test_teacher_permission_matrix_strict_teacher_only(client, db_session, admin_auth, teacher_auth, student_auth):
+    """
+    Ma trận cấp quyền: CHỈ cấp quyền phần giáo viên (/api/teacher/*) cho role teacher.
+    - Admin -> 403
+    - Creator -> 403
+    - Student -> 403
+    - Teacher -> 200
+    """
+    # 1. Admin try teacher endpoints -> 403
+    admin_headers = admin_auth["headers"]
+
+    res_admin_list = client.get("/api/teacher/classes", headers=admin_headers)
+    assert res_admin_list.status_code == 403
+    res_admin_create = client.post("/api/teacher/classes", json={"name": "Lớp Admin"}, headers=admin_headers)
+    assert res_admin_create.status_code == 403
+
+    # 2. Creator login & try teacher endpoints
+    creator_login = client.post("/api/auth/login", json={"username": "creator_hoa", "password": "password123"})
+    if creator_login.status_code != 200:
+        # Register creator if not existing in test db
+        c_reg = client.post("/api/auth/register", json={
+            "username": "creator_test_role",
+            "password": "password123",
+            "name": "Creator Test",
+            "role": "creator",
+        })
+        assert c_reg.status_code == 200
+        creator_token = c_reg.json()["access_token"]
+    else:
+        creator_token = creator_login.json()["access_token"]
+    creator_headers = {"Authorization": f"Bearer {creator_token}"}
+
+    res_creator_list = client.get("/api/teacher/classes", headers=creator_headers)
+    assert res_creator_list.status_code == 403
+    res_creator_create = client.post("/api/teacher/classes", json={"name": "Lớp Creator"}, headers=creator_headers)
+    assert res_creator_create.status_code == 403
+
+    # 3. Student try teacher endpoints -> 403
+    student_headers = student_auth["headers"]
+    res_student = client.get("/api/teacher/classes", headers=student_headers)
+    assert res_student.status_code == 403
+
+    # 4. Teacher access granted -> 200
+    teacher_headers = teacher_auth["headers"]
+    res_teacher = client.get("/api/teacher/classes", headers=teacher_headers)
+    assert res_teacher.status_code == 200
+
+
+def test_teacher_create_activity_with_custom_authored_content(client, db_session, teacher_auth, student_auth):
+    """Giáo viên soạn bài trực tiếp ngay trong màn lớp học và giao ngay cho học sinh."""
+    teacher_headers = teacher_auth["headers"]
+
+    # 1. Tạo lớp học
+    c_res = client.post("/api/teacher/classes", json={"name": "Lớp 5A Toán Nâng Cao", "grade": 5}, headers=teacher_headers)
+    assert c_res.status_code == 200
+    class_id = c_res.json()["id"]
+
+    # 2. Soạn bài tập trực tiếp ngay tại màn hình lớp học
+    authored_levels = [
+        {
+            "id": "authored_l1",
+            "level_num": 1,
+            "title": "Câu hỏi 1: Đố vui logic",
+            "xp_reward": 50,
+            "coin_reward": 10,
+            "questions": [
+                {
+                    "id": "q1",
+                    "question_type": "quiz",
+                    "prompt": "Một tuần có bao nhiêu ngày?",
+                    "points": 20,
+                    "data": {
+                        "options": ["5 ngày", "6 ngày", "7 ngày", "8 ngày"],
+                        "answer": "7 ngày",
+                        "explanation": "Một tuần lễ có đúng 7 ngày từ Thứ Hai đến Chủ Nhật.",
+                    },
+                }
+            ],
+        },
+        {
+            "id": "authored_l2",
+            "level_num": 2,
+            "title": "Câu hỏi 2: Phép tính nhanh",
+            "xp_reward": 50,
+            "coin_reward": 10,
+            "questions": [
+                {
+                    "id": "q2",
+                    "question_type": "quiz",
+                    "prompt": "15 + 25 = ?",
+                    "points": 20,
+                    "data": {
+                        "options": ["30", "40", "45", "50"],
+                        "answer": "40",
+                        "explanation": "15 + 25 = 40.",
+                    },
+                }
+            ],
+        },
+    ]
+
+    act_res = client.post(
+        f"/api/teacher/classes/{class_id}/activities",
+        json={
+            "title": "Bài kiểm tra nhanh Toán 5",
+            "description": "Làm bài nghiêm túc nhé các em",
+            "allow_guest": True,
+            "max_attempts": 2,
+            "new_game": {
+                "title": "Bài kiểm tra nhanh Toán 5",
+                "template_code": "quiz",
+                "category": "math",
+                "levels": authored_levels,
+            },
+        },
+        headers=teacher_headers,
+    )
+    assert act_res.status_code == 200, act_res.text
+    act_data = act_res.json()
+    assert act_data["title"] == "Bài kiểm tra nhanh Toán 5"
+    assert act_data["source_id"].startswith("custom_g_")
+    assert act_data["snapshot_version_id"] is not None
+    assert act_data["activity_code"].startswith("ACT")
+
+    # 3. Học sinh tham gia bài tập qua mã
+    student_headers = student_auth["headers"]
+    join_res = client.post(f"/api/join/activity/{act_data['activity_code']}", headers=student_headers)
+    assert join_res.status_code == 200, join_res.text
+    join_data = join_res.json()
+    assert len(join_data["levels"]) == 2
+    assert join_data["levels"][0]["title"] == "Câu hỏi 1: Đố vui logic"
+    # Đảm bảo đáp án đã được giấu khỏi phía học sinh
+    assert "answer" not in join_data["levels"][0]["questions"][0]["data"]
+
+
+def test_teacher_classroom_matrix_grading_and_export(client, db_session, teacher_auth, student_auth):
+    """Kiểm tra ma trận tiến độ học tập, xuất CSV sổ điểm và giáo viên chấm bài."""
+    teacher_headers = teacher_auth["headers"]
+    student_headers = student_auth["headers"]
+    student_id = student_auth["user_id"]
+
+    # 1. Tạo lớp học
+    class_res = client.post(
+        "/api/teacher/classes",
+        json={"name": "Lớp 4A Toán & Tiếng Việt", "grade": 4, "description": "Lớp học thực nghiệm"},
+        headers=teacher_headers,
+    )
+    assert class_res.status_code == 200
+    class_id = class_res.json()["id"]
+    class_code = class_res.json()["class_code"]
+
+    # 2. Học sinh gia nhập lớp
+    join_c = client.post(f"/api/join/class/{class_code}", headers=student_headers)
+    assert join_c.status_code == 200
+
+    # 3. Giáo viên giao 2 bài tập
+    act1 = client.post(
+        f"/api/teacher/classes/{class_id}/activities",
+        json={"title": "Toán tuần 1", "new_game": {"title": "Toán tuần 1", "template_code": "quiz", "category": "math"}},
+        headers=teacher_headers,
+    ).json()
+
+    act2 = client.post(
+        f"/api/teacher/classes/{class_id}/activities",
+        json={"title": "Tiếng Việt tuần 1", "new_game": {"title": "Tiếng Việt tuần 1", "template_code": "matching", "category": "vietnamese"}},
+        headers=teacher_headers,
+    ).json()
+
+    # 4. Học sinh làm bài 1
+    join_res = client.post(f"/api/join/activity/{act1['activity_code']}", headers=student_headers)
+    assert join_res.status_code == 200
+    sub_res = client.post(
+        "/api/attempts/submit",
+        json={
+            "gameId": act1["source_id"],
+            "activityId": act1["id"],
+            "levelNum": 1,
+            "score": 95,
+            "completed": True,
+            "submittedAnswer": {"answer": "Đáp án Đúng"},
+        },
+        headers=student_headers,
+    )
+    assert sub_res.status_code == 200
+
+    # 5. Kiểm tra ma trận tiến độ lớp
+    matrix_res = client.get(f"/api/teacher/classes/{class_id}/matrix", headers=teacher_headers)
+    assert matrix_res.status_code == 200, matrix_res.text
+    matrix_data = matrix_res.json()
+    assert matrix_data["classroom"]["name"] == "Lớp 4A Toán & Tiếng Việt"
+    assert len(matrix_data["activities"]) == 2
+    assert len(matrix_data["students"]) == 1
+    student_row = matrix_data["students"][0]
+    assert student_row["completed_count"] == 1
+    assert student_row["grades"][act1["id"]]["score"] == 25
+    assert student_row["grades"][act2["id"]]["status"] == "not_started"
+    assert matrix_data["summary"]["total_students"] == 1
+
+    # 6. Giáo viên chấm bài / ghi nhận xét cho học sinh
+    grade_res = client.post(
+        f"/api/teacher/activities/{act1['id']}/grade/{student_id}",
+        json={"score": 100, "teacher_feedback": "Con làm bài rất tốt, tiếp tục phát huy nhé!"},
+        headers=teacher_headers,
+    )
+    assert grade_res.status_code == 200, grade_res.text
+    assert grade_res.json()["participant"]["score"] == 100
+    assert grade_res.json()["participant"]["teacher_feedback"] == "Con làm bài rất tốt, tiếp tục phát huy nhé!"
+
+    # 7. Xuất file CSV sổ điểm lớp
+    csv_res = client.get(f"/api/teacher/classes/{class_id}/export-matrix", headers=teacher_headers)
+    assert csv_res.status_code == 200
+    assert csv_res.headers["content-type"].startswith("text/csv")
+    assert b"S\xef\xbb\xbf" in csv_res.content or b"\xef\xbb\xbf" in csv_res.content  # UTF-8 BOM
+
+
+def test_teacher_blocked_from_student_join_and_student_my_classes(client, db_session):
+    """Giáo viên không thể tham gia lớp bằng mã lớp (bị chặn 400) và học sinh xem được danh sách lớp, bài tập đã tham gia."""
+    teacher_token = _login_teacher(client)
+    teacher_headers = {"Authorization": f"Bearer {teacher_token}"}
+    student_token = _login_student(client)
+    student_headers = {"Authorization": f"Bearer {student_token}"}
+
+    # 1. Giáo viên tạo lớp
+    c_res = client.post(
+        "/api/teacher/classes",
+        json={"name": "Lớp 5A Học Tập", "grade": 5},
+        headers=teacher_headers,
+    )
+    assert c_res.status_code == 200
+    class_code = c_res.json()["class_code"]
+    class_id = c_res.json()["id"]
+
+    # 2. Thầy cô thử join chính lớp hoặc bất kỳ lớp nào bằng mã học sinh -> 400
+    join_teacher_res = client.post(
+        f"/api/join/class/{class_code}",
+        headers=teacher_headers,
+    )
+    assert join_teacher_res.status_code == 400
+    assert "Giáo viên không thể tham gia lớp học với vai trò học sinh" in join_teacher_res.json()["detail"]
+
+    # 3. Học sinh tham gia lớp học
+    join_student_res = client.post(
+        f"/api/join/class/{class_code}",
+        headers=student_headers,
+    )
+    assert join_student_res.status_code == 200
+
+    # 4. Học sinh gọi API lấy danh sách lớp của mình
+    student_classes_res = client.get("/api/student/classrooms", headers=student_headers)
+    assert student_classes_res.status_code == 200
+    classes = student_classes_res.json()
+    assert any(c["id"] == class_id for c in classes)
+
+    # Alias /api/join/my-classes cũng phải hoạt động
+    alias_classes_res = client.get("/api/join/my-classes", headers=student_headers)
+    assert alias_classes_res.status_code == 200
+    assert len(alias_classes_res.json()) >= 1
+
+    # 5. Học sinh gọi API lấy bài tập của mình
+    student_acts_res = client.get("/api/student/activities", headers=student_headers)
+    assert student_acts_res.status_code == 200
+    alias_acts_res = client.get("/api/join/my-activities", headers=student_headers)
+    assert alias_acts_res.status_code == 200
+
+
+
+

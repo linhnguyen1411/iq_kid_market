@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles, GraduationCap } from 'lucide-react';
 import { paths } from '../../routes/paths';
 import { api } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { playSynthSound } from '../../components/game-engines/soundUtils';
 
 
 export const JoinCodeInputPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -50,13 +52,35 @@ export const JoinCodeInputPage: React.FC = () => {
         Nhập mã 6 ký tự do thầy cô cung cấp để vào lớp hoặc làm bài tập ngay.
       </p>
 
-      {error && (
-        <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-600">
-          {error}
+      {user?.role === 'teacher' ? (
+        <div className="p-6 rounded-2xl bg-amber-50 border border-amber-200 text-center animate-in zoom-in-95 duration-200">
+          <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-2xl mx-auto mb-2">
+            👩‍🏫
+          </div>
+          <h3 className="text-sm font-black text-amber-900 mb-1">
+            Bạn đang đăng nhập tài khoản Giáo viên
+          </h3>
+          <p className="text-xs text-amber-700 mb-4 leading-relaxed">
+            Tính năng nhập mã vào lớp dành riêng cho học sinh. Để tạo và quản lý lớp học, xem mã mời hoặc giao bài tập, vui lòng chuyển đến Không gian Giáo viên.
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate(paths.teacher)}
+            className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <GraduationCap className="w-4 h-4" />
+            <span>Đến Không Gian Quản Lý Lớp Học</span>
+          </button>
         </div>
-      )}
+      ) : (
+        <>
+          {error && (
+            <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-600">
+              {error}
+            </div>
+          )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
           <input
             type="text"
@@ -80,6 +104,8 @@ export const JoinCodeInputPage: React.FC = () => {
           <ArrowRight className="w-4 h-4" />
         </button>
       </form>
+      </>
+      )}
     </div>
   );
 };

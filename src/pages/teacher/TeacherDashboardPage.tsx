@@ -93,7 +93,7 @@ export const TeacherDashboardPage: React.FC = () => {
       <div className="bg-gradient-to-r from-indigo-700 via-purple-700 to-indigo-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border border-white/10">
         <div className="relative z-10 max-w-xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white font-extrabold text-xs uppercase tracking-wider mb-2">
-            <span>👩‍🏫 Giáo Viên & Người Sáng Tạo</span>
+            <span>👩‍🏫 Không Gian Giáo Viên</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
             Quản Lý Lớp Học & Giao Bài Tập

@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   User as UserIcon, KeyRound, Save, 
   Sparkles, Flame, Coins, ShieldCheck, CheckCircle2, 
-  History, Trophy, Play, Gamepad2, CreditCard, ArrowRight, Eye, EyeOff, Award 
+  History, Trophy, Play, Gamepad2, CreditCard, ArrowRight, Eye, EyeOff, Award,
+  GraduationCap
 } from 'lucide-react';
 import { Game } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { paths } from '../routes/paths';
 import { playSynthSound } from '../components/game-engines/soundUtils';
 
 interface ProfilePageProps {
@@ -20,9 +23,12 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   onPlayGame,
   onNavigateToWallet,
 }) => {
+  const navigate = useNavigate();
   const { user, wallet, purchases, refreshSession, authToken, openAuthModal, completeAccount } = useAuth();
 
   const [name, setName] = useState(user?.name || '');
+  const [studentClasses, setStudentClasses] = useState<any[]>([]);
+  const [loadingClasses, setLoadingClasses] = useState(false);
   const [grade, setGrade] = useState<number>(user?.grade || 2);
   const [avatar, setAvatar] = useState(user?.avatar || 'smile_tiger');
 
@@ -65,6 +71,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         .finally(() => setLoadingHistory(false));
     }
   }, [user?.id]);
+
+  useEffect(() => {
+    if (user?.role === 'student') {
+      setLoadingClasses(true);
+      api.student.myClassrooms()
+        .then((data) => setStudentClasses(data || []))
+        .catch((err) => console.warn('Lỗi tải lớp học sinh:', err))
+        .finally(() => setLoadingClasses(false));
+    }
+  }, [user?.role]);
 
   if (!authToken || !user) {
     return (
@@ -569,6 +585,85 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </form>
         </div>
       </div>
+
+      {/* 3.5. Student Joined Classrooms Section */}
+      {user?.role === 'student' && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
+                <GraduationCap className="w-5 h-5 text-indigo-600" />
+                <span>LỚP HỌC CỦA EM ({studentClasses.length})</span>
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">Các lớp học bé đã tham gia cùng thầy cô và bạn bè</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(paths.studentClasses)}
+              className="px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
+            >
+              <span>Xem tất cả bài tập</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {loadingClasses ? (
+            <div className="text-center py-6 text-slate-400 text-xs">Đang tải danh sách lớp...</div>
+          ) : studentClasses.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {studentClasses.map((c: any) => (
+                <div
+                  key={c.classroom_id}
+                  className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 hover:border-indigo-300 transition-all flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        MÃ: {c.class_code}
+                      </span>
+                      {c.grade && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700">
+                          Khối {c.grade}
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="text-sm font-black text-slate-900 line-clamp-1">{c.class_name}</h4>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      👩‍🏫 GV: <b className="text-slate-700">{c.teacher_name}</b>
+                    </p>
+                    <div className="mt-3 text-xs font-bold text-indigo-700 flex items-center justify-between">
+                      <span>Bài tập đang mở:</span>
+                      <span className="font-black px-2 py-0.5 rounded-lg bg-indigo-100">{c.active_activities_count} bài</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate(paths.studentClasses)}
+                    className="mt-3 w-full py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
+                  >
+                    <span>Vào làm bài tập</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 text-center">
+              <p className="text-xs font-bold text-slate-600">Bé chưa tham gia lớp học nào.</p>
+              <p className="text-[11px] text-slate-400 mt-0.5 mb-3">Nhập mã 6 ký tự do thầy cô cung cấp để tham gia lớp ngay nhé!</p>
+              <button
+                type="button"
+                onClick={() => navigate(paths.join)}
+                className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition-colors cursor-pointer inline-flex items-center gap-1"
+              >
+                <span>Nhập mã vào lớp ngay</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 4. My Purchased Games Section */}
       {myPurchasedGames.length > 0 && (

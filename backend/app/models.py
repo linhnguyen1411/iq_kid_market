@@ -560,6 +560,8 @@ class ActivityParticipant(Base):
     first_attempt_at = Column(DateTime, nullable=True)
     last_attempt_at = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
+    teacher_feedback = Column(Text, nullable=True)
+    teacher_graded_at = Column(DateTime, nullable=True)
 
     activity = relationship("ClassroomActivity", back_populates="participants")
     classroom = relationship("Classroom")

@@ -13,6 +13,7 @@ import {
   WalletRoute,
   ProfileRoute,
   StudioRoute,
+  TeacherRoute,
 } from './pages/routePages';
 import { paths } from './routes/paths';
 import './index.css';
@@ -27,6 +28,7 @@ const JoinActivityPage = lazy(() => import('./pages/join/JoinActivityPage'));
 const JoinCodeInputPage = lazy(() => import('./pages/join/JoinCodeInputPage'));
 const LiveTeacherRoomPage = lazy(() => import('./pages/teacher/LiveTeacherRoomPage'));
 const LiveStudentRoomPage = lazy(() => import('./pages/live/LiveStudentRoomPage'));
+const StudentClassesPage = lazy(() => import('./pages/student/StudentClassesPage'));
 
 
 const JoinCodeResolver = () => {
@@ -64,14 +66,19 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="choi/:gameId" element={<PlayGameRoute />} />
                 <Route path="game/:gameId" element={<PlayGameRoute />} />
 
-                {/* Teacher & Classroom routes */}
-                <Route path="teacher" element={<TeacherDashboardPage />} />
-                <Route path="teacher/classes/:id" element={<ClassroomDetailPage />} />
-                <Route path="teacher/classroom/:id" element={<ClassroomDetailPage />} />
-                <Route path="teacher/activities/:id" element={<ActivityDetailPage />} />
-                <Route path="teacher/activity/:id" element={<ActivityDetailPage />} />
-                <Route path="teacher/live/:sessionId" element={<LiveTeacherRoomPage />} />
+                {/* Teacher & Classroom routes - Strictly protected for teacher role */}
+                <Route path="teacher" element={<TeacherRoute><TeacherDashboardPage /></TeacherRoute>} />
+                <Route path="teacher/classes/:id" element={<TeacherRoute><ClassroomDetailPage /></TeacherRoute>} />
+                <Route path="teacher/classroom/:id" element={<TeacherRoute><ClassroomDetailPage /></TeacherRoute>} />
+                <Route path="teacher/activities/:id" element={<TeacherRoute><ActivityDetailPage /></TeacherRoute>} />
+                <Route path="teacher/activity/:id" element={<TeacherRoute><ActivityDetailPage /></TeacherRoute>} />
+                <Route path="teacher/live/:sessionId" element={<TeacherRoute><LiveTeacherRoomPage /></TeacherRoute>} />
                 <Route path="live/:sessionId" element={<LiveStudentRoomPage />} />
+
+                {/* Student Classroom & Homework Hub */}
+                <Route path="lop-hoc" element={<StudentClassesPage />} />
+                <Route path="student/classes" element={<StudentClassesPage />} />
+                <Route path="classes" element={<StudentClassesPage />} />
 
                 {/* Student Fast Join routes */}
 

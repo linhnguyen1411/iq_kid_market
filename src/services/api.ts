@@ -992,14 +992,26 @@ export const api = {
         body: JSON.stringify({ display_name: displayName }),
       }),
 
+    deleteClass: (classId: string) =>
+      apiRequest<{ success: boolean; message: string }>(`/teacher/classes/${encodeURIComponent(classId)}`, {
+        method: 'DELETE',
+      }),
+
+    getClassMatrix: (classId: string) =>
+      apiRequest<any>(`/teacher/classes/${encodeURIComponent(classId)}/matrix`),
+
+    exportClassMatrixCsvUrl: (classId: string) =>
+      `${BASE_URL}/teacher/classes/${encodeURIComponent(classId)}/export-matrix`,
+
     createActivity: (classId: string, data: {
       source_type?: string;
-      source_id: string;
+      source_id?: string | null;
       title: string;
       description?: string;
       due_date?: string | null;
       allow_guest?: boolean;
       max_attempts?: number;
+      new_game?: any;
     }) =>
       apiRequest<ClassroomActivity>(`/teacher/classes/${encodeURIComponent(classId)}/activities`, {
         method: 'POST',
@@ -1029,7 +1041,7 @@ export const api = {
       }),
 
     reopenActivity: (activityId: string) =>
-      apiRequest<{ success: boolean; status: string; message: string }>(`/teacher/activities/${encodeURIComponent(activityId)}/reopen`, {
+      apiRequest<{ success: boolean; status?: string; message: string }>(`/teacher/activities/${encodeURIComponent(activityId)}/reopen`, {
         method: 'POST',
       }),
 
@@ -1040,6 +1052,15 @@ export const api = {
 
     getProgressMatrix: (activityId: string) =>
       apiRequest<ActivityProgressMatrix>(`/teacher/activities/${encodeURIComponent(activityId)}/progress-matrix`),
+
+    gradeParticipant: (activityId: string, userId: string, data: { score?: number; teacher_feedback?: string }) =>
+      apiRequest<{ success: boolean; message: string; participant: any }>(
+        `/teacher/activities/${encodeURIComponent(activityId)}/grade/${encodeURIComponent(userId)}`,
+        {
+          method: 'POST',
+          body: JSON.stringify(data),
+        },
+      ),
   },
 
   // ---------- STUDENT JOIN & ACTIVITIES ----------
@@ -1069,10 +1090,47 @@ export const api = {
       }),
 
     myClasses: () =>
-      apiRequest<Classroom[]>('/join/my-classes'),
+      apiRequest<any[]>('/student/classrooms'),
 
     myActivities: () =>
-      apiRequest<any[]>('/join/my-activities'),
+      apiRequest<any[]>('/student/activities'),
+  },
+
+  // ---------- STUDENT CLASSROOMS & ACTIVITIES ----------
+  student: {
+    myClassrooms: () =>
+      apiRequest<Array<{
+        classroom_id: string;
+        class_name: string;
+        description?: string;
+        grade?: number;
+        class_code: string;
+        teacher_name: string;
+        joined_at: string;
+        active_activities_count: number;
+      }>>('/student/classrooms'),
+
+    myActivities: () =>
+      apiRequest<Array<{
+        activity_id: string;
+        activity_code: string;
+        title: string;
+        description?: string;
+        source_type: string;
+        source_id: string;
+        classroom_id: string;
+        classroom_name: string;
+        teacher_name: string;
+        status: string;
+        end_at?: string | null;
+        my_status: 'not_started' | 'in_progress' | 'completed';
+        my_score: number;
+        my_attempt_count: number;
+        max_attempts?: number | null;
+        completed_at?: string | null;
+        teacher_feedback?: string | null;
+        teacher_graded_at?: string | null;
+      }>>('/student/activities'),
   },
 
   // ---------- CLASSROOM LIVE (PHASE T12) ----------

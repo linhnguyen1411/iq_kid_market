@@ -183,6 +183,12 @@ def join_classroom(
             "user": schemas.UserOut.model_validate(guest_user).model_dump(),
         }
 
+    if current_user and current_user.role == "teacher":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tài khoản Giáo viên không thể tham gia lớp học với vai trò học sinh. Vui lòng sử dụng Không gian Giáo viên để quản lý lớp học!",
+        )
+
     # Kiểm tra xem đã là thành viên chưa (chống duplicate)
     existing_member = (
         db.query(models.ClassroomMember)
@@ -444,7 +450,9 @@ def get_student_classrooms(
             .count()
         )
         result.append({
+            "id": c.id,
             "classroom_id": c.id,
+            "name": c.name,
             "class_name": c.name,
             "description": c.description,
             "grade": c.grade,
@@ -495,6 +503,10 @@ def get_student_activities(
             "activity_id": a.id,
             "activity_code": a.activity_code,
             "title": a.title,
+            "description": a.description,
+            "source_type": a.source_type,
+            "source_id": a.source_id,
+            "classroom_id": a.classroom_id,
             "classroom_name": c.name if c else "",
             "teacher_name": a.teacher.name if a.teacher else "",
             "status": a.status,
@@ -503,6 +515,27 @@ def get_student_activities(
             "my_score": p.score if p else 0,
             "my_attempt_count": p.attempt_count if p else 0,
             "max_attempts": a.max_attempts,
+            "completed_at": p.completed_at.isoformat() if (p and p.completed_at) else None,
+            "teacher_feedback": p.teacher_feedback if p else None,
+            "teacher_graded_at": p.teacher_graded_at.isoformat() if (p and p.teacher_graded_at) else None,
         })
 
     return result
+
+
+@router.get("/api/join/my-classes")
+def get_my_classes_alias(
+    current_user: models.User = Depends(get_current_user_required),
+    db: Session = Depends(get_db),
+):
+    """Alias tương thích cho học sinh lấy danh sách lớp đã tham gia."""
+    return get_student_classrooms(current_user, db)
+
+
+@router.get("/api/join/my-activities")
+def get_my_activities_alias(
+    current_user: models.User = Depends(get_current_user_required),
+    db: Session = Depends(get_db),
+):
+    """Alias tương thích cho học sinh lấy danh sách bài tập được giao."""
+    return get_student_activities(current_user, db)

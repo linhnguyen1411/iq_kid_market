@@ -123,3 +123,12 @@ export function StudioRoute() {
     </Suspense>
   );
 }
+
+export function TeacherRoute({ children }: { children: React.ReactNode }) {
+  const { user, authToken } = useAuth();
+  if (!authToken || user?.role !== 'teacher') {
+    return <Navigate to={paths.home} replace />;
+  }
+  return <>{children}</>;
+}
+
