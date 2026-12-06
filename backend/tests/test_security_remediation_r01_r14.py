@@ -361,30 +361,24 @@ def test_r05_r13_real_postgres_unique_constraint_and_double_purchase_race():
 # R06: SB3 Upload Limits & Decompression Safety
 # =====================================================================
 
-def test_r06_sb3_size_limits_and_decompression(client, student_auth):
-    """R06: Upload > 15MB returns 413; project.json > 10MB in zip raises ValueError."""
-    headers = student_auth["headers"]
+def test_r06_rejects_excessive_entries_and_compression_ratio():
+    # 501 entry, trong khi limit là 500
+    too_many = io.BytesIO()
+    with zipfile.ZipFile(too_many, "w") as zf:
+        zf.writestr("project.json", "{}")
+        for index in range(500):
+            zf.writestr(f"asset_{index}.txt", "x")
 
-    # 1. Payload > 15MB
-    large_payload = b"0" * (15 * 1024 * 1024 + 1024)
-    res_large = client.post(
-        "/api/scratch/projects/import-sb3",
-        files={"file": ("huge.sb3", io.BytesIO(large_payload), "application/x.scratch.sb3")},
-        headers=headers,
-    )
-    assert res_large.status_code == 413
-    assert "15MB" in res_large.json()["detail"]
+    with pytest.raises(ValueError, match="501/500"):
+        import_sb3_bytes(too_many.getvalue())
 
-    # 2. project.json inside archive > 10MB
-    buf_bomb = io.BytesIO()
-    with zipfile.ZipFile(buf_bomb, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        # 11MB json
-        zf.writestr("project.json", "0" * (11 * 1024 * 1024))
-    buf_bomb.seek(0)
+    # Dữ liệu nén bất thường > 100x
+    suspicious_ratio = io.BytesIO()
+    with zipfile.ZipFile(suspicious_ratio, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("project.json", "0" * (200 * 1024))
 
-    with pytest.raises(ValueError) as exc:
-        import_sb3_bytes(buf_bomb.read())
-    assert "10MB" in str(exc.value)
+    with pytest.raises(ValueError, match="tỷ lệ nén bất thường"):
+        import_sb3_bytes(suspicious_ratio.getvalue())
 
 
 # =====================================================================
