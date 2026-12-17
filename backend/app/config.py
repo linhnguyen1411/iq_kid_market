@@ -1,0 +1,27 @@
+import os
+
+
+def _env(name: str, default: str = "") -> str:
+    return (os.getenv(name, default) or default).strip()
+
+
+SERVICE_KEY = _env("IQKIDS_SERVICE_KEY", "iqkids")
+SERVICE_VERSION = _env("IQKIDS_VERSION", "1.0.0")
+APP_ENV = (
+    _env("IQKIDS_ENV") or _env("APP_ENV") or _env("ENV") or _env("ENVIRONMENT") or "development"
+).lower()
+PUBLIC_URL = _env("IQKIDS_PUBLIC_URL", "https://iqkids.houseandlife.vn").rstrip("/")
+ADMIN_URL = (_env("IQKIDS_ADMIN_URL") or f"{PUBLIC_URL}/admin").rstrip("/")
+BRAND_NAME = _env("IQKIDS_BRAND_NAME", "IQ Kids")
+BRAND_OWNER = _env("IQKIDS_BRAND_OWNER", "House & Life")
+HOTLINE = _env("IQKIDS_HOTLINE", "0947 92 43 43")
+
+CMS_CONTRACT_VERSION = "2026-12-satellite-v1"
+CMS_BASE_URL = _env("CMS_BASE_URL").rstrip("/")
+CMS_SATELLITE_TOKEN = _env("CMS_SATELLITE_TOKEN")
+CMS_CALLBACK_SECRET = _env("CMS_CALLBACK_SECRET")
+CMS_TIMEOUT_SECONDS = float(_env("CMS_TIMEOUT_SECONDS", "2.5") or "2.5")
+CMS_CACHE_TTL_SECONDS = int(_env("CMS_CACHE_TTL_SECONDS", "300") or "300")
+
+TIMEZONE_NAME = "Asia/Saigon"
+SAIGON_OFFSET_HOURS = 7

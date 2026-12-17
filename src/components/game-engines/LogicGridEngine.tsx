@@ -76,7 +76,7 @@ export default function LogicGridEngine({ question, onComplete }: GameEngineProp
               return (
                 <div
                   key={`${rIdx}-${cIdx}`}
-                  className={`w-18 h-18 md:w-22 md:h-22 rounded-2xl flex items-center justify-center text-3xl md:text-4xl font-bold shadow-xs transition-all ${
+                  className={`w-[72px] h-[72px] md:w-[88px] md:h-[88px] rounded-2xl flex items-center justify-center text-3xl md:text-4xl font-bold shadow-xs transition-all ${
                     isTargetCell
                       ? isWrong
                         ? 'border-4 border-rose-500 bg-rose-50 animate-shake text-rose-500'

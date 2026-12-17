@@ -21,4 +21,5 @@ __pycache__/
 *.db
 *.sql.gz
 data/backups/
-
+playwright-report/
+test-results/

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   CreditCard, Coins, ArrowUpRight, ArrowDownLeft, 
-  Sparkles, CheckCircle2, QrCode, X, DollarSign, ShieldCheck, TrendingUp, Copy, Check 
+  Sparkles, CheckCircle2, QrCode, X, DollarSign, ShieldCheck, TrendingUp, Copy, Check, Download
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
@@ -102,10 +102,57 @@ export const WalletPage: React.FC = () => {
     }
   };
 
+  const [savingQr, setSavingQr] = useState(false);
+
   const handleCopy = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
     setCopiedField(field);
     setTimeout(() => setCopiedField(null), 2000);
+  };
+
+  const handleSaveQr = async () => {
+    if (!topupIntent) return;
+    const targetQrUrl = topupIntent.static_qr_url || topupIntent.qr_url;
+    if (!targetQrUrl) return;
+
+    setSavingQr(true);
+    try {
+      const res = await fetch(targetQrUrl);
+      if (!res.ok) throw new Error('Fetch QR image failed');
+      const blob = await res.blob();
+      const file = new File([blob], 'vietqr-iqkids.png', { type: blob.type || 'image/png' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: 'Mã VietQR IQ Kids',
+          });
+          setFeedbackMsg({ type: 'success', message: 'Đã mở bảng lưu/chia sẻ ảnh mã QR!' });
+        } catch (shareErr: any) {
+          if (shareErr.name === 'AbortError') {
+            return;
+          }
+          throw shareErr;
+        }
+      } else {
+        const objectUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objectUrl;
+        a.download = 'vietqr-iqkids.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(objectUrl);
+        setFeedbackMsg({ type: 'success', message: 'Đã tải ảnh mã QR về máy thành công!' });
+      }
+    } catch (err: any) {
+      console.warn('Lỗi lưu ảnh QR trực tiếp, mở ảnh ở thẻ mới:', err);
+      window.open(targetQrUrl, '_blank');
+      setFeedbackMsg({ type: 'success', message: 'Đã mở ảnh mã QR ở thẻ mới. Nhấn giữ ảnh để lưu vào máy nhé!' });
+    } finally {
+      setSavingQr(false);
+    }
   };
 
   return (
@@ -312,6 +359,28 @@ export const WalletPage: React.FC = () => {
                 alt="VietQR Techcombank Napas"
                 className="w-44 sm:w-56 h-auto mx-auto rounded-xl"
               />
+            </div>
+
+            {/* Nút Lưu ảnh QR tiện dụng cho người dùng Mobile */}
+            <div className="mb-3">
+              <button
+                type="button"
+                onClick={handleSaveQr}
+                disabled={savingQr}
+                className="w-full min-h-[48px] py-2.5 px-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl border border-indigo-200 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              >
+                {savingQr ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+                    <span>Đang xử lý ảnh QR...</span>
+                  </>
+                ) : (
+                  <>
+                    <Download className="w-4 h-4 text-indigo-600" />
+                    <span>Lưu ảnh QR về máy</span>
+                  </>
+                )}
+              </button>
             </div>
 
             <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100 text-left text-xs space-y-2 mb-6">

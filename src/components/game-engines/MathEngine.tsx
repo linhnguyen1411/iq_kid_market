@@ -151,7 +151,7 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
             type="button"
             disabled={solved}
             onClick={() => handleDigit(String(num))}
-            className="h-13 bg-white hover:bg-slate-50 border-2 border-slate-200/80 active:border-indigo-400 rounded-2xl font-black text-xl text-slate-700 shadow-xs active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-50"
+            className="h-[52px] min-h-[48px] bg-white hover:bg-slate-50 border-2 border-slate-200/80 active:border-indigo-400 rounded-2xl font-black text-xl text-slate-700 shadow-xs active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-50"
           >
             {num}
           </button>
@@ -162,7 +162,7 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
           type="button"
           disabled={solved || !inputVal}
           onClick={handleDelete}
-          className="h-13 bg-rose-50 hover:bg-rose-100 border-2 border-rose-200/80 rounded-2xl flex items-center justify-center text-rose-600 shadow-xs active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-40"
+          className="h-[52px] min-h-[48px] bg-rose-50 hover:bg-rose-100 border-2 border-rose-200/80 rounded-2xl flex items-center justify-center text-rose-600 shadow-xs active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-40"
           title="Xóa 1 ký tự"
         >
           <Delete className="w-5 h-5" />
@@ -173,7 +173,7 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
           type="button"
           disabled={solved}
           onClick={() => handleDigit('0')}
-          className="h-13 bg-white hover:bg-slate-50 border-2 border-slate-200/80 active:border-indigo-400 rounded-2xl font-black text-xl text-slate-700 shadow-xs active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-50"
+          className="h-[52px] min-h-[48px] bg-white hover:bg-slate-50 border-2 border-slate-200/80 active:border-indigo-400 rounded-2xl font-black text-xl text-slate-700 shadow-xs active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-50"
         >
           0
         </button>
@@ -183,7 +183,7 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
           type="button"
           disabled={solved || !inputVal}
           onClick={handleCheck}
-          className="h-13 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl flex items-center justify-center font-black text-lg shadow-md active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-40"
+          className="h-[52px] min-h-[48px] bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl flex items-center justify-center font-black text-lg shadow-md active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-40"
           title="Kiểm tra đáp án"
         >
           <Check className="w-6 h-6 stroke-[3]" />

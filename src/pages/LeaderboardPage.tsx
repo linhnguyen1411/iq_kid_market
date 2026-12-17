@@ -230,7 +230,7 @@ export const LeaderboardPage: React.FC = () => {
                     <span className="text-[9px] sm:text-[11px] font-mono font-bold text-amber-300">
                       {top3[2].score.toLocaleString('vi-VN')} XP
                     </span>
-                    <div className="w-full h-12 sm:h-18 bg-gradient-to-t from-amber-800 to-amber-600 rounded-t-2xl mt-2 flex items-center justify-center font-black text-amber-100 text-base sm:text-2xl shadow-lg border-t-2 border-amber-500">
+                    <div className="w-full h-12 sm:h-[72px] bg-gradient-to-t from-amber-800 to-amber-600 rounded-t-2xl mt-2 flex items-center justify-center font-black text-amber-100 text-base sm:text-2xl shadow-lg border-t-2 border-amber-500">
                       3
                     </div>
                   </div>

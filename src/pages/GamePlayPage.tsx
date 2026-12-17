@@ -5,8 +5,10 @@ import {
 } from 'lucide-react';
 import { Game, Level } from '../types';
 import QuestionRenderer from '../components/QuestionRenderer';
+import { AffiliatePlacement } from '../components/AffiliatePlacement';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { trackEvent } from '../services/analytics';
 import { canAccessLevel, FREE_LEVEL_COUNT } from '../lib/gameAccess';
 
 const LEVEL_POPUP_MS = 2000;
@@ -52,10 +54,22 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   } | null>(null);
 
   const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startedAtRef = useRef<number>(Date.now());
 
   const levels: Level[] = game.levels || [];
   const currentLevel = levels.find((l) => l.level_num === currentLevelNum) || levels[0];
   const gameXpReward = levels.reduce((sum, l) => sum + (l.xp_reward || 80), 0);
+
+  useEffect(() => {
+    startedAtRef.current = Date.now();
+    if (!isAdminPreview) {
+      trackEvent('game_start', {
+        screen: 'game_play',
+        page: `/choi/${game.id}`,
+        metadata: { gameId: game.id, levelCount: levels.length },
+      });
+    }
+  }, [game.id, isAdminPreview, levels.length]);
 
   useEffect(() => {
     return () => {
@@ -134,6 +148,17 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           newStreak: res.newStreak,
           message: res.message || '',
         });
+        if (!isAdminPreview) {
+          trackEvent('game_complete', {
+            screen: 'game_result',
+            page: `/choi/${game.id}`,
+            metadata: {
+              gameId: game.id,
+              xpAwarded: res.xpAwarded ?? 0,
+              durationSec: Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)),
+            },
+          });
+        }
         return;
       }
 
@@ -151,7 +176,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   };
 
   return (
-    <div className="max-w-4xl mx-auto flex flex-col gap-6">
+    <div className="max-w-4xl mx-auto flex flex-col gap-6 overscroll-y-contain">
       <div className="flex items-center justify-between bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
         <button
           onClick={onBack}
@@ -253,6 +278,14 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-sm mx-auto">
             <button
               onClick={() => {
+                if (!isAdminPreview) {
+                  trackEvent('game_replay', {
+                    screen: 'game_result',
+                    page: `/choi/${game.id}`,
+                    metadata: { gameId: game.id },
+                  });
+                }
+                startedAtRef.current = Date.now();
                 setGameClearResult(null);
                 setCurrentLevelNum(1);
               }}
@@ -269,6 +302,12 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
               <CheckCircle2 className="w-4 h-4" />
             </button>
           </div>
+
+          {!isAdminPreview && (
+            <div className="max-w-xl mx-auto mt-6 text-left">
+              <AffiliatePlacement placement="iqkids:result" page={`/choi/${game.id}`} />
+            </div>
+          )}
         </div>
       ) : levelPopup ? (
         <div className="bg-white rounded-3xl p-5 md:p-8 shadow-xl border-4 border-slate-100 max-w-4xl mx-auto kids-card-bouncy">
@@ -288,7 +327,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/80 shadow-md">
+        <div className="bg-white rounded-3xl p-6 md:p-8 border border-slate-200/80 shadow-md overscroll-y-contain">
           {currentLevel?.questions?.[0] ? (
             <QuestionRenderer
               key={`${game.id}-${currentLevelNum}`}

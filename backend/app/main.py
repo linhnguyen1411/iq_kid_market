@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, engine, SessionLocal
-from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints, classrooms, join, live
+from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints, classrooms, join, live, satellite
 from . import seed as seed_module
 from .migrate_currency import run_currency_migration
 
@@ -44,6 +44,7 @@ app.include_router(blueprints.router)
 app.include_router(classrooms.router)
 app.include_router(join.router)
 app.include_router(live.router)
+app.include_router(satellite.router)
 
 
 
@@ -111,8 +112,3 @@ def on_startup():
         seed_module.ensure_game_blueprints(db)
         seed_module.ensure_scratch_catalog(db)
         run_currency_migration(db)
-
-
-@app.get("/api/health")
-def health_check():
-    return {"status": "ok"}

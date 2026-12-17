@@ -9,6 +9,7 @@ import { PurchaseModal } from '../components/PurchaseModal';
 import { useAuth } from '../context/AuthContext';
 import { Game, LeaderboardItem, GameCategory } from '../types';
 import { api } from '../services/api';
+import { trackPageView } from '../services/analytics';
 import { paths } from '../routes/paths';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
@@ -42,6 +43,11 @@ export function AppShell() {
   const isAdminRoute = location.pathname.startsWith('/admin');
   useDocumentTitle();
 
+  useEffect(() => {
+    if (isAdminRoute) return;
+    trackPageView(location.pathname, location.pathname);
+  }, [location.pathname, isAdminRoute]);
+
   const [games, setGames] = useState<Game[]>([]);
   const [gamesLoading, setGamesLoading] = useState(true);
   const [gameCategories, setGameCategories] = useState<GameCategory[]>([]);
@@ -49,6 +55,20 @@ export function AppShell() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [unlockGame, setUnlockGame] = useState<Game | null>(null);
   const [hideChrome, setHideChrome] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   const refreshCategories = useCallback(async () => {
     try {
@@ -128,6 +148,16 @@ export function AppShell() {
   return (
     <AppDataContext.Provider value={value}>
       <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 antialiased selection:bg-indigo-500 selection:text-white">
+        {!isOnline && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="bg-amber-500 text-white text-center py-1.5 px-4 text-xs font-bold flex items-center justify-center gap-2 sticky top-0 z-50 shadow-sm transition-all"
+          >
+            <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+            <span>Mất kết nối Internet. Một số tính năng trực tuyến có thể bị gián đoạn.</span>
+          </div>
+        )}
         {!hideChrome && <Header />}
         {!hideChrome && !isAdminRoute && <NavigationTabs />}
 

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 const uiBuilderAssetsPath = path.resolve(__dirname, 'node_modules/@ngochoinct/ui-builder/assets');
 
@@ -11,6 +12,41 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        strategies: 'generateSW',
+        manifest: false, // Sử dụng public/manifest.json hiện có
+        workbox: {
+          globPatterns: ['assets/**/*.{js,css,ttf,woff,woff2,png,svg,webp}'],
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\/.*/, /^\/ws\/.*/],
+          runtimeCaching: [
+            {
+              urlPattern: /^\/api\/|\/ws\//,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: ({ request }) => request.mode === 'navigate',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'iqkids-pages-cache',
+                networkTimeoutSeconds: 3,
+              },
+            },
+            {
+              urlPattern: /\.(?:js|css|ttf|woff2?|png|svg|webp|ico)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'iqkids-static-assets',
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 30 * 24 * 60 * 60,
+                },
+              },
+            },
+          ],
+        },
+      }),
       // Plugin serve /assets từ @ngochoinct/ui-builder để PixelTile, Mascot, PixelIcon hoạt động
       {
         name: 'serve-ui-builder-assets',

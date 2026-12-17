@@ -4,6 +4,7 @@ import {
   GraduationCap, BookOpen, ArrowRight
 } from 'lucide-react';
 import { playSynthSound } from './game-engines/soundUtils';
+import { trackEvent } from '../services/analytics';
 
 export interface AuthSuccessPayload {
   access_token: string;
@@ -157,6 +158,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         }
         playSynthSound('victory');
         setSuccessMsg('🎉 Đăng ký thành công! Chào mừng bạn đến với IQ Kid Market!');
+        trackEvent('signup', { screen: 'auth_register', metadata: { method: 'password', role } });
         setTimeout(() => {
           onAuthSuccess(data);
           onClose();

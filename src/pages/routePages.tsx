@@ -88,7 +88,10 @@ export function LeaderboardRoute() {
 }
 
 export function WalletRoute() {
-  const { user, authToken } = useAuth();
+  const { user, authToken, loadingSession } = useAuth();
+  if (loadingSession) {
+    return <RouteLoading />;
+  }
   if (!authToken || user?.role !== 'student') {
     return <Navigate to={paths.home} replace />;
   }
@@ -113,8 +116,11 @@ export function ProfileRoute() {
 }
 
 export function StudioRoute() {
-  const { user, authToken } = useAuth();
+  const { user, authToken, loadingSession } = useAuth();
   const { games, refreshGames } = useAppData();
+  if (loadingSession) {
+    return <RouteLoading />;
+  }
   const allowed = Boolean(authToken && user && ['admin', 'teacher', 'creator'].includes(user.role));
   if (!allowed) return <Navigate to={paths.home} replace />;
   return (
@@ -125,7 +131,10 @@ export function StudioRoute() {
 }
 
 export function TeacherRoute({ children }: { children: React.ReactNode }) {
-  const { user, authToken } = useAuth();
+  const { user, authToken, loadingSession } = useAuth();
+  if (loadingSession) {
+    return <RouteLoading />;
+  }
   if (!authToken || user?.role !== 'teacher') {
     return <Navigate to={paths.home} replace />;
   }

@@ -72,10 +72,11 @@ export const ClassroomDetailPage: React.FC = () => {
       setLoading(true);
       const data = await api.teacher.getClass(id);
       setClassroom(data);
-      setEditName(data.classroom.name);
-      setEditGrade(data.classroom.grade || null);
-      setEditDescription(data.classroom.description || '');
-      setEditStatus(data.classroom.status);
+      const c = (data as any).classroom || data;
+      setEditName(c.name || '');
+      setEditGrade(c.grade || null);
+      setEditDescription(c.description || '');
+      setEditStatus(c.status || 'active');
       setError(null);
     } catch (err: any) {
       console.error('Lỗi khi tải chi tiết lớp học:', err);
@@ -439,12 +440,12 @@ export const ClassroomDetailPage: React.FC = () => {
               Menu Quản Lý Lớp
             </div>
 
-            <nav className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+            <nav className="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
               {/* 1. Giao bài tập & Hoạt động */}
               <button
                 type="button"
                 onClick={() => setActiveTab('activities')}
-                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                className={`w-auto min-w-[130px] max-w-[200px] shrink-0 lg:w-full lg:max-w-none text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between cursor-pointer ${
                   activeTab === 'activities'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-700 hover:bg-slate-100'
@@ -474,7 +475,7 @@ export const ClassroomDetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('members')}
-                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                className={`w-auto min-w-[130px] max-w-[200px] shrink-0 lg:w-full lg:max-w-none text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between cursor-pointer ${
                   activeTab === 'members'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-700 hover:bg-slate-100'
@@ -507,7 +508,7 @@ export const ClassroomDetailPage: React.FC = () => {
                   setActiveTab('matrix');
                   fetchMatrix();
                 }}
-                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                className={`w-auto min-w-[130px] max-w-[200px] shrink-0 lg:w-full lg:max-w-none text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between cursor-pointer ${
                   activeTab === 'matrix'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-700 hover:bg-slate-100'
@@ -540,7 +541,7 @@ export const ClassroomDetailPage: React.FC = () => {
                   setActiveTab('grading');
                   fetchMatrix();
                 }}
-                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                className={`w-auto min-w-[130px] max-w-[200px] shrink-0 lg:w-full lg:max-w-none text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between cursor-pointer ${
                   activeTab === 'grading'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-700 hover:bg-slate-100'
@@ -570,7 +571,7 @@ export const ClassroomDetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('stats')}
-                className={`w-full text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between shrink-0 lg:shrink cursor-pointer ${
+                className={`w-auto min-w-[130px] max-w-[200px] shrink-0 lg:w-full lg:max-w-none text-left px-3.5 py-3 rounded-2xl text-xs font-bold transition-all flex items-center justify-between cursor-pointer ${
                   activeTab === 'stats'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-700 hover:bg-slate-100'
