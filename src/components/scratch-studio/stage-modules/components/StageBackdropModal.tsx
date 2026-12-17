@@ -42,19 +42,19 @@ export default function StageBackdropModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in text-left">
-      <div className="relative w-full max-w-4xl max-h-[90vh] bg-slate-900 border-2 border-slate-700 rounded-3xl shadow-2xl flex flex-col overflow-hidden text-white">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in text-left">
+      <div className="relative w-full max-w-4xl max-h-[90dvh] bg-slate-900 border-2 border-slate-700 rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden text-white">
         {/* Header Modal */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/70 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-400 flex items-center justify-center shadow-xs">
+        <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-800 bg-slate-950/70 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-400 items-center justify-center shadow-xs hidden sm:flex shrink-0">
               <ImageIcon className="w-5 h-5 text-black stroke-[2.5]" />
             </div>
-            <div>
-              <h3 className="text-base sm:text-lg font-black tracking-wide font-pixel text-white">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-lg font-black tracking-wide font-pixel text-white break-words">
                 CHỌN SÂN KHẤU & PHÔNG NỀN (PIXEL STAGES)
               </h3>
-              <p className="text-xs text-slate-200 font-medium">
+              <p className="text-[11px] sm:text-xs text-slate-200 font-medium hidden sm:block">
                 Lựa chọn từ bộ sưu tập 15 phông nền Pixel Art 16-bit và 4 bản đồ tương tác 2D
               </p>
             </div>
@@ -62,7 +62,8 @@ export default function StageBackdropModal({
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
+            aria-label="Đóng modal"
             title="Đóng modal"
           >
             <X className="w-5 h-5" />
@@ -70,21 +71,21 @@ export default function StageBackdropModal({
         </div>
 
         {/* Category Tabs */}
-        <div className="flex items-center gap-1.5 px-6 py-3 border-b border-slate-800/80 bg-slate-950/40 overflow-x-auto shrink-0 scrollbar-none">
+        <div className="flex items-center gap-1.5 px-3 sm:px-6 py-2 sm:py-3 border-b border-slate-800/80 bg-slate-950/40 overflow-x-auto shrink-0 scrollbar-none">
           {categories.map((cat) => {
             const isActive = selectedCategory === cat.id;
             return (
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   isActive
                     ? 'bg-amber-400 text-black shadow-sm'
                     : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700 hover:text-white font-bold'
                 }`}
               >
                 <span>{cat.label}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-md font-black ${
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-black ${
                   isActive ? 'bg-amber-300 text-black' : 'bg-slate-900 text-slate-200'
                 }`}>
                   {cat.count}
@@ -95,7 +96,7 @@ export default function StageBackdropModal({
         </div>
 
         {/* Stages Grid Container */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="flex-1 overflow-y-auto p-3 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 overscroll-contain">
           {filteredStages.map((stage) => {
             const isSelected = currentStageId === stage.id;
             const isTilemap = stage.type === 'tilemap';
@@ -167,14 +168,15 @@ export default function StageBackdropModal({
         </div>
 
         {/* Footer info */}
-        <div className="px-6 py-3 border-t border-slate-800 bg-slate-950/70 flex items-center justify-between text-xs text-slate-200 font-medium shrink-0">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-400" />
-            <span>Mẹo: Bạn có thể đổi sân khấu bất kỳ lúc nào khi đang sáng tạo kịch bản!</span>
+        <div className="px-3 sm:px-6 py-2 sm:py-3 border-t border-slate-800 bg-slate-950/70 flex items-center justify-between gap-2 text-xs text-slate-200 font-medium shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="hidden sm:inline">Mẹo: Bạn có thể đổi sân khấu bất kỳ lúc nào khi đang sáng tạo kịch bản!</span>
+            <span className="sm:hidden truncate">Đổi sân khấu bất kỳ lúc nào!</span>
           </div>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs transition-colors cursor-pointer shrink-0"
           >
             Đóng
           </button>

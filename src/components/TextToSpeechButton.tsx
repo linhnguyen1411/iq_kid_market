@@ -39,7 +39,7 @@ export const TextToSpeechButton: React.FC<TextToSpeechButtonProps> = ({ text, cl
       type="button"
       onClick={handleSpeak}
       title={isSpeaking ? 'Dừng đọc' : 'Bấm để nghe đọc đề bài'}
-      className={`p-2 rounded-xl transition-all cursor-pointer flex items-center justify-center ${
+      className={`min-h-[44px] min-w-[44px] p-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-center shrink-0 ${
         isSpeaking
           ? 'bg-amber-100 text-amber-700 animate-pulse ring-2 ring-amber-300'
           : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-600'

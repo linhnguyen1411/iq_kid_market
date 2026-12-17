@@ -88,7 +88,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
 
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center">
-      <div className="bg-kids-blue/5 border-2 border-kids-blue/20 rounded-2xl p-6 mb-6 text-slate-800 font-bold text-center text-sm md:text-base w-full">
+      <div className="bg-kids-blue/5 border-2 border-kids-blue/20 rounded-2xl p-4 sm:p-6 mb-4 sm:mb-6 text-slate-800 font-bold text-center text-sm md:text-base w-full break-words">
         🔤 {question.prompt}
       </div>
 
@@ -106,7 +106,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
                   type="button"
                   key={token.id}
                   onClick={() => handleRemoveToken(token.id)}
-                  className="bg-kids-purple text-white px-3 py-1.5 min-h-[44px] inline-flex items-center justify-center rounded-lg text-xs font-bold shadow-md hover:bg-rose-500 transition-colors cursor-pointer"
+                  className="bg-kids-purple text-white px-3 py-1.5 min-h-[44px] max-w-full inline-flex items-center justify-center rounded-lg text-xs font-bold shadow-md hover:bg-rose-500 transition-colors cursor-pointer break-words whitespace-normal"
                   title="Chạm để bỏ từ này"
                 >
                   {token.text} ✕
@@ -124,7 +124,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
                   key={token.id}
                   disabled={isUsed}
                   onClick={() => handleUnscrambleTap(token)}
-                  className={`px-4 py-2 min-h-[48px] min-w-[48px] inline-flex items-center justify-center rounded-xl text-xs font-black shadow transition-all ${
+                  className={`px-4 py-2 min-h-[48px] min-w-[48px] max-w-full inline-flex items-center justify-center rounded-xl text-xs font-black shadow transition-all break-words whitespace-normal ${
                     isUsed
                     ? "bg-slate-200 text-slate-400 border border-slate-200 scale-95 opacity-50 cursor-not-allowed"
                     : "bg-white border-2 border-slate-200 text-slate-700 hover:border-kids-purple hover:-translate-y-0.5 cursor-pointer"
@@ -138,11 +138,11 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
         </div>
       ) : (
         <div className="w-full flex flex-col items-center">
-          <div className="text-center font-display text-sm md:text-base font-bold text-slate-700 bg-white shadow rounded-2xl p-4 border-2 border-slate-100 mb-6 w-full">
+          <div className="text-center font-display text-sm md:text-base font-bold text-slate-700 bg-white shadow rounded-2xl p-3 sm:p-4 border-2 border-slate-100 mb-4 sm:mb-6 w-full break-words">
             {String(question.data?.sentence || "").replace("_", " " + (langBlankValue || "_________") + " ")}
           </div>
 
-          <div className="grid grid-cols-2 gap-3.5 w-full">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 w-full">
             {(question.data?.options || []).map((opt: string) => {
               const isSelected = langBlankValue === opt;
               const isWrong = isLangFailed && isSelected;
@@ -150,7 +150,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
                 <button
                   key={opt}
                   onClick={() => handleBlankChoice(opt)}
-                  className={`p-3 min-h-[48px] flex items-center justify-center text-xs md:text-sm font-black rounded-xl border-2 transition-all transform active:scale-95 ${
+                  className={`p-3 min-h-[48px] min-w-0 flex items-center justify-center text-xs md:text-sm font-black rounded-xl border-2 transition-all transform active:scale-95 break-words text-center ${
                     isSelected && solved
                     ? "bg-emerald-50 border-emerald-400 text-emerald-800"
                     : isWrong

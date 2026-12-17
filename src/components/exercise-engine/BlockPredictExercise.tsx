@@ -6,6 +6,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { Mascot, PixelIcon } from '@ngochoinct/ui-builder';
 import { playSynthSound } from '../game-engines/soundUtils';
+import { PlayFullscreenButton } from '../play/PlayModeShell';
 
 export interface BlockPredictExerciseProps {
   lesson: {
@@ -99,37 +100,40 @@ export default function BlockPredictExercise({
   };
 
   return (
-    <div className="bg-white rounded-3xl p-5 md:p-8 shadow-xl border border-slate-200/80 max-w-5xl mx-auto text-left">
+    <div className="bg-white rounded-3xl p-3 sm:p-5 md:p-8 shadow-xl border border-slate-200/80 max-w-5xl mx-auto w-full min-w-0 text-left">
       {/* Header */}
-      <div className="flex flex-wrap justify-between items-center pb-4 mb-5 border-b border-slate-100 gap-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap justify-between items-center pb-3 sm:pb-4 mb-4 sm:mb-5 border-b border-slate-100 gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             onClick={onBack}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5"
+            className="min-h-[44px] px-3 sm:px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Trở lại</span>
           </button>
-          <div>
+          <div className="min-w-0">
             <span className="text-[10px] font-bold text-violet-600 uppercase tracking-wider flex items-center gap-1">
-              <Eye className="w-3.5 h-3.5" /> ĐOÁN KẾT QUẢ KỊCH BẢN (CODE TRACING)
+              <Eye className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">ĐOÁN KẾT QUẢ KỊCH BẢN (CODE TRACING)</span>
             </span>
-            <h3 className="text-lg md:text-xl font-black text-slate-800">
+            <h3 className="text-base sm:text-lg md:text-xl font-black text-slate-800 break-words">
               Bài {lesson.lesson_num}: {lesson.title}
             </h3>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs">
-          <Sparkles className="w-4 h-4 text-amber-500" />
-          <span>+{lesson.xp_reward || 100} XP</span>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 min-h-[44px] bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs">
+            <Sparkles className="w-4 h-4 text-amber-500" />
+            <span>+{lesson.xp_reward || 100} XP</span>
+          </div>
+          <PlayFullscreenButton />
         </div>
       </div>
 
       {/* 2-Column: Script on Left, Question & Predictions on Right */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 items-start">
         {/* Left Column: The Code Script */}
-        <div className="lg:col-span-5 bg-slate-900 rounded-3xl p-5 border-4 border-slate-800 text-white">
+        <div className="lg:col-span-5 bg-slate-900 rounded-2xl sm:rounded-3xl p-3 sm:p-5 border-2 sm:border-4 border-slate-800 text-white min-w-0">
           <h4 className="text-xs font-mono font-bold uppercase tracking-widest text-slate-400 mb-3 flex items-center gap-1.5">
             <span>ĐOẠN KỊCH BẢN SCRATCH</span>
           </h4>
@@ -140,7 +144,7 @@ export default function BlockPredictExercise({
               return (
                 <div
                   key={idx}
-                  className={`p-3 rounded-xl text-xs font-bold font-mono transition-all flex items-center gap-2 shadow-xs ${
+                  className={`p-2.5 sm:p-3 min-h-[44px] rounded-xl text-xs font-bold font-mono transition-all flex items-center gap-2 shadow-xs ${
                     isStepping
                       ? 'bg-amber-500 text-slate-950 scale-103 ring-4 ring-amber-300'
                       : idx === 0
@@ -148,10 +152,10 @@ export default function BlockPredictExercise({
                       : 'bg-indigo-600 text-white'
                   }`}
                 >
-                  <span className="w-5 h-5 rounded-full bg-black/20 flex items-center justify-center text-[10px]">
+                  <span className="w-5 h-5 rounded-full bg-black/20 flex items-center justify-center text-[10px] shrink-0">
                     {idx + 1}
                   </span>
-                  <span>{line}</span>
+                  <span className="min-w-0 break-words">{line}</span>
                 </div>
               );
             })}
@@ -163,18 +167,18 @@ export default function BlockPredictExercise({
         </div>
 
         {/* Right Column: Question & Multiple Choices */}
-        <div className="lg:col-span-7 flex flex-col gap-4">
-          <div className="bg-violet-50/70 border border-violet-200 rounded-2xl p-5">
+        <div className="lg:col-span-7 flex flex-col gap-3 sm:gap-4 min-w-0">
+          <div className="bg-violet-50/70 border border-violet-200 rounded-2xl p-3 sm:p-5">
             <h4 className="text-xs font-black text-violet-900 uppercase tracking-wider mb-1">
               CÂU HỎI DỰ ĐOÁN:
             </h4>
-            <p className="text-xs md:text-sm font-bold text-slate-800 leading-relaxed">
+            <p className="text-xs md:text-sm font-bold text-slate-800 leading-relaxed break-words">
               {lesson.content || 'Sau khi thực thi kịch bản trên, kết quả cuối cùng sẽ là gì?'}
             </p>
           </div>
 
           {/* Choices */}
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-2.5 sm:gap-3">
             {options.map((opt, idx) => {
               const isSelected = selectedChoice === opt.code;
               const showSuccess = isVerified && isCorrect && isSelected;
@@ -185,7 +189,7 @@ export default function BlockPredictExercise({
                   key={opt.code}
                   type="button"
                   onClick={() => handleSelect(opt.code)}
-                  className={`p-4 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center justify-between shadow-xs ${
+                  className={`p-3 sm:p-4 min-h-[52px] min-w-0 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center justify-between gap-2 shadow-xs ${
                     showSuccess
                       ? 'bg-emerald-50 border-emerald-500 text-emerald-900 ring-4 ring-emerald-100'
                       : showError
@@ -195,13 +199,13 @@ export default function BlockPredictExercise({
                       : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-slate-50'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                     <span className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
                       isSelected ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'
                     }`}>
                       {String.fromCharCode(65 + idx)}
                     </span>
-                    <span className="text-xs md:text-sm font-bold text-slate-800">
+                    <span className="text-xs md:text-sm font-bold text-slate-800 min-w-0 break-words">
                       {opt.label}
                     </span>
                   </div>
@@ -215,15 +219,15 @@ export default function BlockPredictExercise({
 
           {/* Feedback & Explanation with Mascot */}
           {isVerified && (
-            <div className={`p-4 rounded-2xl border text-xs leading-relaxed flex items-center gap-4 ${
+            <div className={`p-3 sm:p-4 rounded-2xl border text-xs leading-relaxed flex items-center gap-3 sm:gap-4 ${
               isCorrect ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'
             }`}>
-              <Mascot pose={isCorrect ? 'celebrate' : 'cry'} size={56} className="shrink-0" />
-              <div>
+              <Mascot pose={isCorrect ? 'celebrate' : 'cry'} size={48} className="shrink-0" />
+              <div className="min-w-0">
                 <p className="font-bold mb-1 text-sm">
                   {isCorrect ? 'DỰ ĐOÁN XUẤT SẮC!' : 'CHƯA KHỚP VỚI HÀNH VI CỦA KỊCH BẢN!'}
                 </p>
-                <p>
+                <p className="break-words">
                   {sceneData.explanation || (isCorrect ? 'Bạn đã phân tích chính xác từng bước thực thi của máy tính!' : 'Hãy lần vết lại từng khối lệnh theo thứ tự nhé!')}
                 </p>
               </div>
@@ -236,18 +240,18 @@ export default function BlockPredictExercise({
               type="button"
               onClick={handleRunSimulationAndVerify}
               disabled={isSimulating || !selectedChoice}
-              className="w-full py-3.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-95 text-white font-black text-xs md:text-sm rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
+              className="w-full min-h-[52px] py-3 px-3 bg-gradient-to-r from-violet-600 to-indigo-600 hover:opacity-95 text-white font-black text-xs md:text-sm rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
             >
-              <Play className="w-4 h-4 fill-white" />
+              <Play className="w-4 h-4 fill-white shrink-0" />
               <span>{isSimulating ? 'Đang Chạy Mô Phỏng...' : 'CHẠY MÔ PHỎNG & ĐỐI CHIẾU DỰ ĐOÁN'}</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={handleClaim}
-              className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs md:text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
+              className="w-full min-h-[52px] py-3 px-3 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs md:text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
             >
-              <Award className="w-5 h-5" />
+              <Award className="w-5 h-5 shrink-0" />
               <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH</span>
             </button>
           )}

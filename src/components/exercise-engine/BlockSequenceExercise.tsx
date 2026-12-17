@@ -6,6 +6,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { Mascot, PixelIcon } from '@ngochoinct/ui-builder/react';
 import { playSynthSound } from '../game-engines/soundUtils';
+import { PlayFullscreenButton } from '../play/PlayModeShell';
 
 export interface BlockSequenceExerciseProps {
   lesson: {
@@ -190,48 +191,51 @@ export default function BlockSequenceExercise({
   };
 
   return (
-    <div className="bg-white rounded-3xl p-5 md:p-8 shadow-xl border border-slate-200/80 max-w-5xl mx-auto text-left">
+    <div className="bg-white rounded-3xl p-3 sm:p-5 md:p-8 shadow-xl border border-slate-200/80 max-w-5xl mx-auto w-full min-w-0 text-left">
       {/* Header */}
-      <div className="flex flex-wrap justify-between items-center pb-4 mb-5 border-b border-slate-100 gap-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap justify-between items-center pb-3 sm:pb-4 mb-4 sm:mb-5 border-b border-slate-100 gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             onClick={onBack}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5"
+            className="min-h-[44px] px-3 sm:px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Trở Lại</span>
           </button>
-          <div>
+          <div className="min-w-0">
             <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider flex items-center gap-1">
-              <BrainCircuit className="w-3.5 h-3.5" /> SẮP XẾP KHỐI LỆNH (PARSONS PROBLEM)
+              <BrainCircuit className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">SẮP XẾP KHỐI LỆNH (PARSONS PROBLEM)</span>
             </span>
-            <h3 className="text-lg md:text-xl font-black text-slate-800">
+            <h3 className="text-base sm:text-lg md:text-xl font-black text-slate-800 break-words">
               Bài {lesson.lesson_num}: {lesson.title}
             </h3>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs">
-          <Sparkles className="w-4 h-4 text-amber-500" />
-          <span>+{lesson.xp_reward || 100} XP</span>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 min-h-[44px] bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs">
+            <Sparkles className="w-4 h-4 text-amber-500" />
+            <span>+{lesson.xp_reward || 100} XP</span>
+          </div>
+          <PlayFullscreenButton />
         </div>
       </div>
 
       {/* Mission prompt */}
-      <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 mb-6">
+      <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-3 sm:p-4 mb-4 sm:mb-6">
         <h4 className="text-xs font-black text-amber-900 uppercase tracking-wider mb-1">
           🎯 Mục Tiêu Lập Trình:
         </h4>
-        <p className="text-xs md:text-sm text-slate-700 leading-relaxed font-medium">
+        <p className="text-xs md:text-sm text-slate-700 leading-relaxed font-medium break-words">
           {lesson.content || 'Sắp xếp các khối lệnh sau theo thứ tự logic đúng để hoàn thành kịch bản hoàn chỉnh.'}
         </p>
       </div>
 
       {/* 2-Column Workspace */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-6 items-start">
         {/* Column 1: Source Pool */}
-        <div className="md:col-span-5 bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
-          <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200">
+        <div className="md:col-span-5 bg-slate-50 rounded-2xl p-3 sm:p-4 border border-slate-200/80 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200">
             <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">
               📦 KHO KHỐI LỆNH ({availablePool.length})
             </h4>
@@ -243,7 +247,7 @@ export default function BlockSequenceExercise({
               Tất cả khối lệnh đã được đưa vào kịch bản! 🚀
             </div>
           ) : (
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2 sm:gap-2.5">
               {availablePool.map((code, idx) => {
                 const block = resolveBlock(code);
                 return (
@@ -252,9 +256,9 @@ export default function BlockSequenceExercise({
                     type="button"
                     onClick={() => handleAddToWorkspace(code, idx)}
                     disabled={isVerifying || success}
-                    className={`w-full p-3 text-white rounded-xl border text-left font-bold text-xs flex items-center justify-between shadow-xs transition-all cursor-pointer hover:scale-101 active:scale-98 disabled:opacity-50 ${block.color}`}
+                    className={`w-full min-h-[44px] p-3 text-white rounded-xl border text-left font-bold text-xs flex items-center justify-between gap-2 shadow-xs transition-all cursor-pointer hover:scale-101 active:scale-98 disabled:opacity-50 ${block.color}`}
                   >
-                    <span>{block.label}</span>
+                    <span className="min-w-0 break-words">{block.label}</span>
                     <Plus className="w-4 h-4 text-white/80 shrink-0" />
                   </button>
                 );
@@ -264,16 +268,16 @@ export default function BlockSequenceExercise({
         </div>
 
         {/* Column 2: Target Solution Workspace */}
-        <div className="md:col-span-7 bg-purple-50/40 rounded-2xl p-4 border-2 border-dashed border-purple-200 min-h-[340px] flex flex-col justify-between">
+        <div className="md:col-span-7 bg-purple-50/40 rounded-2xl p-3 sm:p-4 border-2 border-dashed border-purple-200 min-h-[300px] sm:min-h-[340px] flex flex-col justify-between min-w-0">
           <div>
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-purple-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-purple-100">
               <h4 className="text-xs font-black text-purple-900 uppercase tracking-wider">
                 📑 KỊCH BẢN CỦA BẠN ({workspaceBlocks.length}/{targetSequence.length})
               </h4>
               {workspaceBlocks.length > 0 && !isVerifying && !success && (
                 <button
                   onClick={handleReset}
-                  className="text-xs text-rose-500 hover:text-rose-700 font-bold flex items-center gap-1 cursor-pointer"
+                  className="min-h-[44px] px-2 -my-2 text-xs text-rose-500 hover:text-rose-700 font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Xếp lại</span>
@@ -282,8 +286,8 @@ export default function BlockSequenceExercise({
             </div>
 
             {workspaceBlocks.length === 0 ? (
-              <div className="text-center py-16 text-xs text-slate-400 font-medium">
-                👈 Bấm vào các khối lệnh bên trái để ghép thành kịch bản chạy từ trên xuống dưới!
+              <div className="text-center py-10 sm:py-16 text-xs text-slate-400 font-medium">
+                👈 Bấm vào các khối lệnh bên trên để ghép thành kịch bản chạy từ trên xuống dưới!
               </div>
             ) : (
               <div className="space-y-2">
@@ -294,46 +298,46 @@ export default function BlockSequenceExercise({
                   return (
                     <div
                       key={idx}
-                      className={`p-3 rounded-xl text-xs font-bold flex items-center justify-between text-white shadow-xs transition-all ${
+                      className={`p-2 sm:p-3 rounded-xl text-xs font-bold flex items-center justify-between gap-1 text-white shadow-xs transition-all ${
                         isStepping
                           ? 'ring-4 ring-amber-400 scale-102 bg-amber-500 shadow-md'
                           : block.color
                       }`}
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-black/20 flex items-center justify-center text-[10px] font-mono">
+                      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                        <span className="w-5 h-5 rounded-full bg-black/20 flex items-center justify-center text-[10px] font-mono shrink-0">
                           {idx + 1}
                         </span>
-                        <span>{block.label}</span>
+                        <span className="min-w-0 break-words">{block.label}</span>
                       </div>
 
                       {!isVerifying && !success && (
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center shrink-0">
                           <button
                             type="button"
                             onClick={() => handleMoveUp(idx)}
                             disabled={idx === 0}
-                            className="p-1 hover:bg-black/20 rounded disabled:opacity-30 cursor-pointer"
+                            className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-black/20 rounded-lg disabled:opacity-30 cursor-pointer"
                             title="Di chuyển lên"
                           >
-                            <ChevronUp className="w-3.5 h-3.5" />
+                            <ChevronUp className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleMoveDown(idx)}
                             disabled={idx === workspaceBlocks.length - 1}
-                            className="p-1 hover:bg-black/20 rounded disabled:opacity-30 cursor-pointer"
+                            className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-black/20 rounded-lg disabled:opacity-30 cursor-pointer"
                             title="Di chuyển xuống"
                           >
-                            <ChevronDown className="w-3.5 h-3.5" />
+                            <ChevronDown className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleRemoveFromWorkspace(idx)}
-                            className="p-1 hover:bg-rose-500/80 rounded ml-1 cursor-pointer"
+                            className="w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-rose-500/80 rounded-lg cursor-pointer"
                             title="Bỏ khỏi kịch bản"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
                       )}
@@ -349,7 +353,7 @@ export default function BlockSequenceExercise({
             {errorMessage && (
               <div className="mb-3 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl font-medium animate-shake flex items-center gap-2">
                 <Mascot pose="cry" size={24} />
-                <span>{errorMessage}</span>
+                <span className="min-w-0 break-words">{errorMessage}</span>
               </div>
             )}
 
@@ -358,18 +362,18 @@ export default function BlockSequenceExercise({
                 type="button"
                 onClick={handleVerify}
                 disabled={isVerifying || workspaceBlocks.length === 0}
-                className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
+                className="w-full min-h-[52px] py-3 px-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
               >
-                <Flag className="w-4 h-4 fill-white" />
+                <Flag className="w-4 h-4 fill-white shrink-0" />
                 <span>{isVerifying ? 'Đang Chạy Thử Nghiệm…' : 'CHẠY THỬ & KIỂM TRA THỨ TỰ'}</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleClaim}
-                className="w-full py-3.5 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
+                className="w-full min-h-[52px] py-3 px-3 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
               >
-                <Award className="w-5 h-5" />
+                <Award className="w-5 h-5 shrink-0" />
                 <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH</span>
               </button>
             )}

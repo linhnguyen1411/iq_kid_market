@@ -335,14 +335,14 @@ export const LiveStudentRoomPage: React.FC = () => {
     <div className="relative min-h-[85vh] flex flex-col">
       {/* Teacher Toast Banner */}
       {toastMessage && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-2xl bg-slate-900/90 text-white text-xs font-bold shadow-xl backdrop-blur-md flex items-center gap-2 animate-bounce">
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[95] px-5 py-2.5 rounded-2xl bg-slate-900/90 text-white text-xs font-bold shadow-xl backdrop-blur-md flex items-center gap-2 animate-bounce">
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Paused Overlay */}
       {session.status === 'paused' && (
-        <div className="fixed inset-0 z-40 bg-slate-900/70 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center text-white">
+        <div className="fixed inset-0 z-[90] bg-slate-900/70 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center text-white">
           <div className="w-16 h-16 rounded-3xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-4 animate-pulse">
             <Pause className="w-8 h-8" />
           </div>

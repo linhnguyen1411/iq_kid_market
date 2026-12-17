@@ -19,6 +19,7 @@ import {
   STARTER_FLAG_SCRIPT_XML 
 } from './scratchBlocks';
 import { playSynthSound, getAudioContext } from '../game-engines/soundUtils';
+import { PlayFullscreenButton } from '../play/PlayModeShell';
 import { api } from '../../services/api';
 import { ScratchProject } from '../../types';
 
@@ -369,7 +370,34 @@ export default function ScratchStudioEngine({
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isLandscapeCompact, setIsLandscapeCompact] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.matchMedia('(orientation: landscape) and (max-height: 520px) and (max-width: 1023px)').matches;
+    } catch {
+      return false;
+    }
+  });
   const statusMessageTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let mq: MediaQueryList;
+    try {
+      mq = window.matchMedia('(orientation: landscape) and (max-height: 520px) and (max-width: 1023px)');
+    } catch {
+      return;
+    }
+    const handler = (e: MediaQueryListEvent) => setIsLandscapeCompact(e.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handler);
+      return () => mq.removeEventListener('change', handler);
+    }
+    (mq as any).addListener?.(handler);
+    return () => {
+      (mq as any).removeListener?.(handler);
+    };
+  }, []);
 
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const currentProjectIdRef = useRef<string | null>(initialProjectId || null);
@@ -1602,87 +1630,67 @@ export default function ScratchStudioEngine({
   };
 
   return (
-    <div className="flex flex-col text-left w-full font-sans max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:bg-slate-950 max-lg:h-[100dvh] max-lg:w-screen max-lg:overflow-hidden max-lg:p-1.5 max-lg:gap-1.5 lg:relative lg:h-auto lg:gap-3.5">
+    <div className="flex flex-col text-left w-full font-sans max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:bg-slate-950 max-lg:h-[100dvh] max-lg:w-screen max-lg:overflow-hidden max-lg:gap-1.5 max-lg:pt-[max(0.375rem,env(safe-area-inset-top))] max-lg:pb-[max(0.375rem,env(safe-area-inset-bottom))] max-lg:pl-[max(0.375rem,env(safe-area-inset-left))] max-lg:pr-[max(0.375rem,env(safe-area-inset-right))] lg:relative lg:h-auto lg:gap-3.5">
       
-      {/* 1A. THANH HEADER MINI DÀNH CHO MOBILE & IPAD (Cố định ~42px, không cuộn) */}
-      <div className="max-lg:flex lg:hidden items-center justify-between gap-1.5 bg-slate-900/95 border border-slate-800 px-2.5 py-1.5 rounded-xl text-white shrink-0 shadow-md">
-        <div className="flex items-center gap-2 min-w-0">
-          {onBack && (
-            <button
-              onClick={onBack}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
-              title="Quay lại"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-          )}
-          <span className="font-black text-xs text-slate-100 truncate max-w-[110px] sm:max-w-[200px]">
+      {/* 1A. THANH HEADER MINI DÀNH CHO MOBILE & IPAD (Cố định, không cuộn) */}
+      <div className="max-lg:flex lg:hidden items-center gap-1 bg-slate-900/95 border border-slate-800 px-1.5 py-1 rounded-xl text-white shrink-0 shadow-md">
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
+            aria-label="Quay lại"
+            title="Quay lại"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+        )}
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 px-1">
+          <span className="font-black text-xs text-slate-100 truncate">
             {lesson ? lesson.title : projectTitle}
           </span>
           {saveStatus === 'saving' && (
-            <Loader2 className="w-3 h-3 animate-spin text-amber-400 shrink-0" />
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-400 shrink-0" />
           )}
           {saveStatus === 'saved' && (
-            <Check className="w-3 h-3 text-emerald-400 shrink-0" />
+            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           )}
         </div>
 
         {/* Cụm nút thao tác trực tiếp trên Mobile Header */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {/* Nút Chạy Cờ Xanh */}
           <button
             onClick={handleRun}
             disabled={isRunning}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-black shadow-sm transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] px-2.5 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer ${
               isRunning
                 ? 'bg-emerald-400 opacity-85 animate-pulse text-black ring-2 ring-emerald-300'
                 : 'bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-black'
             }`}
+            aria-label="Chạy kịch bản"
             title="Chạy kịch bản"
           >
-            <Play className="w-3.5 h-3.5 fill-black text-black" />
-            <span>{isRunning ? 'Chạy' : 'Chạy'}</span>
+            <Play className="w-4 h-4 fill-black text-black shrink-0" />
+            <span className="hidden min-[360px]:inline">{isRunning ? 'Chạy' : 'Chạy'}</span>
           </button>
 
           {/* Nút Dừng */}
           <button
             onClick={handleStop}
-            className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition-all cursor-pointer active:scale-95 shadow-sm"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-all cursor-pointer active:scale-95 shadow-sm"
+            aria-label="Dừng"
             title="Dừng"
           >
-            <Square className="w-3.5 h-3.5 fill-white" />
+            <Square className="w-4 h-4 fill-white" />
           </button>
-
-          {/* Nút Đặt lại vị trí */}
-          {!lesson && (
-            <button
-              onClick={handleResetStage}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
-              title="Đặt lại vị trí"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          )}
-
-          {/* Nút Lưu nhanh */}
-          {!lesson && (
-            <button
-              onClick={() => handleSaveProject(false)}
-              disabled={saveStatus === 'saving'}
-              className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer shadow-sm"
-              title="Lưu dự án"
-            >
-              <Save className="w-3.5 h-3.5" />
-            </button>
-          )}
 
           {/* Nút Nộp Bài cho Lesson */}
           {lesson && onLessonComplete && (
             <button
               onClick={handleExtractAndSubmit}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-300 hover:bg-teal-200 text-black font-black text-[11px] transition-all cursor-pointer shadow-sm"
+              className="flex items-center justify-center gap-1 min-h-[44px] px-2.5 rounded-xl bg-teal-300 hover:bg-teal-200 text-black font-black text-[11px] transition-all cursor-pointer shadow-sm"
             >
-              <CheckCircle2 className="w-3.5 h-3.5 text-black" />
+              <CheckCircle2 className="w-4 h-4 text-black shrink-0" />
               <span>Nộp</span>
             </button>
           )}
@@ -1691,22 +1699,51 @@ export default function ScratchStudioEngine({
           <div className="relative">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
+              aria-label="Thêm thao tác"
               title="Thêm thao tác"
             >
-              <MoreVertical className="w-3.5 h-3.5" />
+              <MoreVertical className="w-5 h-5" />
             </button>
 
             {isMobileMenuOpen && (
-              <div className="absolute right-0 top-full mt-1.5 w-44 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1.5 z-50 flex flex-col gap-1 text-xs">
+              <div className="absolute right-0 top-full mt-1.5 w-60 max-w-[calc(100vw-1.5rem)] bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1.5 z-50 flex flex-col gap-0.5 text-xs">
+                <div onClick={() => setIsMobileMenuOpen(false)}>
+                  <PlayFullscreenButton variant="menu" />
+                </div>
+                {!lesson && (
+                  <button
+                    onClick={() => {
+                      handleSaveProject(false);
+                      setIsMobileMenuOpen(false);
+                    }}
+                    disabled={saveStatus === 'saving'}
+                    className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="w-4 h-4 text-indigo-400 shrink-0" />
+                    <span>Lưu dự án ngay</span>
+                  </button>
+                )}
+                {!lesson && (
+                  <button
+                    onClick={() => {
+                      handleResetStage();
+                      setIsMobileMenuOpen(false);
+                    }}
+                    className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4 text-slate-400 shrink-0" />
+                    <span>Đặt lại vị trí nhân vật</span>
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     handleExportSb3();
                     setIsMobileMenuOpen(false);
                   }}
-                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold"
+                  className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-indigo-400" />
+                  <Download className="w-4 h-4 text-indigo-400 shrink-0" />
                   <span>Xuất file .sb3</span>
                 </button>
                 <button
@@ -1714,13 +1751,13 @@ export default function ScratchStudioEngine({
                     handleExportJson();
                     setIsMobileMenuOpen(false);
                   }}
-                  className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold"
+                  className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
                 >
-                  <FileCode2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <FileCode2 className="w-4 h-4 text-cyan-400 shrink-0" />
                   <span>Lưu file JSON</span>
                 </button>
-                <label className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer">
-                  <Upload className="w-3.5 h-3.5 text-amber-400" />
+                <label className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer">
+                  <Upload className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>Mở file .sb3 / .json</span>
                   <input
                     type="file"
@@ -1738,9 +1775,9 @@ export default function ScratchStudioEngine({
                       handleDuplicate();
                       setIsMobileMenuOpen(false);
                     }}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold"
+                    className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
                   >
-                    <Copy className="w-3.5 h-3.5 text-purple-400" />
+                    <Copy className="w-4 h-4 text-purple-400 shrink-0" />
                     <span>Nhân bản dự án</span>
                   </button>
                 )}
@@ -1756,7 +1793,7 @@ export default function ScratchStudioEngine({
           {onBack && (
             <button
               onClick={onBack}
-              className="p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all cursor-pointer border border-slate-200 shadow-xs"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all cursor-pointer border border-slate-200 shadow-xs"
               title="Quay lại danh sách"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -1830,7 +1867,7 @@ export default function ScratchStudioEngine({
             <button
               onClick={() => handleSaveProject(false)}
               disabled={saveStatus === 'saving'}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-xs transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-xs transition-all cursor-pointer shadow-xs"
               title="Lưu dự án ngay lập tức"
             >
               <Save className="w-3.5 h-3.5" />
@@ -1841,7 +1878,7 @@ export default function ScratchStudioEngine({
           {!lesson && projectId && (
             <button
               onClick={handleDuplicate}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+              className="flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
               title="Tạo bản sao từ dự án này"
             >
               <Copy className="w-3.5 h-3.5 text-slate-500" />
@@ -1851,7 +1888,7 @@ export default function ScratchStudioEngine({
 
           <button
             onClick={handleExportSb3}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
             title="Tải về file dự án .sb3 chuẩn Scratch 3.0"
           >
             <Download className="w-3.5 h-3.5 text-slate-500" />
@@ -1860,7 +1897,7 @@ export default function ScratchStudioEngine({
 
           <button
             onClick={handleExportJson}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
             title="Lưu cấu trúc dạng tệp .json"
           >
             <FileCode2 className="w-3.5 h-3.5 text-slate-500" />
@@ -1868,7 +1905,7 @@ export default function ScratchStudioEngine({
           </button>
 
           <label
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
             title="Tải lên tệp .sb3 hoặc .json từ máy tính"
           >
             <Upload className="w-3.5 h-3.5 text-slate-500" />
@@ -1884,7 +1921,7 @@ export default function ScratchStudioEngine({
           <button
             onClick={handleRun}
             disabled={isRunning}
-            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-black font-black text-xs shadow-md transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-black font-black text-xs shadow-md transition-all cursor-pointer ${
               isRunning
                 ? 'bg-emerald-400 opacity-85 animate-pulse ring-2 ring-emerald-300'
                 : 'bg-gradient-to-r from-emerald-400 to-green-400 hover:from-emerald-300 hover:to-green-300 active:scale-95'
@@ -1897,7 +1934,7 @@ export default function ScratchStudioEngine({
 
           <button
             onClick={handleStop}
-            className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 border border-rose-200 transition-all cursor-pointer shadow-2xs active:scale-95"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 border border-rose-200 transition-all cursor-pointer shadow-2xs active:scale-95"
             title="Dừng toàn bộ chuyển động ngay lập tức"
           >
             <Square className="w-4 h-4 fill-rose-600" />
@@ -1906,7 +1943,7 @@ export default function ScratchStudioEngine({
           {lesson && onLessonComplete && (
             <button
               onClick={handleExtractAndSubmit}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-300 to-emerald-300 hover:from-teal-200 hover:to-emerald-200 text-black font-black text-xs transition-all shadow-sm cursor-pointer"
+              className="flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-300 to-emerald-300 hover:from-teal-200 hover:to-emerald-200 text-black font-black text-xs transition-all shadow-sm cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4 text-black" />
               <span>Nộp Bài (+{lesson.xp_reward || 100} XP)</span>
@@ -1916,24 +1953,27 @@ export default function ScratchStudioEngine({
           {!lesson && (
             <button
               onClick={handleResetStage}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
+              className="flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
               title="Đặt lại Chú Khỉ về tâm sân khấu"
             >
               <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
               <span>Làm Lại</span>
             </button>
           )}
+
+          <PlayFullscreenButton />
         </div>
       </div>
 
       {/* 2. Dải Thông Báo Toast Nổi (Floating Toast) - Không đẩy layout */}
       {statusMessage && (
-        <div className="fixed top-12 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 bg-amber-400 border-2 border-amber-500 rounded-xl text-xs font-black text-black flex items-center gap-2 shadow-xl max-w-[90vw]">
+        <div className="fixed top-[max(3rem,calc(env(safe-area-inset-top)+2.25rem))] left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 bg-amber-400 border-2 border-amber-500 rounded-xl text-xs font-black text-black flex items-center gap-2 shadow-xl max-w-[90vw]">
           <Mascot pose="idea" size={18} />
           <span className="truncate text-black font-black">{statusMessage}</span>
           <button
             onClick={() => setStatusMessage(null)}
-            className="text-black hover:text-slate-800 cursor-pointer font-black text-sm ml-1"
+            className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center text-black hover:text-slate-800 cursor-pointer font-black text-lg shrink-0"
+            aria-label="Đóng thông báo"
           >
             ×
           </button>
@@ -1941,12 +1981,22 @@ export default function ScratchStudioEngine({
       )}
 
       {/* 3. KHUNG LÀM VIỆC CHÍNH: CỐ ĐỊNH 2 PHẦN TRÊN-DƯỚI TRÊN MOBILE/IPAD (KHÔNG SCROLL TRANG) */}
-      <div className="flex-1 min-h-0 w-full flex flex-col max-lg:overflow-hidden max-lg:gap-1.5 lg:grid lg:grid-cols-12 lg:gap-4 lg:items-start">
+      <div
+        className={
+          isLandscapeCompact
+            ? 'flex-1 min-h-0 w-full grid grid-cols-12 gap-2 overflow-hidden items-stretch'
+            : 'flex-1 min-h-0 w-full flex flex-col max-lg:overflow-hidden max-lg:gap-1.5 lg:grid lg:grid-cols-12 lg:gap-4 lg:items-start'
+        }
+      >
         
         {/* === PHẦN 1: SÂN KHẤU (Cố định tỷ lệ 4:3 chuẩn, không bị bóp méo trên Mobile/iPad) === */}
         <div
           ref={stageContainerRef}
-          className="order-1 lg:order-2 lg:col-span-5 xl:col-span-4 w-full flex flex-col shrink-0 max-lg:max-w-[330px] max-lg:sm:max-w-[400px] max-lg:mx-auto"
+          className={
+            isLandscapeCompact
+              ? 'col-span-5 w-full flex flex-col min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar'
+              : 'order-1 lg:order-2 lg:col-span-5 xl:col-span-4 w-full flex flex-col shrink-0 max-lg:max-w-[330px] max-lg:sm:max-w-[400px] max-lg:mx-auto'
+          }
         >
           <div className="w-full">
             <ScratchStage
@@ -1996,31 +2046,35 @@ export default function ScratchStudioEngine({
         {/* === PHẦN 2: VÙNG KHỐI LỆNH BLOCKLY (Nằm cố định ở DƯỚI trên Mobile/iPad, CỘT TRÁI trên Desktop) === */}
         <div
           ref={workspaceContainerRef}
-          className="order-2 lg:order-1 lg:col-span-7 xl:col-span-8 flex-1 min-h-0 w-full rounded-2xl lg:rounded-3xl border border-indigo-900/60 shadow-md overflow-hidden flex flex-col max-lg:h-full lg:h-[540px]"
+          className={
+            isLandscapeCompact
+              ? 'col-span-7 w-full rounded-2xl border border-indigo-900/60 shadow-md overflow-hidden flex flex-col min-h-0 h-full'
+              : 'order-2 lg:order-1 lg:col-span-7 xl:col-span-8 flex-1 min-h-0 w-full rounded-2xl lg:rounded-3xl border border-indigo-900/60 shadow-md overflow-hidden flex flex-col max-lg:h-full lg:h-[540px]'
+          }
           style={{
             background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e1b4b 100%)',
           }}
         >
           {/* Header Khu Vực Lập Trình */}
           <div
-            className="flex items-center justify-between px-3 py-1.5 lg:px-4 lg:py-2 border-b text-xs font-bold shrink-0"
+            className="flex items-center justify-between gap-1 px-2 py-1 lg:px-4 lg:py-2 border-b text-xs font-bold shrink-0"
             style={{
               background: 'rgba(99,102,241,0.2)',
               borderColor: 'rgba(99,102,241,0.3)',
             }}
           >
-            <div className="flex items-center gap-2 text-white">
-              <Code2 className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-indigo-300" />
-              <span className="font-black tracking-wide text-[11px] lg:text-xs text-white">KHU VỰC LẬP TRÌNH</span>
+            <div className="flex items-center gap-1.5 text-white min-w-0">
+              <Code2 className="w-4 h-4 text-indigo-300 shrink-0" />
+              <span className="font-black tracking-wide text-[11px] lg:text-xs text-white truncate">KHU VỰC LẬP TRÌNH</span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <span className="text-[10px] text-indigo-200 font-mono font-bold hidden md:block">
                 Del = xóa • Snap = bật
               </span>
 
               {/* Nút Phóng to / Thu nhỏ khối lệnh trực tiếp cảm ứng */}
-              <div className="flex items-center bg-indigo-950/90 rounded-lg p-0.5 border border-indigo-500/40 shadow-xs gap-1">
+              <div className="flex items-center bg-indigo-950/90 rounded-lg border border-indigo-500/40 shadow-xs gap-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -2028,7 +2082,8 @@ export default function ScratchStudioEngine({
                       workspaceRef.current.zoomCenter(1);
                     }
                   }}
-                  className="px-2 py-0.5 text-xs font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-base font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded-lg"
+                  aria-label="Phóng to khối lệnh"
                   title="Phóng to khối lệnh (+)"
                 >
                   +
@@ -2040,7 +2095,8 @@ export default function ScratchStudioEngine({
                       workspaceRef.current.zoomCenter(-1);
                     }
                   }}
-                  className="px-2 py-0.5 text-xs font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-base font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded-lg"
+                  aria-label="Thu nhỏ khối lệnh"
                   title="Thu nhỏ khối lệnh (-)"
                 >
                   -
@@ -2052,7 +2108,8 @@ export default function ScratchStudioEngine({
                       workspaceRef.current.zoomReset();
                     }
                   }}
-                  className="px-1.5 py-0.5 text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center px-1.5 text-[11px] font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded-lg"
+                  aria-label="Căn vừa màn hình 100%"
                   title="Căn vừa màn hình 100%"
                 >
                   100%

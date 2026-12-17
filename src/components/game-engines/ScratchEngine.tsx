@@ -111,13 +111,13 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
 
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center font-sans">
-      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 mb-4 text-center text-slate-700 font-bold text-xs md:text-sm w-full">
+      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 sm:p-4 mb-4 text-center text-slate-700 font-bold text-xs md:text-sm w-full break-words">
         🤖 {question.prompt || "Lập trình các bước di chuyển đưa Khỉ con đến Ngôi Sao!"}
       </div>
 
       {/* Grid 4x4 */}
-      <div className="w-full bg-slate-900 border-2 border-slate-800 rounded-2xl p-4 mb-4 flex flex-col items-center shadow-md">
-        <div className="grid grid-cols-4 gap-2 bg-slate-950 p-3 rounded-xl border border-slate-800">
+      <div className="w-full bg-slate-900 border-2 border-slate-800 rounded-2xl p-2.5 sm:p-4 mb-4 flex flex-col items-center shadow-md">
+        <div className="w-full max-w-[280px] mx-auto grid grid-cols-4 gap-1.5 sm:gap-2 bg-slate-950 p-2 sm:p-3 rounded-xl border border-slate-800">
           {Array.from({ length: 16 }).map((_, index) => {
             const r = Math.floor(index / 4);
             const c = index % 4;
@@ -127,7 +127,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
             return (
               <div
                 key={index}
-                className={`w-12 h-12 md:w-14 md:h-14 rounded-xl flex items-center justify-center text-2xl relative border transition-all ${
+                className={`w-full aspect-square min-w-0 rounded-xl flex items-center justify-center text-xl sm:text-2xl relative border transition-all ${
                   hasCat && hasStar
                     ? "border-yellow-400 bg-yellow-950/40"
                     : hasCat
@@ -139,7 +139,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
               >
                 {hasCat && <span className="animate-bounce select-none" title="Chú Khỉ Thông Thái">🐒</span>}
                 {!hasCat && hasStar && <span className="animate-pulse select-none">⭐</span>}
-                {!hasCat && !hasStar && <span className="text-[10px] text-slate-700 font-mono select-none">{r},{c}</span>}
+                {!hasCat && !hasStar && <span className="text-[9px] sm:text-[10px] text-slate-700 font-mono select-none">{r},{c}</span>}
               </div>
             );
           })}
@@ -147,9 +147,9 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
       </div>
 
       {/* Program Sequence Tray */}
-      <div className="w-full bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-3 mb-4">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-wider">
+      <div className="w-full bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-2.5 sm:p-3 mb-4">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <span className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-wider min-w-0">
             Khối lệnh đã ghép ({sequence.length}/10) — Chạm để xoá:
           </span>
           {sequence.length > 0 && (
@@ -157,7 +157,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
               type="button"
               onClick={handleReset}
               disabled={isRunning}
-              className="text-xxs text-rose-500 hover:text-rose-600 font-bold flex items-center gap-1 cursor-pointer"
+              className="min-h-[44px] px-2 -my-2 shrink-0 text-xxs text-rose-500 hover:text-rose-600 font-bold flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" /> Làm lại
             </button>
@@ -179,7 +179,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
                   key={idx}
                   onClick={() => handleRemoveCommand(idx)}
                   disabled={isRunning}
-                  className={`${cmdInfo?.color || "bg-indigo-600"} text-white px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 shadow-sm hover:opacity-80 transition-opacity cursor-pointer`}
+                  className={`${cmdInfo?.color || "bg-indigo-600"} text-white px-2.5 py-1.5 min-h-[44px] rounded-lg text-xs font-bold flex items-center gap-1 shadow-sm hover:opacity-80 transition-opacity cursor-pointer`}
                   title="Chạm để xoá lệnh này"
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -193,7 +193,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
       </div>
 
       {/* Command Palette */}
-      <div className="flex flex-wrap items-center justify-center gap-2 mb-5 w-full">
+      <div className="flex flex-wrap items-center justify-center gap-2 mb-4 sm:mb-5 w-full">
         {COMMAND_OPTIONS.map((cmd) => {
           const Icon = cmd.icon;
           return (
@@ -202,7 +202,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
               key={cmd.id}
               disabled={isRunning || sequence.length >= 10 || solved}
               onClick={() => handleAddCommand(cmd.id)}
-              className="px-3.5 py-2.5 bg-white border-2 border-slate-200 hover:border-kids-purple hover:bg-purple-50 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-[44px] px-3 py-2 sm:px-3.5 sm:py-2.5 bg-white border-2 border-slate-200 hover:border-kids-purple hover:bg-purple-50 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Icon className="w-4 h-4 text-kids-purple" />
               <span>{cmd.label}</span>
@@ -216,7 +216,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
         type="button"
         disabled={isRunning || sequence.length === 0 || solved}
         onClick={handleRunSimulation}
-        className={`w-full py-3.5 px-6 rounded-2xl font-display text-sm font-bold text-white shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer ${
+        className={`w-full min-h-[52px] py-3 px-4 sm:px-6 rounded-2xl font-display text-sm font-bold text-white shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer ${
           isFailed
             ? "bg-rose-500 animate-shake"
             : solved

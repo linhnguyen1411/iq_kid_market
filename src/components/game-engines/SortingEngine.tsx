@@ -62,24 +62,24 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
 
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center">
-      <div className="bg-emerald-50/40 border-2 border-emerald-100 rounded-2xl p-5 mb-6 text-center text-slate-800 font-bold text-xs md:text-sm w-full">
+      <div className="bg-emerald-50/40 border-2 border-emerald-100 rounded-2xl p-4 sm:p-5 mb-4 sm:mb-6 text-center text-slate-800 font-bold text-xs md:text-sm w-full break-words">
         ⏳ {question.prompt || question.data?.instruction}
       </div>
 
-      <div className="w-full mb-6">
+      <div className="w-full mb-5 sm:mb-6">
         <p className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-wider mb-2">
           Thứ tự sắp xếp của bé (Chạm để hoàn tác):
         </p>
-        <div className="min-h-16 w-full bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-center gap-3">
+        <div className="min-h-16 w-full bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
           {sortingCurrentOrder.map((item, idx) => (
             <button
               type="button"
               key={idx}
               onClick={() => handleReturnItem(item)}
-              className="bg-indigo-600 hover:bg-rose-500 text-white px-4 py-2 min-h-[44px] rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors cursor-pointer"
+              className="bg-indigo-600 hover:bg-rose-500 text-white px-4 py-2 min-h-[44px] max-w-full rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors cursor-pointer break-words"
               title="Chạm để đưa thẻ này về khay"
             >
-              <span className="bg-indigo-500 text-white w-4 h-4 rounded-full text-xxs flex items-center justify-center">{idx + 1}</span>
+              <span className="bg-indigo-500 text-white w-4 h-4 rounded-full text-xxs flex items-center justify-center shrink-0">{idx + 1}</span>
               {item.label} ✕
             </button>
           ))}
@@ -90,12 +90,12 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
       </div>
 
       <p className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-wider mb-2">Các thẻ quy trình:</p>
-      <div className="grid grid-cols-2 gap-3 w-full">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 w-full">
         {sortingPool.map((item) => (
           <button
             key={item.id}
             onClick={() => handleItemSelect(item)}
-            className="p-3 min-h-[48px] flex items-center justify-center bg-white border-2 border-slate-200 hover:border-indigo-500 font-black rounded-xl text-xs text-slate-700 shadow-sm hover:-translate-y-0.5 transition-all text-center cursor-pointer"
+            className="p-3 min-h-[48px] min-w-0 flex items-center justify-center bg-white border-2 border-slate-200 hover:border-indigo-500 font-black rounded-xl text-xs text-slate-700 shadow-sm hover:-translate-y-0.5 transition-all text-center cursor-pointer break-words"
           >
             {item.label}
           </button>

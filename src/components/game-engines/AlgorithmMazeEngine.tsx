@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Mascot, PixelIcon, PixelBackground, PixelTile, BackgroundName, MascotPose } from '@ngochoinct/ui-builder/react';
 import { playSynthSound } from './soundUtils';
 import { CharacterSprite } from './CharacterSprite';
+import { PlayFullscreenButton } from '../play/PlayModeShell';
 
 export const MAZE_THEMES: {
   id: string;
@@ -200,6 +201,43 @@ export default function AlgorithmMazeEngine({
   const [isHitObstacle, setIsHitObstacle] = useState(false);
   const [showCoordinates, setShowCoordinates] = useState(false);
   const [isClaimingReward, setIsClaimingReward] = useState(false);
+  const [isLandscapeCompact, setIsLandscapeCompact] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.matchMedia('(orientation: landscape) and (max-height: 520px) and (max-width: 1023px)').matches;
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let mq: MediaQueryList;
+    try {
+      mq = window.matchMedia('(orientation: landscape) and (max-height: 520px) and (max-width: 1023px)');
+    } catch {
+      return;
+    }
+    const handler = (e: MediaQueryListEvent) => setIsLandscapeCompact(e.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handler);
+      return () => mq.removeEventListener('change', handler);
+    }
+    (mq as any).addListener?.(handler);
+    return () => {
+      (mq as any).removeListener?.(handler);
+    };
+  }, []);
+
+  const [toastVisible, setToastVisible] = useState(true);
+
+  useEffect(() => {
+    if (!message) return;
+    setToastVisible(true);
+    if (isRunning) return;
+    const timer = setTimeout(() => setToastVisible(false), 5000);
+    return () => clearTimeout(timer);
+  }, [message, isRunning, lesson.lesson_num, lesson.title]);
 
   // Cancellation guard for async loop
   const isCancelledRef = useRef(false);
@@ -413,29 +451,27 @@ export default function AlgorithmMazeEngine({
   };
 
   return (
-    <div className="flex flex-col text-left w-full font-sans max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:bg-slate-950 max-lg:h-[100dvh] max-lg:w-screen max-lg:overflow-hidden max-lg:p-1.5 max-lg:gap-1.5 lg:relative lg:h-auto lg:gap-3.5 lg:bg-white lg:rounded-3xl lg:p-5 lg:md:p-8 lg:shadow-xl lg:border lg:border-slate-200/80 lg:max-w-6xl lg:mx-auto">
+    <div className="flex flex-col text-left w-full font-sans max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:bg-slate-950 max-lg:h-[100dvh] max-lg:w-screen max-lg:overflow-hidden max-lg:pt-[max(0.375rem,env(safe-area-inset-top))] max-lg:pb-[max(0.375rem,env(safe-area-inset-bottom))] max-lg:pl-[max(0.375rem,env(safe-area-inset-left))] max-lg:pr-[max(0.375rem,env(safe-area-inset-right))] max-lg:gap-1.5 lg:relative lg:h-auto lg:gap-3.5 lg:bg-white lg:rounded-3xl lg:p-5 lg:md:p-8 lg:shadow-xl lg:border lg:border-slate-200/80 lg:max-w-6xl lg:mx-auto">
       
       {/* 1A. Mini Header Cố Định Cho Mobile & iPad (~42px, không cuộn) */}
-      <div className="max-lg:flex lg:hidden items-center justify-between gap-1.5 bg-slate-900/95 border border-slate-800 px-2.5 py-1.5 rounded-xl text-white shrink-0 shadow-md">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="max-lg:flex lg:hidden items-center justify-between gap-1.5 bg-slate-900/95 border border-slate-800 px-2 py-1.5 rounded-xl text-white shrink-0 shadow-md">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <button
             onClick={() => {
               isCancelledRef.current = true;
               onBack();
             }}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
+            aria-label="Quay lại"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
             title="Quay lại"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div className="min-w-0">
-            <span className="font-black text-xs text-slate-100 truncate block max-w-[120px] sm:max-w-[220px]">
+          <div className="min-w-0 flex-1">
+            <span className="font-black text-xs text-slate-100 truncate block">
               Bài {lesson.lesson_num}: {lesson.title}
             </span>
           </div>
-          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-400 text-black shrink-0">
-            +{lesson.xp_reward || 100} XP
-          </span>
         </div>
 
         {/* Nút hành động trực tiếp trên Mobile Header */}
@@ -446,14 +482,14 @@ export default function AlgorithmMazeEngine({
                 type="button"
                 onClick={runSimulation}
                 disabled={isRunning || blocksWorkplace.length === 0}
-                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-black shadow-sm transition-all cursor-pointer ${
+                className={`min-h-[44px] flex items-center gap-1 px-2.5 sm:px-3 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer ${
                   isRunning
                     ? 'bg-emerald-400 opacity-85 animate-pulse text-black ring-2 ring-emerald-300'
                     : 'bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-black disabled:opacity-50'
                 }`}
                 title="Chạy thuật toán"
               >
-                <Flag className="w-3.5 h-3.5 fill-black text-black" />
+                <Flag className="w-3.5 h-3.5 fill-black text-black shrink-0" />
                 <span>{isRunning ? 'Chạy...' : 'Chạy'}</span>
               </button>
 
@@ -461,67 +497,58 @@ export default function AlgorithmMazeEngine({
                 type="button"
                 onClick={resetSimulation}
                 disabled={isRunning}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
+                aria-label="Đặt lại vị trí"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
                 title="Đặt lại vị trí"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-4 h-4" />
               </button>
-
-              {blocksWorkplace.length > 0 && !isRunning && (
-                <button
-                  type="button"
-                  onClick={clearBlocks}
-                  className="p-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/80 transition-colors cursor-pointer"
-                  title="Xóa hết kịch bản"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              )}
             </>
           ) : (
             <button
               type="button"
               onClick={handleClaimSuccessReward}
               disabled={isClaimingReward}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-black font-black text-xs rounded-xl shadow-lg cursor-pointer transition-all active:scale-95 animate-bounce disabled:opacity-80 disabled:cursor-wait"
+              className="min-h-[44px] flex items-center gap-1.5 px-2.5 sm:px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-[11px] sm:text-xs shadow-lg cursor-pointer transition-all active:scale-95 animate-bounce disabled:opacity-80 disabled:cursor-wait"
             >
-              <Award className="w-4 h-4 text-black" />
+              <Award className="w-4 h-4 text-black shrink-0" />
               <span>{isClaimingReward ? 'Đang Chuyển...' : 'Nhận Thưởng'}</span>
             </button>
           )}
+          <PlayFullscreenButton />
         </div>
       </div>
 
       {/* 1B. Top Header Bar Cho Desktop (>= 1024px) */}
-      <div className="hidden lg:flex flex-wrap justify-between items-center pb-4 mb-3 border-b border-slate-100 gap-4 shrink-0">
-        <div className="flex items-center gap-3">
+      <div className="hidden lg:flex flex-wrap justify-between items-center pb-4 mb-3 border-b border-slate-100 gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={() => {
               isCancelledRef.current = true;
               onBack();
             }}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5"
+            className="min-h-[44px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Trở Lại</span>
           </button>
-          <div>
+          <div className="min-w-0">
             <span className="text-[10px] font-black text-amber-700 uppercase tracking-wider flex items-center gap-1.5">
-              <BrainCircuit className="w-3.5 h-3.5" /> TƯ DUY THUẬT TOÁN & MÊ CUNG CHÚ KHỈ
+              <BrainCircuit className="w-3.5 h-3.5 shrink-0" /> TƯ DUY THUẬT TOÁN & MÊ CUNG CHÚ KHỈ
               <Mascot pose="banana" size={18} />
             </span>
-            <h3 className="text-lg md:text-xl font-black text-slate-800">
+            <h3 className="text-lg md:text-xl font-black text-slate-800 break-words">
               Bài {lesson.lesson_num}: {lesson.title}
             </h3>
           </div>
         </div>
 
         {/* Theme Avatar Selector & XP */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold text-slate-600 border border-slate-200">
             <button
               onClick={() => setSpriteTheme('monkey')}
-              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+              className={`min-h-[44px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'monkey'
                   ? 'bg-amber-400 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
@@ -533,7 +560,7 @@ export default function AlgorithmMazeEngine({
             </button>
             <button
               onClick={() => setSpriteTheme('cat')}
-              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+              className={`min-h-[44px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'cat'
                   ? 'bg-amber-400 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
@@ -545,7 +572,7 @@ export default function AlgorithmMazeEngine({
             </button>
             <button
               onClick={() => setSpriteTheme('robot')}
-              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+              className={`min-h-[44px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'robot'
                   ? 'bg-sky-300 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
@@ -557,7 +584,7 @@ export default function AlgorithmMazeEngine({
             </button>
             <button
               onClick={() => setSpriteTheme('spaceship')}
-              className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+              className={`min-h-[44px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'spaceship'
                   ? 'bg-rose-300 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
@@ -569,10 +596,11 @@ export default function AlgorithmMazeEngine({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-amber-400 border border-amber-500 text-black px-3 py-1.5 rounded-xl text-xs font-black shadow-2xs">
+          <div className="flex items-center gap-1.5 min-h-[44px] bg-amber-400 border border-amber-500 text-black px-3 py-1.5 rounded-xl text-xs font-black shadow-2xs">
             <Sparkles className="w-4 h-4 text-black" />
             <span>+{lesson.xp_reward || 100} XP</span>
           </div>
+          <PlayFullscreenButton />
         </div>
       </div>
 
@@ -591,8 +619,8 @@ export default function AlgorithmMazeEngine({
       </div>
 
       {/* Floating Toast trên Mobile/iPad */}
-      {message && (
-        <div className={`max-lg:fixed max-lg:top-12 max-lg:left-1/2 max-lg:-translate-x-1/2 max-lg:z-50 max-lg:px-3 max-lg:py-1.5 max-lg:rounded-xl max-lg:text-xs max-lg:font-black max-lg:shadow-xl max-lg:max-w-[90vw] max-lg:flex max-lg:items-center max-lg:gap-2 ${
+      {message && toastVisible && (
+        <div className={`max-lg:pointer-events-none max-lg:fixed max-lg:top-[max(4rem,calc(env(safe-area-inset-top)+3.5rem))] max-lg:left-1/2 max-lg:-translate-x-1/2 max-lg:z-50 max-lg:px-3 max-lg:py-1.5 max-lg:rounded-xl max-lg:text-xs max-lg:font-black max-lg:shadow-xl max-lg:max-w-[90vw] max-lg:flex max-lg:items-center max-lg:gap-2 ${
           success
             ? 'max-lg:bg-emerald-400 max-lg:text-black max-lg:border-2 max-lg:border-emerald-500'
             : isHitObstacle
@@ -605,22 +633,37 @@ export default function AlgorithmMazeEngine({
       )}
 
       {/* 2. Main Workspace: Cố định 2 phần Trên-Dưới trên Mobile/iPad */}
-      <div className="flex-1 min-h-0 w-full flex flex-col max-lg:overflow-hidden max-lg:gap-1.5 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start">
+      <div
+        className={
+          isLandscapeCompact
+            ? 'flex-1 min-h-0 w-full grid grid-cols-12 gap-2 overflow-hidden items-stretch'
+            : 'flex-1 min-h-0 w-full flex flex-col max-lg:overflow-hidden max-lg:gap-1.5 lg:grid lg:grid-cols-12 lg:gap-5 lg:items-start'
+        }
+      >
         
         {/* === PHẦN 1: SÂN KHẤU MÊ CUNG 2D (Cố định ở NỬA TRÊN trên Mobile/iPad, Cột 3 trên Desktop) === */}
-        <div className="order-1 lg:order-3 lg:col-span-4 bg-slate-900 rounded-2xl lg:rounded-3xl p-1.5 lg:p-5 border-2 lg:border-4 border-slate-800 text-white flex flex-col items-center shrink-0 w-full max-lg:max-w-[340px] max-lg:sm:max-w-[400px] max-lg:mx-auto">
+        <div
+          className={
+            isLandscapeCompact
+              ? 'col-span-5 bg-slate-900 rounded-2xl p-1.5 border-2 border-slate-800 text-white flex flex-col items-center min-w-0 min-h-0 h-full overflow-y-auto no-scrollbar'
+              : 'order-1 lg:order-3 lg:col-span-4 bg-slate-900 rounded-2xl lg:rounded-3xl p-1.5 lg:p-5 border-2 lg:border-4 border-slate-800 text-white flex flex-col items-center shrink-0 w-full max-lg:max-w-[340px] max-lg:sm:max-w-[400px] max-lg:mx-auto'
+          }
+        >
           {/* Top toolbar of Stage */}
-          <div className="w-full flex items-center justify-between mb-1 px-1">
-            <div className="text-[10px] font-mono font-black uppercase tracking-wider text-white flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5 text-amber-400" />
-              <span>SÂN KHẤU MÊ CUNG ({GRID_SIZE}x{GRID_SIZE})</span>
+          <div className="w-full flex flex-wrap items-center justify-between gap-1 mb-1 px-1">
+            <div className="text-[10px] font-mono font-black uppercase tracking-wider text-white flex items-center gap-1.5 min-w-0">
+              <Compass className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span className="truncate">SÂN KHẤU MÊ CUNG ({GRID_SIZE}x{GRID_SIZE})</span>
+              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-400 text-black shrink-0">
+                +{lesson.xp_reward || 100} XP
+              </span>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowCoordinates(!showCoordinates)}
-                className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 border ${
+                className={`min-h-[44px] px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 border ${
                   showCoordinates
                     ? 'bg-sky-300 text-black border-sky-400 shadow-xs'
                     : 'bg-slate-800 text-slate-200 border-slate-700 hover:text-white'
@@ -640,7 +683,7 @@ export default function AlgorithmMazeEngine({
                 key={theme.id}
                 type="button"
                 onClick={() => setMazeThemeBg(theme.bg)}
-                className={`flex-1 px-1.5 py-0.5 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                className={`flex-1 min-w-0 min-h-[44px] px-1.5 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   mazeThemeBg === theme.bg
                     ? 'bg-amber-400 text-black shadow-sm'
                     : 'text-slate-200 hover:text-white hover:bg-slate-800 bg-slate-900/60'
@@ -657,13 +700,19 @@ export default function AlgorithmMazeEngine({
                     style={{ imageRendering: 'pixelated' }}
                   />
                 )}
-                <span>{theme.name}</span>
+                <span className="truncate">{theme.name}</span>
               </button>
             ))}
           </div>
 
           {/* Grid Stage: Cố định tỷ lệ vuông không bẹp hay tràn màn hình */}
-          <div className="relative w-full aspect-square max-h-[33vh] max-lg:h-[33vh] max-w-[320px] sm:max-w-[380px] rounded-xl overflow-hidden border-2 border-indigo-500/40 shadow-xl p-2 select-none bg-slate-950/20 mx-auto">
+          <div
+            className={`relative w-full aspect-square rounded-xl overflow-hidden border-2 border-indigo-500/40 shadow-xl p-2 select-none bg-slate-950/20 mx-auto ${
+              isLandscapeCompact
+                ? 'max-w-[min(280px,calc(100dvh-200px))]'
+                : 'max-w-[min(320px,32vh)] sm:max-w-[min(380px,32vh)]'
+            }`}
+          >
             {/* Background Pixel Art */}
             <div className="absolute inset-0 pointer-events-none z-0">
               <PixelBackground
@@ -834,7 +883,13 @@ export default function AlgorithmMazeEngine({
         </div>
 
         {/* === PHẦN 2: KHU VỰC LẬP TRÌNH (Cố định ở NỬA DƯỚI trên Mobile/iPad, 2 Cột Trái trên Desktop) === */}
-        <div className="order-2 flex-1 min-h-0 w-full max-lg:grid max-lg:grid-cols-2 max-lg:gap-1.5 lg:contents">
+        <div
+          className={
+            isLandscapeCompact
+              ? 'col-span-7 h-full min-h-0 min-w-0 w-full grid grid-cols-2 gap-2 overflow-hidden'
+              : 'order-2 flex-1 min-h-0 w-full max-lg:grid max-lg:grid-cols-2 max-lg:gap-1.5 lg:contents'
+          }
+        >
           
           {/* CỘT 1: KHO LỆNH THUẬT TOÁN */}
           <div className="lg:col-span-4 lg:order-1 bg-slate-900 max-lg:border max-lg:border-slate-800 lg:bg-slate-50 rounded-2xl p-2 lg:p-4 border-slate-200/80 flex flex-col h-full overflow-hidden">
@@ -850,7 +905,7 @@ export default function AlgorithmMazeEngine({
                   type="button"
                   onClick={() => addBlock(tool.code)}
                   disabled={isRunning || success}
-                  className={`w-full text-left p-2 sm:p-2.5 rounded-xl border font-black text-xs flex items-center justify-between shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${tool.color}`}
+                  className={`w-full min-h-[44px] text-left p-2 sm:p-2.5 rounded-xl border font-black text-xs flex items-center justify-between gap-1 shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${tool.color}`}
                 >
                   <div className="min-w-0">
                     <span className="block text-xs font-black text-black truncate">{tool.label}</span>
@@ -865,14 +920,14 @@ export default function AlgorithmMazeEngine({
           {/* CỘT 2: KỊCH BẢN THUẬT TOÁN */}
           <div className="lg:col-span-4 lg:order-2 bg-slate-900 max-lg:border max-lg:border-slate-800 lg:bg-purple-50/40 rounded-2xl p-2 lg:p-4 lg:border-2 lg:border-dashed lg:border-purple-200 flex flex-col h-full overflow-hidden justify-between">
             <div className="flex-1 min-h-0 flex flex-col">
-              <div className="flex justify-between items-center mb-2 pb-1.5 border-b border-slate-800 lg:border-purple-100 shrink-0">
-                <h4 className="text-xs font-black text-amber-300 lg:text-purple-950 uppercase tracking-wider truncate">
+              <div className="flex justify-between items-center gap-1 mb-2 pb-1.5 border-b border-slate-800 lg:border-purple-100 shrink-0">
+                <h4 className="text-xs font-black text-amber-300 lg:text-purple-950 uppercase tracking-wider truncate min-w-0">
                   📑 KỊCH BẢN ({blocksWorkplace.length}/10)
                 </h4>
                 {blocksWorkplace.length > 0 && !isRunning && (
                   <button
                     onClick={clearBlocks}
-                    className="text-xs text-rose-300 hover:text-rose-200 lg:text-rose-600 font-black flex items-center gap-1 cursor-pointer shrink-0"
+                    className="min-w-[44px] min-h-[44px] -my-2 flex items-center justify-center gap-1 text-xs text-rose-300 hover:text-rose-200 lg:text-rose-600 font-black cursor-pointer shrink-0"
                     title="Xóa hết kịch bản"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -894,22 +949,23 @@ export default function AlgorithmMazeEngine({
                     return (
                       <div
                         key={idx}
-                        className={`p-2 rounded-xl text-xs font-black flex items-center justify-between shadow-xs transition-all ${
+                        className={`p-1.5 pl-2 min-h-[44px] rounded-xl text-xs font-black flex items-center justify-between gap-1 shadow-xs transition-all ${
                           isStepping
                             ? 'ring-3 ring-amber-400 scale-102 bg-amber-400 text-black shadow-md'
                             : resolved?.color || 'bg-amber-300 text-black border border-amber-400'
                         }`}
                       >
-                        <span className="truncate text-black font-black">
+                        <span className="truncate text-black font-black min-w-0">
                           {idx + 1}. {resolved?.label || code}
                         </span>
                         {!isRunning && (
                           <button
                             onClick={() => removeBlock(idx)}
-                            className="text-black hover:text-rose-700 p-0.5 cursor-pointer shrink-0"
+                            aria-label="Xóa bước này"
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-black hover:text-rose-700 cursor-pointer shrink-0"
                             title="Xóa bước này"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-4 h-4" />
                           </button>
                         )}
                       </div>
@@ -927,7 +983,7 @@ export default function AlgorithmMazeEngine({
                     type="button"
                     onClick={runSimulation}
                     disabled={isRunning || blocksWorkplace.length === 0}
-                    className="flex-1 py-2.5 bg-gradient-to-r from-emerald-400 to-green-400 hover:from-emerald-300 hover:to-green-300 text-black font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
+                    className="flex-1 min-h-[44px] py-2.5 bg-gradient-to-r from-emerald-400 to-green-400 hover:from-emerald-300 hover:to-green-300 text-black font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
                   >
                     <Flag className="w-4 h-4 fill-black text-black" />
                     <span>{isRunning ? 'Đang Chạy...' : 'CHẠY THUẬT TOÁN'}</span>
@@ -936,7 +992,7 @@ export default function AlgorithmMazeEngine({
                     type="button"
                     onClick={resetSimulation}
                     disabled={isRunning}
-                    className="py-2.5 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center cursor-pointer transition-colors"
+                    className="min-w-[44px] min-h-[44px] py-2.5 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center cursor-pointer transition-colors"
                     title="Đặt lại vị trí ban đầu"
                   >
                     <RotateCcw className="w-4 h-4" />

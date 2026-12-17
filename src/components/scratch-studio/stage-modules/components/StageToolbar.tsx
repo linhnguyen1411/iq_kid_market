@@ -63,41 +63,42 @@ export default function StageToolbar({
   if (compact) {
     return (
       <>
-        <div className="flex items-center justify-between gap-1.5 mb-1.5 px-0.5 w-full shrink-0">
+        <div className="flex items-center justify-between gap-1 mb-1.5 px-0.5 w-full shrink-0">
           {/* Nút Chọn Sân Khấu Mini */}
           <button
             onClick={() => setIsBackdropModalOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-[11px] shadow-sm transition-all border border-amber-500/40 shrink-0 cursor-pointer active:scale-95"
+            className="flex items-center gap-1 min-h-[44px] min-w-0 flex-1 px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-[11px] shadow-sm transition-all border border-amber-500/40 cursor-pointer active:scale-95"
             title="Đổi sân khấu & phông nền"
           >
-            <ImageIcon className="w-3 h-3 text-black stroke-[2.5]" />
-            <span>Sân Khấu:</span>
-            <span className="font-black text-black max-w-[90px] sm:max-w-[130px] truncate">
+            <ImageIcon className="w-4 h-4 text-black stroke-[2.5] shrink-0" />
+            <span className="hidden min-[360px]:inline shrink-0">Sân Khấu:</span>
+            <span className="font-black text-black truncate min-w-0">
               {currentStageName || activePreset.name}
             </span>
           </button>
 
           {/* Cụm công cụ Sân khấu Mini */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             {onMapModeChange && (
               <button
                 onClick={() => onMapModeChange(mapMode === 'natural' ? 'backdrop' : 'natural')}
-                className={`px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 ${
+                className={`min-h-[44px] min-w-[44px] px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0 ${
                   mapMode === 'natural'
                     ? 'bg-amber-400 hover:bg-amber-300 text-black'
                     : 'bg-sky-300 hover:bg-sky-200 text-black'
                 }`}
+                aria-label={mapMode === 'natural' ? 'Chuyển sang Phông nền' : 'Chuyển sang Bản đồ 2D'}
                 title="Chuyển Bản đồ 2D / Phông nền"
               >
                 {mapMode === 'natural' ? (
                   <>
-                    <PixelIcon name="obj-flower-02" category="obstacles" size={12} />
-                    <span>Bản Đồ</span>
+                    <PixelIcon name="obj-flower-02" category="obstacles" size={14} />
+                    <span className="hidden min-[380px]:inline">Bản Đồ</span>
                   </>
                 ) : (
                   <>
-                    <ImageIcon className="w-3 h-3 text-black" />
-                    <span>Phông Nền</span>
+                    <ImageIcon className="w-4 h-4 text-black" />
+                    <span className="hidden min-[380px]:inline">Phông Nền</span>
                   </>
                 )}
               </button>
@@ -107,9 +108,10 @@ export default function StageToolbar({
               <button
                 onClick={handleRandomMap}
                 title="Đổi bản đồ"
-                className="p-1 rounded-lg text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-black cursor-pointer active:scale-95"
+                aria-label="Đổi bản đồ ngẫu nhiên"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center p-1 rounded-lg text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-black cursor-pointer active:scale-95 shrink-0"
               >
-                <Shuffle className="w-3 h-3 text-black stroke-[2.5]" />
+                <Shuffle className="w-4 h-4 text-black stroke-[2.5]" />
               </button>
             )}
 
@@ -117,12 +119,13 @@ export default function StageToolbar({
               <button
                 onClick={onToggleGrid}
                 title="Bật/tắt lưới tọa độ"
-                className={`px-1.5 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 ${
+                aria-label="Bật hoặc tắt lưới tọa độ"
+                className={`min-h-[44px] min-w-[44px] px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0 ${
                   showGrid ? 'bg-sky-300 text-black' : 'bg-slate-800 text-slate-200 hover:text-white'
                 }`}
               >
-                <Grid className="w-3 h-3 text-current" />
-                <span>Lưới</span>
+                <Grid className="w-4 h-4 text-current" />
+                <span className="hidden min-[380px]:inline">Lưới</span>
               </button>
             )}
           </div>

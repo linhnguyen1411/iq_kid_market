@@ -37,17 +37,17 @@ export default function CodingEngine({ question, onComplete }: GameEngineProps) 
 
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center">
-      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-4 mb-4 text-center text-slate-700 font-bold text-xs md:text-sm w-full">
+      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 sm:p-4 mb-4 text-center text-slate-700 font-bold text-xs md:text-sm w-full break-words">
         💻 {question.prompt || question.data?.challenge}
       </div>
 
-      <div className="w-full bg-slate-900 text-slate-200 rounded-2xl p-4 font-mono text-xs mb-6 border border-slate-800 shadow-md text-left overflow-x-auto">
+      <div className="w-full bg-slate-900 text-slate-200 rounded-2xl p-3 sm:p-4 font-mono text-xs mb-4 sm:mb-6 border border-slate-800 shadow-md text-left overflow-x-auto max-w-full">
         <span className="text-slate-500 uppercase tracking-widest text-[9px] font-bold block mb-1">Mã Lập Trình Sai (Bugged):</span>
         <pre className="whitespace-pre">{question.data?.code_block}</pre>
       </div>
 
       <p className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-widest mb-3 text-center">Phương án sửa lỗi chính xác:</p>
-      <div className="grid grid-cols-1 gap-3 w-full">
+      <div className="grid grid-cols-1 gap-2.5 sm:gap-3 w-full">
         {(question.data?.options || []).map((choice: string) => {
           const isSelected = selectedCodingChoice === choice;
           const isWrong = isCodingFailed && isSelected;
@@ -56,7 +56,7 @@ export default function CodingEngine({ question, onComplete }: GameEngineProps) 
             <button
               key={choice}
               onClick={() => handleChoice(choice)}
-              className={`p-3.5 text-left font-mono text-xs font-bold rounded-xl border-2 transition-all transform active:scale-95 ${
+              className={`p-3.5 min-h-[48px] min-w-0 text-left font-mono text-xs font-bold rounded-xl border-2 transition-all transform active:scale-95 whitespace-pre-wrap break-words ${
                 isSelected && solved
                 ? "bg-emerald-950 border-emerald-500 text-emerald-300 ring-2 ring-emerald-500/30"
                 : isWrong

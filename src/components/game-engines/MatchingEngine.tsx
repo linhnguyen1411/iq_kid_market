@@ -206,20 +206,20 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
   const totalCount = totalPairs;
 
   return (
-    <div id="matching_board" className="w-full flex flex-col gap-5 max-w-2xl mx-auto select-none">
+    <div id="matching_board" className="w-full flex flex-col gap-4 sm:gap-5 max-w-2xl mx-auto select-none min-w-0">
       {/* Thanh trạng thái tiến độ */}
-      <div className="flex items-center justify-between px-2 text-xs font-bold text-slate-600">
-        <span className="flex items-center gap-1.5 text-indigo-600">
-          <Sparkles className="w-4 h-4 text-amber-500" />
-          <span>Chạm vào 1 ô ở Cột A và 1 ô ở Cột B để nối cặp:</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-2 text-[11px] sm:text-xs font-bold text-slate-600">
+        <span className="flex items-start sm:items-center gap-1.5 text-indigo-600 min-w-0">
+          <Sparkles className="w-4 h-4 text-amber-500 shrink-0 mt-0.5 sm:mt-0" />
+          <span className="min-w-0">Chạm vào 1 ô ở Cột A và 1 ô ở Cột B để nối cặp:</span>
         </span>
-        <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full font-mono">
+        <span className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full font-mono shrink-0">
           {completedCount} / {totalCount} cặp
         </span>
       </div>
 
       {/* Bảng ghép cặp 2 cột */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-6">
+      <div className="grid grid-cols-2 gap-2 sm:gap-6">
         {/* CỘT A */}
         <div className="flex flex-col gap-2.5 sm:gap-3">
           <div className="text-center text-[11px] sm:text-xs font-black text-slate-500 uppercase tracking-wider py-1 bg-slate-100 rounded-xl">
@@ -238,7 +238,7 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
                 whileTap={{ scale: isMatched ? 1 : 0.96 }}
                 onClick={() => handleLeftClick(leftCard)}
                 disabled={isMatched}
-                className={`p-3 sm:p-4 min-h-[50px] text-xs sm:text-sm font-black rounded-2xl border-2 transition-all duration-150 text-left flex items-center justify-between shadow-xs cursor-pointer ${
+                className={`p-2.5 sm:p-4 min-h-[50px] min-w-0 text-xs sm:text-sm font-black rounded-2xl border-2 transition-all duration-150 text-left flex items-center justify-between shadow-xs cursor-pointer ${
                   isMatched
                     ? 'bg-emerald-50 border-emerald-400 text-emerald-800 opacity-90 cursor-default shadow-none'
                     : isWrong
@@ -248,7 +248,7 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
                     : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-800 hover:shadow-sm'
                 }`}
               >
-                <span className="line-clamp-2">{leftCard.text}</span>
+                <span className="line-clamp-2 min-w-0 break-words">{leftCard.text}</span>
                 {isMatched ? (
                   <Check className="w-4 h-4 text-emerald-600 stroke-[3] shrink-0 ml-1.5" />
                 ) : isSelected ? (
@@ -277,7 +277,7 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
                 whileTap={{ scale: isMatched ? 1 : 0.96 }}
                 onClick={() => handleRightClick(rightCard)}
                 disabled={isMatched}
-                className={`p-3 sm:p-4 min-h-[50px] text-xs sm:text-sm font-black rounded-2xl border-2 transition-all duration-150 text-left flex items-center justify-between shadow-xs cursor-pointer ${
+                className={`p-2.5 sm:p-4 min-h-[50px] min-w-0 text-xs sm:text-sm font-black rounded-2xl border-2 transition-all duration-150 text-left flex items-center justify-between shadow-xs cursor-pointer ${
                   isMatched
                     ? 'bg-emerald-50 border-emerald-400 text-emerald-800 opacity-90 cursor-default shadow-none'
                     : isWrong
@@ -287,7 +287,7 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
                     : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-800 hover:shadow-sm'
                 }`}
               >
-                <span className="line-clamp-2">{rightCard.text}</span>
+                <span className="line-clamp-2 min-w-0 break-words">{rightCard.text}</span>
                 {isMatched ? (
                   <Check className="w-4 h-4 text-emerald-600 stroke-[3] shrink-0 ml-1.5" />
                 ) : isSelected ? (

@@ -69,28 +69,28 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
       : 'Điền kết quả = ?');
 
   return (
-    <div className="flex flex-col items-center gap-5 w-full max-w-lg mx-auto text-left">
+    <div className="flex flex-col items-center gap-4 sm:gap-5 w-full max-w-lg mx-auto text-left">
       {/* Phép tính lớn trực quan */}
-      <div className="bg-gradient-to-br from-blue-50 via-indigo-50 to-pink-50 border-2 border-indigo-200/80 rounded-3xl p-6 w-full text-center shadow-xs relative overflow-hidden">
+      <div className="bg-gradient-to-br from-blue-50 via-indigo-50 to-pink-50 border-2 border-indigo-200/80 rounded-3xl p-3 sm:p-6 w-full text-center shadow-xs relative overflow-hidden">
         {/* Decorative sparkle */}
         <div className="absolute top-2 right-3 text-indigo-400 opacity-60">
           <Sparkles className="w-5 h-5" />
         </div>
 
         {/* Prompt Header */}
-        <p className="text-xs font-bold text-slate-500 mb-2">
+        <p className="text-xs font-bold text-slate-500 mb-2 break-words">
           {question.prompt || 'Em hãy tính và điền kết quả chính xác:'}
         </p>
 
         {/* Math Expression */}
-        <h2 className="text-3xl md:text-4xl font-black font-mono text-indigo-950 tracking-wider mb-4">
+        <h2 className="text-2xl sm:text-3xl md:text-4xl font-black font-mono text-indigo-950 tracking-normal sm:tracking-wider mb-4 break-words">
           {expressionDisplay}
         </h2>
 
         {/* Visual Item Demonstration if available */}
         {data.visual_items && (
-          <div className="flex items-center justify-center gap-3 py-2 px-3 bg-white/70 backdrop-blur-xs rounded-2xl border border-indigo-100 mb-4 max-w-xs mx-auto text-xs font-bold">
-            <div className="flex flex-wrap items-center justify-center gap-0.5 max-w-[90px]">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 py-2 px-2 sm:px-3 bg-white/70 backdrop-blur-xs rounded-2xl border border-indigo-100 mb-4 max-w-full sm:max-w-xs mx-auto text-xs font-bold">
+            <div className="flex flex-wrap items-center justify-center gap-0.5 max-w-[80px] sm:max-w-[90px]">
               {Array.from({ length: Math.min(15, data.visual_items.count_left || 0) }).map((_, i) => (
                 <span key={i} className="text-base">{data.visual_items.emoji || '🍎'}</span>
               ))}
@@ -98,7 +98,7 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
             <span className="text-sm font-black text-indigo-600 font-mono">
               {data.visual_items.operator || '+'}
             </span>
-            <div className="flex flex-wrap items-center justify-center gap-0.5 max-w-[90px]">
+            <div className="flex flex-wrap items-center justify-center gap-0.5 max-w-[80px] sm:max-w-[90px]">
               {Array.from({ length: Math.min(15, data.visual_items.count_right || 0) }).map((_, i) => (
                 <span key={i} className="text-base">{data.visual_items.emoji || '🍎'}</span>
               ))}
@@ -130,13 +130,13 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
                 setShowHint(true);
                 playSynthSound('click');
               }}
-              className="text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1.5 mx-auto bg-indigo-50 px-3.5 py-1.5 rounded-full border border-indigo-200/60 cursor-pointer transition-colors"
+              className="min-h-[44px] text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1.5 mx-auto bg-indigo-50 px-4 py-2 rounded-full border border-indigo-200/60 cursor-pointer transition-colors"
             >
-              <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+              <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>Gợi ý cách giải 💡</span>
             </button>
           ) : (
-            <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-900 text-xs font-medium text-center animate-in fade-in">
+            <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-900 text-xs font-medium text-center animate-in fade-in break-words">
               💡 <strong>Gợi ý:</strong> {data.hint}
             </div>
           )}
@@ -144,7 +144,7 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
       )}
 
       {/* Bàn Phím Số Ảo Smart Numpad (0-9 + Backspace + OK) */}
-      <div className="grid grid-cols-3 gap-2.5 w-full max-w-xs mx-auto">
+      <div className="grid grid-cols-3 gap-2 sm:gap-2.5 w-full max-w-xs mx-auto">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
           <button
             key={num}

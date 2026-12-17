@@ -39,26 +39,32 @@ export default function ObservationEngine({ question, onComplete }: GameEnginePr
     onComplete(question.points, { row: r, col: c, cell: cellText, answer: cellText });
   };
 
+  const gridData: string[][] = question.data?.grid || [];
+  const maxCols = gridData.reduce((max, row) => Math.max(max, row.length), 0) || 1;
+
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center">
-      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-5 mb-6 text-center text-slate-700 font-bold text-sm w-full">
+      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 sm:p-5 mb-4 sm:mb-6 text-center text-slate-700 font-bold text-xs sm:text-sm w-full break-words">
         👀 {question.prompt}
       </div>
 
-      <div className="bg-white border-2 border-slate-100 shadow rounded-2xl p-5 w-auto flex flex-col gap-2.5 justify-center items-center">
-        {(question.data?.grid || []).map((row: string[], rIdx: number) => (
-          <div key={rIdx} className="flex gap-2.5">
-            {row.map((cell: string, cIdx: number) => (
+      <div className="bg-white border-2 border-slate-100 shadow rounded-2xl p-2 sm:p-5 w-full max-w-full overflow-x-auto no-scrollbar flex flex-col gap-2 sm:gap-2.5 justify-center items-center">
+        <div
+          className="grid gap-2 sm:gap-2.5 w-full max-w-md mx-auto"
+          style={{ gridTemplateColumns: `repeat(${maxCols}, minmax(44px, 1fr))` }}
+        >
+          {gridData.flatMap((row: string[], rIdx: number) =>
+            row.map((cell: string, cIdx: number) => (
               <button
-                key={cIdx}
+                key={`${rIdx}-${cIdx}`}
                 onClick={() => handleTap(cell, rIdx, cIdx)}
-                className={`w-12 h-12 md:w-14 md:h-14 bg-gradient-to-br from-slate-50 to-slate-100 hover:from-slate-100 hover:to-slate-200 rounded-xl text-2xl flex items-center justify-center border-2 border-slate-200 shadow-sm transition-all duration-100 active:scale-90`}
+                className="w-full aspect-square min-w-0 min-h-[44px] bg-gradient-to-br from-slate-50 to-slate-100 hover:from-slate-100 hover:to-slate-200 rounded-xl text-xl sm:text-2xl flex items-center justify-center border-2 border-slate-200 shadow-sm transition-all duration-100 active:scale-90 cursor-pointer"
               >
                 {cell}
               </button>
-            ))}
-          </div>
-        ))}
+            ))
+          )}
+        </div>
       </div>
     </div>
   );

@@ -94,14 +94,14 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
 
   return (
     <div className="w-full flex flex-col items-center">
-      <div className="flex justify-between items-center w-full max-w-sm mb-4 px-2 text-xs font-mono text-slate-500 font-bold">
+      <div className="flex flex-wrap justify-between items-center gap-2 w-full max-w-sm mb-4 px-2 text-xs font-mono text-slate-500 font-bold">
         <span>Chủ Đề: {question.data?.theme === 'con_vat' ? "Sở Thú 🦁" : question.data?.theme === 'trai_cay' ? "Trái Cây 🍎" : "Trường Học 🎒"}</span>
         <span>Lượt lật: {flipsCount}</span>
       </div>
 
       <div
         id="memory_grid"
-        className={`grid gap-3.5 max-w-md w-full p-2 bg-slate-50 rounded-2xl border border-slate-100 justify-center ${
+        className={`grid gap-2 sm:gap-3.5 max-w-[340px] sm:max-w-md w-full p-2 bg-slate-50 rounded-2xl border border-slate-100 justify-center ${
           memCards.length <= 4
           ? "grid-cols-2"
           : memCards.length <= 8
@@ -119,7 +119,7 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
               whileHover={{ scale: visible ? 1 : 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => handleCardClick(idx)}
-              className={`w-[72px] h-[72px] md:w-20 md:h-20 rounded-2xl flex items-center justify-center font-display text-2xl md:text-3xl font-bold transition-all duration-300 shadow ${
+              className={`w-full aspect-square min-w-0 min-h-[48px] rounded-2xl flex items-center justify-center font-display text-xl sm:text-2xl md:text-3xl font-bold transition-all duration-300 shadow ${
                 card.isMatched
                 ? "bg-emerald-50 border-3 border-emerald-300 text-emerald-700 pointer-events-none opacity-80"
                 : card.isFlipped

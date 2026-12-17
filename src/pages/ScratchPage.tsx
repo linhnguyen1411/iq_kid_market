@@ -11,6 +11,7 @@ import { Mascot, PixelIcon, PixelBackground } from '@ngochoinct/ui-builder/react
 import UnifiedExerciseRenderer from '../components/exercise-engine/UnifiedExerciseRenderer';
 import ScratchStudioEngine from '../components/scratch-studio/ScratchStudioEngine';
 import ScratchAnalyticsWidget from '../components/scratch-studio/ScratchAnalyticsWidget';
+import { PlayModeShell, PlayFullscreenButton } from '../components/play/PlayModeShell';
 import MazeLevelCreatorModal from '../components/game-engines/MazeLevelCreatorModal';
 import { playSynthSound } from '../components/game-engines/soundUtils';
 import { useAuth } from '../context/AuthContext';
@@ -105,7 +106,7 @@ export const ScratchPage: React.FC = () => {
       <button
         type="button"
         onClick={handleDismissHint}
-        className="px-2.5 py-1 bg-white/20 hover:bg-white/30 active:bg-white/40 rounded-xl text-[11px] font-black tracking-wide shrink-0 transition-colors cursor-pointer"
+        className="min-w-[44px] min-h-[44px] -my-1 px-2.5 flex items-center justify-center bg-white/20 hover:bg-white/30 active:bg-white/40 rounded-xl text-[11px] font-black tracking-wide shrink-0 transition-colors cursor-pointer"
         aria-label="Ẩn thông báo xoay ngang"
       >
         Ẩn
@@ -438,51 +439,57 @@ export const ScratchPage: React.FC = () => {
   // Render Free Scratch Studio Sandbox or Project Editor
   if (isFreeStudioOpen) {
     return (
-      <div className="max-w-6xl mx-auto flex flex-col gap-6 text-left">
-        {portraitBannerNode}
-        <ScratchStudioEngine
-          isSandboxMode
-          initialProjectId={currentProjectId}
-          initialProjectData={initialProjectData}
-          onBack={() => {
-            setIsFreeStudioOpen(false);
-            setCurrentProjectId(null);
-            setInitialProjectData(null);
-            fetchUserProjects();
-          }}
-        />
-      </div>
+      <PlayModeShell className="bg-slate-950 lg:bg-slate-100">
+        <div className="flex-1 w-full flex flex-col gap-3 sm:gap-6 text-left min-h-0">
+          {portraitBannerNode}
+          <ScratchStudioEngine
+            isSandboxMode
+            initialProjectId={currentProjectId}
+            initialProjectData={initialProjectData}
+            onBack={() => {
+              setIsFreeStudioOpen(false);
+              setCurrentProjectId(null);
+              setInitialProjectData(null);
+              fetchUserProjects();
+            }}
+          />
+        </div>
+      </PlayModeShell>
     );
   }
 
   // Render Lesson Player
   if (selectedLesson && selectedCourse) {
     return (
-      <div className="max-w-6xl mx-auto flex flex-col gap-6 text-left max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:h-[100dvh] max-lg:w-screen max-lg:overflow-hidden max-lg:p-0 max-lg:gap-0 max-lg:bg-slate-950">
+      <PlayModeShell className="bg-slate-950 lg:bg-slate-100" contentClassName="gap-3 sm:gap-6">
+        <div className="flex-1 w-full flex flex-col gap-3 sm:gap-4 text-left min-w-0">
         {portraitBannerNode}
         {/* Top bar inside player - Chỉ hiện trên Desktop vì mobile đã có Mini Header cố định */}
-        <div className="hidden lg:flex items-center justify-between bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+        <div className="hidden lg:flex items-center justify-between gap-3 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
           <button
             onClick={() => {
               setSelectedLesson(null);
               setLessonFeedback(null);
             }}
-            className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+            className="flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Về Danh Sách Bài</span>
           </button>
 
-          <div className="text-center">
-            <h2 className="text-sm font-black text-slate-800 line-clamp-1">{selectedCourse.title}</h2>
-            <span className="text-[10px] font-mono font-bold text-indigo-600">
+          <div className="text-center min-w-0 flex-1">
+            <h2 className="text-sm font-black text-slate-800 truncate">{selectedCourse.title}</h2>
+            <span className="block text-[10px] font-mono font-bold text-indigo-600 truncate">
               Bài {selectedLesson.lesson_num}: {selectedLesson.title}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-black text-black bg-amber-400 px-3 py-1.5 rounded-xl border border-amber-500 shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-black" />
-            <span>+{selectedLesson.xp_reward || 100} XP</span>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-h-[44px] text-xs font-black text-black bg-amber-400 px-3 py-1.5 rounded-xl border border-amber-500 shadow-xs">
+              <Sparkles className="w-3.5 h-3.5 text-black" />
+              <span>+{selectedLesson.xp_reward || 100} XP</span>
+            </div>
+            <PlayFullscreenButton />
           </div>
         </div>
 
@@ -513,7 +520,8 @@ export const ScratchPage: React.FC = () => {
             setLessonFeedback(null);
           }}
         />
-      </div>
+        </div>
+      </PlayModeShell>
     );
   }
 
