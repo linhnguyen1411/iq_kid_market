@@ -9,6 +9,7 @@ import { Game, LeaderboardItem } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { paths } from '../routes/paths';
 import { SeoHead } from '../components/common/SeoHead';
+import { AffiliatePlacement } from '../components/AffiliatePlacement';
 
 interface LandingPageProps {
   games: Game[];
@@ -493,6 +494,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             )}
           </div>
         </div>
+      </div>
+
+      <div className="mt-6">
+        <AffiliatePlacement placement="iqkids:parent-article-end" page="/" />
       </div>
     </div>
   );

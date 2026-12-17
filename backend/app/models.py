@@ -603,3 +603,41 @@ class PlatformSetting(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
+class SatelliteEvent(Base):
+    """Sự kiện analytics của vệ tinh IQ Kids (đã loại dữ liệu cá nhân trẻ em)."""
+    __tablename__ = "satellite_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    event_id = Column(String(128), unique=True, nullable=False, index=True)
+    event_name = Column(String(64), nullable=False, index=True)
+    service_key = Column(String(32), default="iqkids", nullable=False)
+    page = Column(String(512), nullable=True)
+    screen = Column(String(128), nullable=True)
+    source = Column(String(64), nullable=True)
+    channel = Column(String(64), nullable=True)
+    utm_source = Column(String(128), nullable=True)
+    utm_medium = Column(String(128), nullable=True)
+    utm_campaign = Column(String(128), nullable=True)
+    utm_content = Column(String(128), nullable=True)
+    utm_term = Column(String(128), nullable=True)
+    device_class = Column(String(32), nullable=True)
+    client_timestamp = Column(String(64), nullable=True)
+    session_id = Column(String(128), nullable=True)
+    visitor_id = Column(String(128), nullable=True)
+    metadata_json = Column(Text, nullable=True)
+    is_test = Column(Boolean, default=False, nullable=False, index=True)
+    test_reasons = Column(Text, nullable=True)
+    delivery_state = Column(String(32), default="accepted", nullable=False)
+    delivery_note = Column(Text, nullable=True)
+    received_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+
+class ServiceRuntimeConfig(Base):
+    """Bộ nhớ cấu hình runtime từ CMS, có fallback khi CMS offline."""
+    __tablename__ = "service_runtime_config"
+
+    key = Column(String(120), primary_key=True)
+    value_json = Column(Text, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+

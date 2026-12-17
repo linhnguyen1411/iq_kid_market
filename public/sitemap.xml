@@ -6,7 +6,7 @@
   
   <!-- Trang chủ chính -->
   <url>
-    <loc>https://iqkids.odxpo.com/</loc>
+    <loc>https://iqkids.houseandlife.vn/</loc>
     <lastmod>2026-09-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
@@ -14,7 +14,7 @@
 
   <!-- Chợ Game Giáo Dục & Màn Chơi Trí Tuệ -->
   <url>
-    <loc>https://iqkids.odxpo.com/cho-game</loc>
+    <loc>https://iqkids.houseandlife.vn/cho-game</loc>
     <lastmod>2026-09-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
@@ -22,7 +22,7 @@
 
   <!-- Học Viện Lập Trình Scratch & Tư Duy Thuật Toán -->
   <url>
-    <loc>https://iqkids.odxpo.com/scratch</loc>
+    <loc>https://iqkids.houseandlife.vn/scratch</loc>
     <lastmod>2026-09-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -30,7 +30,7 @@
 
   <!-- Bảng Vàng Thi Đua & Bảng Xếp Hạng Toàn Trường -->
   <url>
-    <loc>https://iqkids.odxpo.com/bang-vang</loc>
+    <loc>https://iqkids.houseandlife.vn/bang-vang</loc>
     <lastmod>2026-09-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.7</priority>

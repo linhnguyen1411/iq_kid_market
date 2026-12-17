@@ -17,7 +17,7 @@ export interface SeoHeadProps {
   noindex?: boolean;
 }
 
-const SITE_ORIGIN = 'https://iqkids.odxpo.com';
+const SITE_ORIGIN = 'https://iqkids.houseandlife.vn';
 const DEFAULT_TITLE = 'IQ Kids Market — Chợ Game Trí Tuệ & Học Lập Trình Cho Trẻ Em';
 const DEFAULT_DESCRIPTION =
   'Nền tảng học tập thông minh kết hợp trò chơi trí tuệ, phát triển tư duy logic, toán học và lập trình kéo thả Scratch trực quan cho trẻ em Việt Nam.';

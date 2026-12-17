@@ -9,6 +9,7 @@ import { PurchaseModal } from '../components/PurchaseModal';
 import { useAuth } from '../context/AuthContext';
 import { Game, LeaderboardItem, GameCategory } from '../types';
 import { api } from '../services/api';
+import { trackPageView } from '../services/analytics';
 import { paths } from '../routes/paths';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
@@ -41,6 +42,11 @@ export function AppShell() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
   useDocumentTitle();
+
+  useEffect(() => {
+    if (isAdminRoute) return;
+    trackPageView(location.pathname, location.pathname);
+  }, [location.pathname, isAdminRoute]);
 
   const [games, setGames] = useState<Game[]>([]);
   const [gamesLoading, setGamesLoading] = useState(true);

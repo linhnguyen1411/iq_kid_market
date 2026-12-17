@@ -1,5 +1,5 @@
 # ==============================================================================
-# ROBOTS.TXT — IQ KIDS MARKET (https://iqkids.odxpo.com)
+# ROBOTS.TXT — IQ KIDS MARKET (https://iqkids.houseandlife.vn)
 # Cho phép Bot tìm kiếm (Googlebot, Bingbot, Zalo) cào dữ liệu công khai.
 # Chặn các trang quản trị nội bộ và endpoints API.
 # ==============================================================================
@@ -20,4 +20,4 @@ Disallow: /ho-so
 Disallow: /api/
 
 # Khai báo Sơ đồ trang web chính thức
-Sitemap: https://iqkids.odxpo.com/sitemap.xml
+Sitemap: https://iqkids.houseandlife.vn/sitemap.xml
