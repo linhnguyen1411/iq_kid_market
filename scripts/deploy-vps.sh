@@ -72,12 +72,13 @@ tar -czf "$BUNDLE_FILE" \
   --exclude='backend/*/__pycache__' \
   --exclude='backend/*/*/__pycache__' \
   --exclude='backend/*.db' \
+  --exclude='backend/.env' \
   --exclude='backend/tests' \
   --exclude='backend/test_be*.py' \
   dist backend public package.json scripts/nginx-iqkids.conf
 
 scp -q "$BUNDLE_FILE" "${VPS_HOST}:/tmp/iqkids_bundle.tgz"
-scp -q "$ROOT_DIR/scripts/vps-install.sh" "${VPS_HOST}:/tmp/iqkids_vps_install.sh"
+sed 's/\r$//' "$ROOT_DIR/scripts/vps-install.sh" | ssh -o ConnectTimeout=8 "$VPS_HOST" "cat > /tmp/iqkids_vps_install.sh"
 
 LOCAL_DUMP="$ROOT_DIR/data/backups/iqkids_db_backup_20261019_141351.sql.gz"
 if [ "$HAS_DB" != "t" ] && [ -f "$LOCAL_DUMP" ]; then
