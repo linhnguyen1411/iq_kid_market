@@ -9,7 +9,7 @@ import { PlayModeShell, PlayFullscreenButton } from '../components/play/PlayMode
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { trackEvent } from '../services/analytics';
-import { canAccessLevel, isLevelFree, LEVEL_XP_REWARD } from '../lib/gameAccess';
+import { canAccessLevel, isLevelFree, levelXpReward } from '../lib/gameAccess';
 
 interface GamePlayPageProps {
   game: Game;
@@ -80,6 +80,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   const levelQuestions = currentLevel?.questions || [];
   const totalQuestions = Math.max(1, levelQuestions.length);
   const activeQuestionIndex = currentQuestionIndex < levelQuestions.length ? currentQuestionIndex : 0;
+  const currentLevelXpReward = levelXpReward(currentLevel);
   const hasNextLevel = (fromLevelNum: number) => levels.some((l) => l.level_num === fromLevelNum + 1);
 
   const resetQuestionProgress = () => {
@@ -157,6 +158,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         score,
         completed: true,
         submittedAnswer,
+        preview: isAdminPreview,
       });
 
       // Đáp án sai: trả phản hồi + gợi ý để trẻ thử lại thay vì coi là lỗi
@@ -186,6 +188,10 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       const currentExplanationRaw = (levelQuestions[qi] as { data?: Record<string, unknown> } | undefined)?.data?.explanation;
       const currentExplanation = typeof currentExplanationRaw === 'string' ? currentExplanationRaw.trim() : '';
 
+      const serverLevelScore = Number((res as { levelScore?: number }).levelScore);
+      const useServerTotal = !isAnonymous && !isAdminPreview && Number.isFinite(serverLevelScore);
+      const finalScore = useServerTotal ? serverLevelScore : totalScore;
+
       if (!levelCompleted) {
         const nextIdx = Math.min(qi + 1, resolvedTotal - 1);
         if (currentExplanation) {
@@ -197,7 +203,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
       }
 
       setCurrentQuestionIndex(qi);
-      onLevelCompleteNotify?.(levelJustFinished, totalScore);
+      onLevelCompleteNotify?.(levelJustFinished, finalScore);
 
       const starBonus = Number((res as { starBonus?: number }).starBonus) || 0;
 
@@ -242,7 +248,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
 
       setLevelResult({
         levelNum: levelJustFinished,
-        score: totalScore,
+        score: finalScore,
         xpAwarded: res.xpAwarded ?? 0,
         starBonus,
         newStreak: res.newStreak ?? user?.streak ?? 0,
@@ -255,7 +261,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         trackEvent('level_complete', {
           screen: 'game_result',
           page: `/choi/${game.id}`,
-          metadata: { gameId: game.id, levelNum: levelJustFinished, score: totalScore },
+          metadata: { gameId: game.id, levelNum: levelJustFinished, score: finalScore },
         });
       }
       return { ...res, isCorrect: true };
@@ -349,8 +355,8 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
               ) : (
                 <>
                   <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span title={`Mỗi màn hoàn thành lần đầu được cộng ${LEVEL_XP_REWARD} XP`}>
-                    +{LEVEL_XP_REWARD} XP<span className="hidden sm:inline"> / màn</span>
+                  <span title={`Màn này hoàn thành lần đầu được cộng ${currentLevelXpReward} XP`}>
+                    +{currentLevelXpReward} XP<span className="hidden sm:inline"> / màn</span>
                   </span>
                 </>
               )}
@@ -591,7 +597,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                   points: levelQuestions[activeQuestionIndex].points ?? 25,
                 } as any}
                 levelNum={currentLevelNum}
-                xpReward={LEVEL_XP_REWARD}
+                xpReward={currentLevelXpReward}
                 coinReward={0}
                 showCoins={false}
                 showLocalRewardScreen={false}

@@ -11,7 +11,8 @@ from ..daily_quests import unlock_daily_spin, update_quest_progress, update_dail
 from ..game_config import (
     can_access_level,
     parse_level_free_flag,
-    LEVEL_XP_REWARD,
+    level_xp_reward,
+    level_coin_reward,
     monetization_enabled,
 )
 from ..star_rewards import award_star_bonus
@@ -44,9 +45,39 @@ def _game_completion_rewards(game: models.Game, levels: list | None = None) -> t
     for lv in target_levels or []:
         if not isinstance(lv, dict):
             continue
-        xp_total += int(lv.get("xp_reward") or 80)
-        coin_total += int(lv.get("coin_reward") or 20)
+        xp_total += level_xp_reward(lv)
+        coin_total += level_coin_reward(lv)
     return xp_total, coin_total
+
+
+def _level_best_score(
+    db: Session,
+    user_id: str,
+    game_id: str,
+    level_num: int,
+    total_questions: int,
+) -> int:
+    """Tổng điểm tốt nhất theo từng câu của một màn (chỉ tính attempt đã hoàn thành)."""
+    rows = (
+        db.query(models.Attempt.question_index, models.Attempt.score)
+        .filter(
+            models.Attempt.user_id == user_id,
+            models.Attempt.game_id == game_id,
+            models.Attempt.level_num == level_num,
+            models.Attempt.completed == True,  # noqa: E712
+        )
+        .all()
+    )
+    best_by_q: dict[int, int] = {}
+    for q_idx_raw, q_score_raw in rows:
+        try:
+            idx = int(q_idx_raw or 0)
+            val = int(q_score_raw or 0)
+        except (TypeError, ValueError):
+            continue
+        if 0 <= idx < total_questions and (idx not in best_by_q or val > best_by_q[idx]):
+            best_by_q[idx] = val
+    return sum(best_by_q.get(i, 0) for i in range(total_questions))
 
 
 def _level_questions(level: dict | None) -> list[dict]:
@@ -212,7 +243,8 @@ def submit_attempt(
     2. Học sinh đã đăng nhập: chấm điểm server-side trung tâm bằng evaluate_game_answer.
        Đáp án sai trả HTTP 200 với isCorrect=False, feedback + hint và retryAllowed=True
        để trẻ được giải thích và thử lại (không phải dead-end).
-    3. Mỗi màn hoàn thành lần đầu được +LEVEL_XP_REWARD XP (thống nhất với tổng XP hiển thị).
+    3. Mỗi màn hoàn thành lần đầu được +xp_reward đã cấu hình của màn (mặc định 80 XP),
+       bị giảm còn 50% nếu trong màn từng trả lời sai.
     4. Giai đoạn miễn phí (PAYMENTS_ENABLED=false): không thưởng xu/Sao IQ, không đụng ví.
     """
     if current_user is not None and body.userId and body.userId != current_user.id and current_user.role != "admin":
@@ -223,29 +255,6 @@ def submit_attempt(
     is_guest_user = current_user is None
     is_guest_account = (not is_guest_user) and bool(getattr(current_user, "is_guest", False))
     user = current_user
-
-    # Admin chơi thử: mở mọi màn, không ghi attempt / XP / xu / quest / bảng xếp hạng
-    if not is_guest_user and user.role == "admin" and not body.submittedAnswer:
-        return {
-            "success": True,
-            "score": body.score or 25,
-            "isCorrect": True,
-            "starsEarned": 3,
-            "feedback": "Chế độ chơi thử Admin.",
-            "hint": None,
-            "xpAwarded": 0,
-            "newXp": user.xp or 0,
-            "levelUp": False,
-            "newLevel": user.level or 1,
-            "newStreak": user.streak or 0,
-            "coinReward": 0,
-            "starBonus": 0,
-            "newBalance": user.wallet.balance if user.wallet else 0,
-            "unlockedAchievements": [],
-            "message": "Chế độ chơi thử Admin — không tính XP, Sao hay bảng xếp hạng.",
-            "gameCleared": False,
-            "alreadyRewarded": False,
-        }
 
     game = db.get(models.Game, body.gameId)
     if not game:
@@ -355,6 +364,38 @@ def submit_attempt(
     q_data = target_q.get("data") or level_data.get("data") or level_data or {}
     max_pts = int(target_q.get("points") or level_data.get("points") or 25)
 
+    # Admin chơi thử: mở mọi màn, không ghi attempt / XP / xu / quest / bảng xếp hạng
+    if not is_guest_user and user.role == "admin" and (body.preview or not body.submittedAnswer):
+        preview_score = body.score if isinstance(body.score, int) and body.score > 0 else max_pts
+        preview_completed = question_index >= total_questions - 1
+        return {
+            "success": True,
+            "score": preview_score,
+            "isCorrect": True,
+            "starsEarned": 3,
+            "feedback": "Chế độ chơi thử Admin.",
+            "hint": None,
+            "xpAwarded": 0,
+            "newXp": user.xp or 0,
+            "levelUp": False,
+            "newLevel": user.level or 1,
+            "newStreak": user.streak or 0,
+            "coinReward": 0,
+            "starBonus": 0,
+            "newBalance": user.wallet.balance if user.wallet else 0,
+            "unlockedAchievements": [],
+            "message": "Chế độ chơi thử Admin — không tính XP, Sao hay bảng xếp hạng.",
+            "gameCleared": False,
+            "alreadyRewarded": False,
+            "guest": False,
+            "retryAllowed": False,
+            "requiresAccount": False,
+            "questionIndex": question_index,
+            "totalQuestions": total_questions,
+            "levelCompleted": preview_completed,
+            "levelScore": preview_score if preview_completed else 0,
+        }
+
     # 2. Server-side Grading trung tâm
     eval_result = evaluate_game_answer(
         question_type=q_type,
@@ -371,6 +412,7 @@ def submit_attempt(
 
     # Khách chưa đăng nhập: chấm điểm & trả kết quả ngay, không ghi DB, không cộng XP/xu
     if is_guest_user:
+        guest_level_completed = bool(is_correct and question_index >= total_questions - 1)
         return {
             "success": is_correct,
             "score": score,
@@ -399,7 +441,8 @@ def submit_attempt(
             "requiresAccount": True,
             "questionIndex": question_index,
             "totalQuestions": total_questions,
-            "levelCompleted": False,
+            "levelCompleted": guest_level_completed,
+            "levelScore": score if guest_level_completed and total_questions == 1 else 0,
         }
 
     now_dt = datetime.utcnow()
@@ -457,6 +500,9 @@ def submit_attempt(
                 existing_attempt.completed
                 and all(idx in idem_done for idx in range(total_questions))
             )
+            idem_level_score = _level_best_score(
+                db, user.id, body.gameId, body.levelNum, total_questions
+            )
             return {
                 "success": existing_attempt.completed,
                 "score": existing_attempt.score,
@@ -482,6 +528,7 @@ def submit_attempt(
                 "questionIndex": question_index,
                 "totalQuestions": total_questions,
                 "levelCompleted": idem_level_completed,
+                "levelScore": idem_level_score,
             }
         attempt_id = f"att_client_{body.clientAttemptId}"
 
@@ -506,9 +553,9 @@ def submit_attempt(
     )
     db.add(attempt)
 
-    completed_q_indices = {
-        int(r[0] or 0)
-        for r in db.query(models.Attempt.question_index)
+    level_best_by_q: dict[int, int] = {}
+    for q_idx_raw, q_score_raw in (
+        db.query(models.Attempt.question_index, models.Attempt.score)
         .filter(
             models.Attempt.user_id == user.id,
             models.Attempt.game_id == body.gameId,
@@ -517,12 +564,32 @@ def submit_attempt(
             models.Attempt.id != attempt_id,
         )
         .all()
-    }
+    ):
+        try:
+            idx = int(q_idx_raw or 0)
+        except (TypeError, ValueError):
+            continue
+        if not (0 <= idx < total_questions):
+            continue
+        try:
+            val = int(q_score_raw or 0)
+        except (TypeError, ValueError):
+            val = 0
+        if idx not in level_best_by_q or val > level_best_by_q[idx]:
+            level_best_by_q[idx] = val
+
+    completed_q_indices = set(level_best_by_q.keys())
     if is_correct:
         completed_q_indices.add(question_index)
+        prev_best = level_best_by_q.get(question_index)
+        if prev_best is None or score > prev_best:
+            level_best_by_q[question_index] = score
     all_questions_done = all(idx in completed_q_indices for idx in range(total_questions))
     level_just_completed = bool(is_correct and all_questions_done)
+    level_score = sum(level_best_by_q.get(i, 0) for i in range(total_questions))
+    effective_level_score = level_score if is_correct else max(level_score, score)
 
+    participant = None
     if active_classroom_activity:
         participant = (
             db.query(models.ActivityParticipant)
@@ -539,8 +606,8 @@ def submit_attempt(
             if not participant.first_attempt_at:
                 participant.first_attempt_at = now_dt
             participant.last_attempt_at = now_dt
-            # P0 Best score semantics: max score across all attempts
-            participant.score = max(participant.score or 0, score)
+            # P0 Best score semantics: max score across all attempts (tổng điểm tốt nhất cả màn)
+            participant.score = max(participant.score or 0, effective_level_score)
             if level_just_completed:
                 participant.status = "completed"
                 if not participant.completed_at:
@@ -555,7 +622,7 @@ def submit_attempt(
                 user_id=user.id,
                 display_name=mem.display_name if (mem and mem.display_name) else (user.display_name or user.username or "Học sinh"),
                 status="completed" if level_just_completed else "in_progress",
-                score=score,
+                score=effective_level_score,
                 attempt_count=1,
                 first_attempt_at=now_dt,
                 last_attempt_at=now_dt,
@@ -580,7 +647,7 @@ def submit_attempt(
                         {
                             "user_id": user.id,
                             "display_name": user.name or user.username,
-                            "score": score,
+                            "score": effective_level_score,
                             "current_level": body.levelNum,
                             "is_correct": False,
                             "status": "in_progress",
@@ -614,6 +681,7 @@ def submit_attempt(
             "questionIndex": question_index,
             "totalQuestions": total_questions,
             "levelCompleted": False,
+            "levelScore": effective_level_score,
         }
 
     # Trả lời đúng nhưng màn còn câu phía sau -> ghi nhận câu, chưa cộng XP/streak
@@ -629,7 +697,7 @@ def submit_attempt(
                         {
                             "user_id": user.id,
                             "display_name": user.name or user.username,
-                            "score": score,
+                            "score": level_score,
                             "current_level": body.levelNum,
                             "is_correct": True,
                             "status": "in_progress",
@@ -662,6 +730,7 @@ def submit_attempt(
             "questionIndex": question_index,
             "totalQuestions": total_questions,
             "levelCompleted": False,
+            "levelScore": level_score,
         }
 
     level_had_wrong = (
@@ -697,8 +766,9 @@ def submit_attempt(
     coin_reward = 0
     star_bonus = 0
     if first_level_clear:
+        configured_xp = level_xp_reward(level_data)
         # Sai rồi mới đúng trong cùng màn -> chỉ nhận tối đa 50% XP của màn
-        xp_reward = (LEVEL_XP_REWARD // 2) if level_had_wrong else LEVEL_XP_REWARD
+        xp_reward = (configured_xp // 2) if level_had_wrong else configured_xp
     if monetization_enabled() and first_full_clear:
         # Khi bật thanh toán thật: thưởng thêm Sao một lần khi clear toàn bộ game
         _, coin_reward = _game_completion_rewards(game, levels=resolved_levels)
@@ -763,7 +833,7 @@ def submit_attempt(
         try:
             loop = asyncio.get_event_loop()
             if loop.is_running():
-                effective_score = participant.score if participant else score
+                effective_score = participant.score if participant else effective_level_score
                 loop.create_task(live_manager.broadcast(
                     active_live_session.id,
                     "participant.progress",
@@ -825,6 +895,7 @@ def submit_attempt(
         "questionIndex": question_index,
         "totalQuestions": total_questions,
         "levelCompleted": True,
+        "levelScore": level_score,
     }
 
 

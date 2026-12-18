@@ -6,7 +6,7 @@ import {
 import { Game } from '../types';
 import { api } from '../services/api';
 import { playSynthSound } from './game-engines/soundUtils';
-import { LEVEL_XP_REWARD, canAccessLevel, isLevelFree, summarizeLevelAccess } from '../lib/gameAccess';
+import { LEVEL_XP_REWARD, levelXpReward, canAccessLevel, isLevelFree, summarizeLevelAccess } from '../lib/gameAccess';
 import { useAuth } from '../context/AuthContext';
 
 interface GameDetailModalProps {
@@ -40,6 +40,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
   const levels = activeGame.levels || [];
   const totalLevels = activeGame.level_count ?? (levels.length || 0);
+  const levelXpValues = levels.map((lvl) => levelXpReward(lvl));
+  const minLevelXp = levelXpValues.length > 0 ? Math.min(...levelXpValues) : LEVEL_XP_REWARD;
+  const maxLevelXp = levelXpValues.length > 0 ? Math.max(...levelXpValues) : LEVEL_XP_REWARD;
   const access = summarizeLevelAccess(totalLevels, {
     features,
     levels,
@@ -134,7 +137,9 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                 <span>{activeGame.rating_avg!.toFixed(1)} / 5.0</span>
               </span>
             ) : (
-              <span className="text-sm font-black text-indigo-600">+{LEVEL_XP_REWARD} XP</span>
+              <span className="text-sm font-black text-indigo-600">
+                +{minLevelXp === maxLevelXp ? minLevelXp : `${minLevelXp}–${maxLevelXp}`} XP
+              </span>
             )}
           </div>
 
@@ -216,7 +221,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                             {levelFree ? 'Miễn phí' : 'Đã mở'}
                           </span>
                           <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                            +{LEVEL_XP_REWARD} XP
+                            +{levelXpReward(lvl)} XP
                           </span>
                         </>
                       ) : (

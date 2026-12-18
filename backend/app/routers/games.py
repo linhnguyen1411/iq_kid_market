@@ -138,7 +138,7 @@ def list_games(
         d["levels"] = None  # Xóa bỏ hoàn toàn câu hỏi/đáp án khỏi danh sách Marketplace
         lv_count = _level_count(g)
         d["level_count"] = lv_count
-        d["total_xp"] = lv_count * game_config.LEVEL_XP_REWARD
+        d["total_xp"] = game_config.total_level_xp(g.levels)
         d["all_levels_free"] = all_levels_free
         access_counts = game_config.summarize_level_access(
             g.levels, all_levels_free=all_levels_free
@@ -266,7 +266,7 @@ def get_game_detail(
     data["levels"] = levels
     lv_count = len(levels) if isinstance(levels, list) else 0
     data["level_count"] = lv_count
-    data["total_xp"] = lv_count * game_config.LEVEL_XP_REWARD
+    data["total_xp"] = game_config.total_level_xp(levels)
     all_levels_free = game_config.all_content_unlocked(db)
     data["all_levels_free"] = all_levels_free
     access_counts = game_config.summarize_level_access(

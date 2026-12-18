@@ -6,8 +6,9 @@ DEFAULT_LEVEL_COUNT = 20
 FREE_LEVEL_COUNT = 5
 # Giá mở khóa 15 màn còn lại khi AI tạo game (Sao IQ)
 DEFAULT_UNLOCK_PRICE = 15
-# Mỗi màn hoàn thành lần đầu được cộng 20 XP (mô hình XP thống nhất toàn hệ thống)
-LEVEL_XP_REWARD = 20
+# Thưởng mặc định khi màn chơi không khai báo xp_reward / coin_reward
+DEFAULT_LEVEL_XP_REWARD = 80
+DEFAULT_LEVEL_COIN_REWARD = 20
 
 BETA_UNLOCK_ALL_KEY = "beta_unlock_all"
 BETA_UNLOCK_ALL_DEFAULT = True
@@ -146,6 +147,35 @@ def summarize_level_access(
         "free_level_count": free_count,
         "locked_level_count": total - free_count,
     }
+
+
+def _non_negative_int(value, default: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return parsed if parsed >= 0 else default
+
+
+def level_xp_reward(level) -> int:
+    """XP thưởng của một màn: dùng xp_reward đã cấu hình, mặc định 80."""
+    if isinstance(level, dict) and level.get("xp_reward") is not None:
+        return _non_negative_int(level.get("xp_reward"), DEFAULT_LEVEL_XP_REWARD)
+    return DEFAULT_LEVEL_XP_REWARD
+
+
+def level_coin_reward(level) -> int:
+    """Sao thưởng khi hoàn thành toàn bộ game của một màn, mặc định 20."""
+    if isinstance(level, dict) and level.get("coin_reward") is not None:
+        return _non_negative_int(level.get("coin_reward"), DEFAULT_LEVEL_COIN_REWARD)
+    return DEFAULT_LEVEL_COIN_REWARD
+
+
+def total_level_xp(levels) -> int:
+    """Tổng XP thưởng khi hoàn thành lần đầu tất cả màn của game."""
+    if not isinstance(levels, list):
+        return 0
+    return sum(level_xp_reward(lv) for lv in levels if isinstance(lv, dict))
 
 
 def is_text_pack_template(template_code: str) -> bool:

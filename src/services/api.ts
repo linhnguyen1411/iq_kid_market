@@ -322,6 +322,7 @@ export const api = {
       submittedAnswer?: any;
       questionIndex?: number;
       clientAttemptId?: string;
+      preview?: boolean;
     }) =>
 
       apiRequest<{
@@ -349,6 +350,7 @@ export const api = {
         questionIndex?: number;
         totalQuestions?: number;
         levelCompleted?: boolean;
+        levelScore?: number;
       }>('/attempts/submit', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -827,6 +829,31 @@ export const api = {
     ) =>
       apiRequest<{ success: boolean; game: Game }>(`/admin/levels/${gameId}/${levelNum}`, {
         method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+
+    bulkImportLevels: (data: {
+      gameId: string;
+      levels: any[];
+      mode?: 'append' | 'replace';
+      dryRun?: boolean;
+    }) =>
+      apiRequest<{
+        valid: boolean;
+        dryRun: boolean;
+        mode: string;
+        gameId: string;
+        levelsCount: number;
+        questionsCount: number;
+        totalXp: number;
+        startLevelNum?: number | null;
+        endLevelNum?: number | null;
+        errors: string[];
+        warnings: string[];
+        message: string;
+        game?: Game | null;
+      }>('/admin/levels/bulk-import', {
+        method: 'POST',
         body: JSON.stringify(data),
       }),
 

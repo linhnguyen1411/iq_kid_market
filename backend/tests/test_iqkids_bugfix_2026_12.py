@@ -141,6 +141,7 @@ def test_multi_question_level_and_retry_penalty(client, student_auth, db_session
     assert d0["xpAwarded"] == 0
     assert d0["questionIndex"] == 0
     assert d0["totalQuestions"] == 3
+    assert d0["levelScore"] == 25
 
     wrong_q1 = client.post(
         "/api/attempts/submit",
@@ -162,6 +163,7 @@ def test_multi_question_level_and_retry_penalty(client, student_auth, db_session
     assert d1["score"] == 12  # 25 // 2 do sai trước đó
     assert d1["starsEarned"] <= 2
     assert d1["levelCompleted"] is False
+    assert d1["levelScore"] == 37  # 25 câu 1 + 12 câu 2
 
     q2 = client.post(
         "/api/attempts/submit",
@@ -172,7 +174,8 @@ def test_multi_question_level_and_retry_penalty(client, student_auth, db_session
     d2 = q2.json()
     assert d2["isCorrect"] is True
     assert d2["levelCompleted"] is True
-    assert d2["xpAwarded"] == 10  # 50% XP màn do có câu sai trước đó
+    assert d2["xpAwarded"] == 40  # 50% XP mặc định 80 của màn do có câu sai trước đó
+    assert d2["levelScore"] == 62  # 25 + 12 + 25
 
 
 def test_review_decisions_create_in_app_notifications(client, teacher_auth, admin_auth, db_session):

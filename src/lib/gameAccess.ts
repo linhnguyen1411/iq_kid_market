@@ -2,9 +2,15 @@ import { isPaymentsEnabled, isUnlockAllEnabled, SessionFeatures } from './featur
 
 export const DEFAULT_LEVEL_COUNT = 20;
 export const FREE_LEVEL_COUNT = 5;
-export const LEVEL_XP_REWARD = 20;
+/** XP mặc định nếu màn chơi không cấu hình xp_reward (khớp backend). */
+export const LEVEL_XP_REWARD = 80;
 /** Giá mở khóa mặc định (Sao IQ) — chỉ áp dụng khi bật thanh toán. */
 export const DEFAULT_UNLOCK_PRICE = 15;
+
+export function levelXpReward(level?: { xp_reward?: number | null } | null): number {
+  const raw = Number(level?.xp_reward);
+  return Number.isFinite(raw) && raw >= 0 && level?.xp_reward != null ? raw : LEVEL_XP_REWARD;
+}
 
 /** Thể loại text/emoji — giáo viên export/import pack, không cần media. */
 export const TEXT_PACK_TEMPLATES = [

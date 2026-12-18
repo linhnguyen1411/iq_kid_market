@@ -43,6 +43,23 @@ def _hint_from(data: Dict[str, Any], default: str) -> str:
     return default
 
 
+def _normalize_choice_target(data: Dict[str, Any], raw_answer: Any) -> str:
+    """Chuẩn hoá đáp án: nếu dữ liệu cũ lưu 'A'/'B'... thì quy về nội dung option tương ứng."""
+    target = _clean_str(raw_answer)
+    if not target:
+        return target
+    options = data.get("options")
+    if not isinstance(options, list) or not options:
+        return target
+    if any(_clean_str(opt) == target for opt in options):
+        return target
+    if len(target) == 1 and target.upper() in "ABCDEFGH":
+        idx = ord(target.upper()) - ord("A")
+        if 0 <= idx < len(options):
+            return _clean_str(options[idx])
+    return target
+
+
 def evaluate_game_answer(
     question_type: str,
     question_data: Any,
@@ -78,7 +95,9 @@ def evaluate_game_answer(
 
     # 1. QUIZ (Trac nghiem)
     if q_type == "quiz":
-        target = _clean_str(data.get("answer") or data.get("correct_answer"))
+        target = _normalize_choice_target(
+            data, data.get("answer") or data.get("correct_answer")
+        )
         if isinstance(submitted_answer, dict):
 
             user_choice = _clean_str(
@@ -356,7 +375,7 @@ def evaluate_game_answer(
             )
 
         else:
-            target = _clean_str(data.get("answer"))
+            target = _normalize_choice_target(data, data.get("answer"))
             if isinstance(submitted_answer, dict):
                 user_val = _clean_str(
                     submitted_answer.get("answer")
@@ -477,7 +496,7 @@ def evaluate_game_answer(
 
     # 10. LOGIC_GRID / LOGIC (Ma tran logic)
     elif q_type in ("logic_grid", "logic"):
-        target = _clean_str(data.get("answer"))
+        target = _normalize_choice_target(data, data.get("answer"))
         if isinstance(submitted_answer, dict):
             user_val = _clean_str(submitted_answer.get("selectedOption") or submitted_answer.get("answer"))
         else:
@@ -503,7 +522,7 @@ def evaluate_game_answer(
 
     # 11. CODING (Sua loi ma nguon)
     elif q_type == "coding":
-        target = _clean_str(data.get("answer"))
+        target = _normalize_choice_target(data, data.get("answer"))
         if isinstance(submitted_answer, dict):
             user_val = _clean_str(submitted_answer.get("selectedOption") or submitted_answer.get("answer"))
         else:

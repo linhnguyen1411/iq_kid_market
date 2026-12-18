@@ -32,7 +32,12 @@ from ..game_config import (
     BETA_UNLOCK_ALL_DEFAULT,
     is_text_pack_template,
 )
-from ..sanitizer import sanitize_text, sanitize_content_payload, validate_import_payload_limits
+from ..sanitizer import (
+    sanitize_text,
+    sanitize_content_payload,
+    validate_import_payload_limits,
+    MAX_IMPORT_LEVELS,
+)
 from ..content_hasher import compute_dual_hashes
 from ..content_quality_gate import score_game_content
 from ..duplicate_detector import find_cross_game_duplicates, classify_risk_level
@@ -577,6 +582,260 @@ def update_level(
     db.refresh(game)
 
     return {"success": True, "game": schemas.GameOut.model_validate(game).model_dump()}
+
+
+# ---------- 4a. Nhập hàng loạt nhiều màn chơi vào 1 game (chỉ Admin) ----------
+@router.post("/levels/bulk-import", response_model=schemas.BulkImportLevelsOut)
+def bulk_import_levels(
+    body: schemas.BulkImportLevelsIn,
+    current_user: models.User = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    """
+    Nhập hàng loạt nhiều màn chơi vào một trò chơi có sẵn (chỉ Admin).
+    - mode='append': thêm nối tiếp sau số màn lớn nhất hiện có.
+    - mode='replace': thay thế toàn bộ danh sách màn chơi hiện tại.
+    - dryRun=True: chỉ kiểm định và trả thống kê, không ghi CSDL.
+    """
+    mode = (body.mode or "append").strip().lower()
+    if mode not in ("append", "replace"):
+        raise HTTPException(status_code=400, detail="Chế độ nhập phải là 'append' hoặc 'replace'.")
+
+    game = db.get(models.Game, body.gameId)
+    if not game:
+        raise HTTPException(status_code=404, detail="Không tìm thấy trò chơi để nhập màn chơi!")
+
+    if not isinstance(body.levels, list) or not body.levels:
+        raise HTTPException(status_code=400, detail="Danh sách màn chơi không được để trống!")
+    if len(body.levels) > MAX_IMPORT_LEVELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Số lượng màn chơi trong một lần nhập ({len(body.levels)}) vượt quá giới hạn (tối đa {MAX_IMPORT_LEVELS} màn).",
+        )
+
+    validate_import_payload_limits({"levels": body.levels})
+    sanitized_levels = sanitize_content_payload(body.levels)
+
+    existing_levels = [lv for lv in (game.levels or []) if isinstance(lv, dict)]
+    existing_nums: list[int] = []
+    for idx, lv in enumerate(existing_levels):
+        try:
+            existing_nums.append(int(lv.get("level_num") or idx + 1))
+        except (TypeError, ValueError):
+            existing_nums.append(idx + 1)
+    start_num = (max(existing_nums) + 1) if (mode == "append" and existing_nums) else 1
+
+    errors: list[str] = []
+    warnings: list[str] = []
+    prepared_levels: list[dict] = []
+    total_questions = 0
+    total_xp = 0
+    ts = int(time.time() * 1000)
+
+    for i, lv_raw in enumerate(sanitized_levels):
+        addr = f"Màn nhập #{i + 1}"
+        if not isinstance(lv_raw, dict):
+            errors.append(f"{addr}: mỗi phần tử trong 'levels' phải là JSON object.")
+            continue
+
+        raw_title = lv_raw.get("title")
+        title = sanitize_text(str(raw_title)) if raw_title is not None else ""
+        if not title:
+            title = f"Màn {start_num + len(prepared_levels)}"
+            warnings.append(f"{addr}: thiếu 'title', tự đặt tên '{title}'.")
+        elif len(title) > 200:
+            errors.append(f"{addr}: tiêu đề quá dài ({len(title)} ký tự, tối đa 200).")
+            continue
+
+        raw_questions = lv_raw.get("questions")
+        if not isinstance(raw_questions, list) or not raw_questions:
+            raw_questions = [lv_raw["question"]] if isinstance(lv_raw.get("question"), dict) else []
+        if not raw_questions:
+            errors.append(f"{addr}: cần ít nhất 1 câu hỏi trong 'questions'.")
+            continue
+
+        xp_raw = lv_raw.get("xp_reward")
+        if xp_raw is None:
+            xp_reward = game_config.DEFAULT_LEVEL_XP_REWARD
+        else:
+            try:
+                xp_reward = int(xp_raw)
+            except (TypeError, ValueError):
+                errors.append(f"{addr}: 'xp_reward' phải là số nguyên không âm.")
+                continue
+            if xp_reward < 0:
+                errors.append(f"{addr}: 'xp_reward' không được âm.")
+                continue
+
+        coin_raw = lv_raw.get("coin_reward")
+        if coin_raw is None:
+            coin_reward = game_config.DEFAULT_LEVEL_COIN_REWARD
+        else:
+            try:
+                coin_reward = int(coin_raw)
+            except (TypeError, ValueError):
+                errors.append(f"{addr}: 'coin_reward' phải là số nguyên không âm.")
+                continue
+            if coin_reward < 0:
+                errors.append(f"{addr}: 'coin_reward' không được âm.")
+                continue
+
+        prepared_questions: list[dict] = []
+        for q_idx, q_raw in enumerate(raw_questions):
+            q_addr = f"{addr} - câu #{q_idx + 1}"
+            if not isinstance(q_raw, dict):
+                errors.append(f"{q_addr}: câu hỏi phải là JSON object.")
+                continue
+            prompt = sanitize_text(str(q_raw.get("prompt") or ""))
+            if not prompt:
+                errors.append(f"{q_addr}: thiếu 'prompt'.")
+                continue
+            if len(prompt) > 500:
+                errors.append(f"{q_addr}: đề bài quá dài ({len(prompt)} ký tự, tối đa 500).")
+                continue
+            safe_prompt, safe_prompt_msg = is_content_safe_for_kids(prompt)
+            if not safe_prompt:
+                errors.append(f"{q_addr}: {safe_prompt_msg or 'Nội dung đề bài không an toàn cho trẻ em.'}")
+                continue
+
+            q_type = str(q_raw.get("question_type") or game.template_code or "quiz").strip().lower()
+            q_data = q_raw.get("data")
+            if not isinstance(q_data, dict) or not q_data:
+                errors.append(f"{q_addr}: 'data' phải là JSON object không rỗng.")
+                continue
+            safe_data, safe_data_msg = is_content_safe_for_kids(str(q_data))
+            if not safe_data:
+                errors.append(f"{q_addr}: {safe_data_msg or 'Dữ liệu câu hỏi không an toàn cho trẻ em.'}")
+                continue
+            try:
+                schemas.AddLevelQuestionIn.validate_game_data(q_type, q_data)
+            except ValueError as val_err:
+                errors.append(f"{q_addr} ({q_type}): {val_err}")
+                continue
+
+            points_raw = q_raw.get("points")
+            try:
+                points = int(points_raw) if points_raw is not None else 25
+            except (TypeError, ValueError):
+                points = 25
+                warnings.append(f"{q_addr}: 'points' không hợp lệ, dùng mặc định 25.")
+            if points <= 0:
+                points = 25
+                warnings.append(f"{q_addr}: 'points' phải lớn hơn 0, dùng mặc định 25.")
+
+            prepared_questions.append({
+                "id": f"q_{game.id}_bulk_{ts}_{i + 1}_{q_idx + 1}",
+                "question_type": q_type,
+                "prompt": prompt,
+                "points": points,
+                "data": q_data,
+            })
+
+        if not prepared_questions:
+            continue
+
+        level_num = start_num + len(prepared_levels)
+        if lv_raw.get("level_num") is not None:
+            try:
+                provided_num = int(lv_raw.get("level_num"))
+            except (TypeError, ValueError):
+                provided_num = None
+            if provided_num is not None and provided_num != level_num:
+                warnings.append(
+                    f"{addr}: 'level_num' {provided_num} được tự động đánh lại thành {level_num}."
+                )
+
+        level_payload = {
+            "id": f"level_{game.id}_bulk_{ts}_{level_num}",
+            "level_num": level_num,
+            "title": title,
+            "xp_reward": xp_reward,
+            "coin_reward": coin_reward,
+            "questions": prepared_questions,
+        }
+        is_free_flag = game_config.parse_level_free_flag(lv_raw)
+        if is_free_flag is not None:
+            level_payload["is_free"] = is_free_flag
+
+        prepared_levels.append(level_payload)
+        total_questions += len(prepared_questions)
+        total_xp += xp_reward
+
+    if not prepared_levels and not errors:
+        errors.append("Không có màn chơi hợp lệ để nhập.")
+
+    valid = len(errors) == 0 and len(prepared_levels) > 0
+    start_level_num = start_num if prepared_levels else None
+    end_level_num = (start_num + len(prepared_levels) - 1) if prepared_levels else None
+
+    if body.dryRun:
+        return schemas.BulkImportLevelsOut(
+            valid=valid,
+            dryRun=True,
+            mode=mode,
+            gameId=game.id,
+            levelsCount=len(prepared_levels),
+            questionsCount=total_questions,
+            totalXp=total_xp,
+            startLevelNum=start_level_num,
+            endLevelNum=end_level_num,
+            errors=errors,
+            warnings=warnings,
+            message=(
+                f"Hợp lệ: sẵn sàng nhập {len(prepared_levels)} màn."
+                if valid
+                else "Dữ liệu chưa hợp lệ, vui lòng sửa các lỗi bên dưới."
+            ),
+            game=None,
+        )
+
+    if not valid:
+        raise HTTPException(status_code=400, detail="; ".join(errors[:15]))
+
+    if mode == "replace":
+        new_levels = list(prepared_levels)
+    else:
+        new_levels = [deepcopy(lv) for lv in existing_levels] + prepared_levels
+
+    def _sort_key(lv):
+        if not isinstance(lv, dict):
+            return 0
+        try:
+            return int(lv.get("level_num") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    new_levels.sort(key=_sort_key)
+
+    draft = _get_or_create_active_draft(
+        game,
+        db,
+        user_id=current_user.id,
+        changelog=f"Nhập hàng loạt {len(prepared_levels)} màn ({mode})",
+    )
+    draft.levels = new_levels
+    flag_modified(draft, "levels")
+
+    game.levels = new_levels
+    flag_modified(game, "levels")
+    db.commit()
+    db.refresh(game)
+
+    return schemas.BulkImportLevelsOut(
+        valid=True,
+        dryRun=False,
+        mode=mode,
+        gameId=game.id,
+        levelsCount=len(prepared_levels),
+        questionsCount=total_questions,
+        totalXp=total_xp,
+        startLevelNum=start_level_num,
+        endLevelNum=end_level_num,
+        errors=[],
+        warnings=warnings,
+        message=f"Đã nhập {len(prepared_levels)} màn chơi vào game \"{game.title}\" ({mode}).",
+        game=schemas.GameOut.model_validate(game).model_dump(),
+    )
 
 
 # ---------- 4b. Cập nhật thông tin game (metadata + levels) ----------

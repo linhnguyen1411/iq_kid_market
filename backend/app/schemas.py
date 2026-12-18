@@ -538,6 +538,29 @@ class UploadGamesIn(BaseModel):
     gameObject: Any  # 1 game dict, hoặc list game dict
 
 
+class BulkImportLevelsIn(BaseModel):
+    gameId: str
+    levels: list[Any]
+    mode: str = "append"  # "append" | "replace"
+    dryRun: bool = False
+
+
+class BulkImportLevelsOut(BaseModel):
+    valid: bool
+    dryRun: bool = False
+    mode: str = "append"
+    gameId: str
+    levelsCount: int = 0
+    questionsCount: int = 0
+    totalXp: int = 0
+    startLevelNum: Optional[int] = None
+    endLevelNum: Optional[int] = None
+    errors: list[str] = []
+    warnings: list[str] = []
+    message: str = ""
+    game: Optional[GameOut] = None
+
+
 class AiGenerateIn(BaseModel):
     topic: str
     template_code: str
@@ -574,6 +597,7 @@ class SubmitAttemptIn(BaseModel):
     clientAttemptId: Optional[str] = None
     activityId: Optional[str] = None
     liveSessionId: Optional[str] = None
+    preview: Optional[bool] = False
 
 
 
@@ -605,6 +629,20 @@ class SubmitAttemptOut(BaseModel):
     questionIndex: int = 0
     totalQuestions: int = 1
     levelCompleted: bool = False
+    # Tổng điểm tốt nhất theo từng câu của màn (server-authoritative khi hoàn thành màn)
+    levelScore: int = 0
+
+
+def _shuffled_copy(items: Any) -> list:
+    """Xáo trộn bản sao danh sách và tránh giữ nguyên thứ tự gốc khi có từ 2 phần tử."""
+    shuffled = list(items)
+    if len(shuffled) < 2:
+        return shuffled
+    original = list(shuffled)
+    random.shuffle(shuffled)
+    if shuffled == original:
+        shuffled = shuffled[1:] + shuffled[:1]
+    return shuffled
 
 
 def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
@@ -623,6 +661,8 @@ def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
 
     if q_type in ("quiz", "true_false", "fill_blank"):
         clean.pop("answer", None)
+        if isinstance(clean.get("options"), list) and len(clean["options"]) >= 2:
+            clean["options"] = _shuffled_copy(clean["options"])
     elif q_type == "math":
         clean.pop("answer", None)
         clean.pop("result", None)
@@ -639,22 +679,31 @@ def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
                     opts.extend(["99", "0", "15"])
                 random.shuffle(opts)
                 clean["options"] = list(dict.fromkeys(opts))
+        if isinstance(clean.get("options"), list) and len(clean["options"]) >= 2:
+            clean["options"] = _shuffled_copy(clean["options"])
         clean.pop("answer", None)
     elif q_type == "sorting":
         # Xáo trộn thứ tự các thẻ để tránh rò rỉ thứ tự ban đầu
         if isinstance(clean.get("items"), list):
-            items_shuffled = copy.deepcopy(clean.get("items"))
-            random.shuffle(items_shuffled)
-            clean["items"] = items_shuffled
+            clean["items"] = _shuffled_copy(clean.get("items"))
         clean.pop("correct_order", None)
         clean.pop("target_order", None)
         clean.pop("correct_sequence_ids", None)
     elif q_type in ("language", "unscramble"):
         # Nếu là dạng unscramble: chuẩn bị scrambled_words / tokens nếu chỉ có correct_order / answer
-        if "correct_order" in clean and ("scrambled_words" not in clean or not clean.get("scrambled_words")):
-            words = list(clean.get("correct_order") or [])
-            random.shuffle(words)
+        correct_order = clean.get("correct_order")
+        if correct_order and ("scrambled_words" not in clean or not clean.get("scrambled_words")):
+            words = _shuffled_copy(correct_order)
+            if words == list(correct_order) and len(words) > 1:
+                words = words[1:] + words[:1]
             clean["scrambled_words"] = words
+        elif isinstance(clean.get("scrambled_words"), list) and len(clean["scrambled_words"]) >= 2:
+            words = _shuffled_copy(clean["scrambled_words"])
+            if correct_order and words == list(correct_order):
+                words = words[1:] + words[:1]
+            clean["scrambled_words"] = words
+        elif isinstance(clean.get("options"), list) and len(clean["options"]) >= 2:
+            clean["options"] = _shuffled_copy(clean["options"])
         if "tokens" not in clean and "scrambled" in clean:
             clean["tokens"] = clean.get("scrambled", "").split()
         clean.pop("answer", None)
@@ -664,6 +713,8 @@ def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
         clean.pop("correct_order", None)
     elif q_type in ("logic", "logic_grid"):
         clean.pop("answer", None)
+        if isinstance(clean.get("options"), list) and len(clean["options"]) >= 2:
+            clean["options"] = _shuffled_copy(clean["options"])
     elif q_type == "memory":
         clean.pop("solution", None)
     elif q_type == "flashcard":
@@ -672,6 +723,8 @@ def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
         clean.pop("answer", None)
         clean.pop("expected_output", None)
         clean.pop("target_block_sequence", None)
+        if isinstance(clean.get("options"), list) and len(clean["options"]) >= 2:
+            clean["options"] = _shuffled_copy(clean["options"])
     elif q_type == "scratch":
         clean.pop("target_block_sequence", None)
         clean.pop("expected_path", None)

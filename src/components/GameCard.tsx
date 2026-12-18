@@ -165,7 +165,9 @@ export const GameCard: React.FC<GameCardProps> = ({
 
         {!storeEnabled && (
           <p className="text-[10px] text-slate-500 text-center font-semibold">
-            +{LEVEL_XP_REWARD} XP mỗi màn hoàn thành
+            {game.total_xp && game.total_xp > 0
+              ? `Tổng +${game.total_xp} XP cho ${game.level_count || game.levels?.length || 1} màn chơi`
+              : `+${LEVEL_XP_REWARD} XP mỗi màn hoàn thành`}
           </p>
         )}
       </div>

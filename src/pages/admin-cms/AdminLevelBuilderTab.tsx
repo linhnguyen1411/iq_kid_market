@@ -28,7 +28,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
 
-  const [mode, setMode] = useState<'levels' | 'create_game' | 'ai_gen' | 'import_pack' | 'build_from_bank'>('levels');
+  const [mode, setMode] = useState<'levels' | 'create_game' | 'ai_gen' | 'import_pack' | 'build_from_bank' | 'bulk_import'>('levels');
   const [selectedGameId, setSelectedGameId] = useState<string>(initialGameId || games[0]?.id || 'g1');
   const [editingLevelNum, setEditingLevelNum] = useState<number | null>(initialLevelNum ?? null);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -90,6 +90,23 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
   const [packGradeMin, setPackGradeMin] = useState('1');
   const [packGradeMax, setPackGradeMax] = useState('2');
   const [packJson, setPackJson] = useState('');
+
+  // Bulk Import Levels (Admin only)
+  const [bulkGameId, setBulkGameId] = useState<string>(initialGameId || games[0]?.id || 'g1');
+  const [bulkMode, setBulkMode] = useState<'append' | 'replace'>('append');
+  const [bulkJson, setBulkJson] = useState('');
+  const [bulkPreview, setBulkPreview] = useState<{
+    valid: boolean;
+    levelsCount: number;
+    questionsCount: number;
+    totalXp: number;
+    startLevelNum?: number | null;
+    endLevelNum?: number | null;
+    errors: string[];
+    warnings: string[];
+    message: string;
+  } | null>(null);
+  const [bulkPreviewLoading, setBulkPreviewLoading] = useState(false);
 
   // Phase 3: Staging & Quality Gate Preview State
   const [importPreview, setImportPreview] = useState<{
@@ -429,6 +446,96 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
     }
   }, [mode]);
 
+  const bulkSampleJson = JSON.stringify([
+    {
+      title: 'Màn 1: Khởi động tư duy',
+      xp_reward: 80,
+      coin_reward: 20,
+      is_free: true,
+      questions: [
+        {
+          question_type: 'quiz',
+          prompt: 'Con vật nào sau đây biết bay?',
+          points: 25,
+          data: {
+            options: ['Con Chó', 'Con Mèo', 'Con Chim', 'Con Cá'],
+            answer: 'Con Chim',
+            explanation: 'Chim có cánh nên biết bay.',
+          },
+        },
+      ],
+    },
+  ], null, 2);
+
+  const parseBulkLevelsJson = (raw: string): any[] => {
+    let parsed: any;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err: any) {
+      throw new Error('Cú pháp JSON không hợp lệ: ' + (err?.message || ''));
+    }
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === 'object' && Array.isArray(parsed.levels)) return parsed.levels;
+    throw new Error("JSON phải là mảng các màn chơi hoặc object có trường 'levels'.");
+  };
+
+  const handlePreviewBulkImport = async () => {
+    if (!bulkGameId) {
+      setMsg({ type: 'err', text: 'Vui lòng chọn trò chơi cần nhập màn chơi!' });
+      return;
+    }
+    if (!bulkJson.trim()) {
+      setMsg({ type: 'err', text: 'Vui lòng dán JSON danh sách màn chơi!' });
+      return;
+    }
+    setBulkPreviewLoading(true);
+    setMsg(null);
+    try {
+      const levels = parseBulkLevelsJson(bulkJson);
+      const res = await api.admin.bulkImportLevels({
+        gameId: bulkGameId,
+        levels,
+        mode: bulkMode,
+        dryRun: true,
+      });
+      setBulkPreview(res);
+      playSynthSound(res.valid ? 'victory' : 'incorrect');
+    } catch (err: any) {
+      setBulkPreview(null);
+      setMsg({ type: 'err', text: err.message || 'Lỗi kiểm tra dữ liệu màn chơi' });
+      playSynthSound('incorrect');
+    } finally {
+      setBulkPreviewLoading(false);
+    }
+  };
+
+  const handleConfirmBulkImport = async () => {
+    if (!bulkGameId || !bulkJson.trim()) return;
+    setLoading(true);
+    setMsg(null);
+    try {
+      const levels = parseBulkLevelsJson(bulkJson);
+      const res = await api.admin.bulkImportLevels({
+        gameId: bulkGameId,
+        levels,
+        mode: bulkMode,
+        dryRun: false,
+      });
+      setMsg({ type: 'ok', text: res.message || 'Đã nhập hàng loạt màn chơi thành công!' });
+      playSynthSound('victory');
+      setBulkJson('');
+      setBulkPreview(null);
+      setSelectedGameId(bulkGameId);
+      await onRefreshGames();
+      setMode('levels');
+    } catch (err: any) {
+      setMsg({ type: 'err', text: err.message || 'Lỗi nhập hàng loạt màn chơi' });
+      playSynthSound('incorrect');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleCopyTemplatePrompt = () => {
     const template = templatesData[packTemplate];
     if (!template) return;
@@ -714,17 +821,35 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
               <Sparkles className="w-3.5 h-3.5 text-amber-300" /> Sinh Game Bằng AI (Admin)
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setMode('import_pack')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-              mode === 'import_pack'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            <Upload className="w-3.5 h-3.5" /> Import JSON Pack
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setMode('import_pack')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                mode === 'import_pack'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <Upload className="w-3.5 h-3.5" /> Import JSON Pack
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setBulkGameId(selectedGameId || games[0]?.id || '');
+                setMode('bulk_import');
+              }}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+                mode === 'bulk_import'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              <Database className="w-3.5 h-3.5" /> Nhập Hàng Loạt Màn (Admin)
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setMode('build_from_bank')}
@@ -920,18 +1045,20 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Thưởng XP:</label>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Thưởng XP (mỗi màn):</label>
                   <input
                     type="number"
+                    min={0}
                     value={levelXpReward}
                     onChange={(e) => setLevelXpReward(Number(e.target.value))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Thưởng Sao:</label>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Thưởng Sao (khi xong cả game):</label>
                   <input
                     type="number"
+                    min={0}
                     value={levelCoinReward}
                     onChange={(e) => setLevelCoinReward(Number(e.target.value))}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-mono font-bold"
@@ -2292,6 +2419,206 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                     );
                   })()}
                 </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Mode 5: Bulk Import Levels (Admin only) */}
+      {mode === 'bulk_import' && isAdmin && (
+        <div className="space-y-6 max-w-4xl mx-auto">
+          <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+            <div className="flex items-start gap-2.5 pb-3 border-b border-slate-100">
+              <div className="w-9 h-9 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold shrink-0">
+                <Database className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">
+                  Nhập Hàng Loạt Màn Chơi (Chỉ Admin)
+                </h3>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Dán mảng JSON gồm nhiều màn chơi để thêm hàng loạt vào một trò chơi. Hệ thống kiểm tra cấu trúc, làm sạch XSS,
+                  kiểm duyệt an toàn nội dung trẻ em và tính tổng XP trước khi lưu. Tối đa 100 màn mỗi lần, 2MB.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1.5">Trò chơi nhận màn chơi</label>
+                <select
+                  value={bulkGameId}
+                  onChange={(e) => {
+                    setBulkGameId(e.target.value);
+                    setBulkPreview(null);
+                  }}
+                  className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-hidden focus:border-indigo-400"
+                >
+                  {games.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.title} ({g.levels?.length ?? g.level_count ?? 0} màn)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1.5">Chế độ nhập</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkMode('append');
+                      setBulkPreview(null);
+                    }}
+                    className={`min-h-[44px] px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      bulkMode === 'append'
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Thêm nối tiếp (Append)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkMode('replace');
+                      setBulkPreview(null);
+                    }}
+                    className={`min-h-[44px] px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      bulkMode === 'replace'
+                        ? 'bg-rose-600 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Thay thế toàn bộ (Replace)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {bulkMode === 'replace' && (
+              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex items-start gap-2 text-xs text-rose-800 font-bold">
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                <span>Chế độ Replace sẽ xóa toàn bộ màn chơi hiện có của trò chơi đã chọn và thay bằng danh sách mới. Hành động này sẽ được ghi vào bản nháp CMS.</span>
+              </div>
+            )}
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="text-xs font-bold text-slate-700">Danh sách màn chơi (JSON array)</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBulkJson(bulkSampleJson);
+                    setBulkPreview(null);
+                  }}
+                  className="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Dán JSON mẫu
+                </button>
+              </div>
+              <textarea
+                value={bulkJson}
+                onChange={(e) => {
+                  setBulkJson(e.target.value);
+                  setBulkPreview(null);
+                }}
+                rows={12}
+                placeholder='[\n  {\n    "title": "Màn 1: Khởi động",\n    "xp_reward": 80,\n    "coin_reward": 20,\n    "is_free": true,\n    "questions": [\n      { "question_type": "quiz", "prompt": "...", "points": 25, "data": { ... } }\n    ]\n  }\n]'
+                className="w-full font-mono text-[16px] sm:text-xs bg-slate-950 text-emerald-300 border border-slate-800 rounded-2xl p-4 outline-hidden focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+              <button
+                type="button"
+                disabled={bulkPreviewLoading || !bulkJson.trim() || !bulkGameId}
+                onClick={handlePreviewBulkImport}
+                className="min-h-[44px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
+              >
+                <Eye className="w-4 h-4" />
+                <span>{bulkPreviewLoading ? 'Đang kiểm tra…' : 'Kiểm tra trước (Dry-run)'}</span>
+              </button>
+
+              {bulkPreview?.valid && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleConfirmBulkImport}
+                  className="min-h-[44px] px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2 transition active:scale-95 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {loading
+                      ? 'Đang nhập…'
+                      : `Xác nhận nhập ${bulkPreview.levelsCount} màn (${bulkMode === 'replace' ? 'Replace' : 'Append'})`}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {bulkPreview && (
+            <div
+              className={`p-5 rounded-3xl border shadow-xs space-y-3 ${
+                bulkPreview.valid
+                  ? 'bg-emerald-50/70 border-emerald-200'
+                  : 'bg-rose-50/70 border-rose-200'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-black text-sm text-slate-800">
+                {bulkPreview.valid ? (
+                  <>
+                    <ShieldCheck className="w-5 h-5 text-emerald-600" />
+                    <span>Hợp lệ — sẵn sàng nhập {bulkPreview.levelsCount} màn</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldAlert className="w-5 h-5 text-rose-600" />
+                    <span>Phát hiện lỗi — chưa thể nhập</span>
+                  </>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-bold text-slate-700">
+                <span className="px-2.5 py-1 bg-white/80 rounded-lg">{bulkPreview.levelsCount} màn</span>
+                <span className="px-2.5 py-1 bg-white/80 rounded-lg">{bulkPreview.questionsCount} câu hỏi</span>
+                <span className="px-2.5 py-1 bg-white/80 rounded-lg">+{bulkPreview.totalXp} XP tổng</span>
+                {bulkPreview.startLevelNum != null && bulkPreview.endLevelNum != null && (
+                  <span className="px-2.5 py-1 bg-white/80 rounded-lg">
+                    Màn #{bulkPreview.startLevelNum}–#{bulkPreview.endLevelNum}
+                  </span>
+                )}
+              </div>
+
+              {bulkPreview.errors.length > 0 && (
+                <div>
+                  <h5 className="font-bold text-xs text-rose-800 mb-1">Lỗi cần sửa:</h5>
+                  <ul className="list-disc list-inside text-xs text-rose-700 space-y-1">
+                    {bulkPreview.errors.map((err, i) => (
+                      <li key={i}>{err}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {bulkPreview.warnings.length > 0 && (
+                <div>
+                  <h5 className="font-bold text-xs text-amber-800 mb-1">Cảnh báo:</h5>
+                  <ul className="list-disc list-inside text-xs text-amber-700 space-y-1">
+                    {bulkPreview.warnings.map((w, i) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {bulkPreview.valid && bulkMode === 'replace' && (
+                <p className="text-xs font-bold text-rose-700">
+                  Lưu ý: thao tác Replace sẽ thay toàn bộ màn hiện tại của trò chơi đã chọn.
+                </p>
               )}
             </div>
           )}

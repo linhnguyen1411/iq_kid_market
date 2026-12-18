@@ -57,6 +57,8 @@ def test_guest_can_complete_play_wrong_retry_and_replay_without_account(client, 
     assert rdata["guest"] is True
     assert rdata["requiresAccount"] is True
     assert rdata["xpAwarded"] == 0
+    assert rdata["levelCompleted"] is True
+    assert rdata["levelScore"] > 0
 
     # Chơi lại màn khác không cần tài khoản (kể cả màn 6 vì đang giai đoạn miễn phí)
     replay = client.post("/api/attempts/submit", json={
@@ -101,9 +103,9 @@ def test_logged_in_wrong_answer_returns_hint_and_retry(client, student_auth, db_
     retry_data = retry.json()
     assert retry_data["isCorrect"] is True
     assert retry_data["retryAllowed"] is False
-    assert retry_data["xpAwarded"] == 10
+    assert retry_data["xpAwarded"] == 30  # 50% XP cấu hình của màn g1 (60) do sai trước đó
     db_session.refresh(user_before)
-    assert (user_before.xp or 0) == xp_before + 10
+    assert (user_before.xp or 0) == xp_before + 30
 
 
 # ---------------------------------------------------------------------------
@@ -228,7 +230,7 @@ def test_parent_login_by_email_child_crud_enter_and_delete(client, db_session):
     }, headers=child_headers)
     assert submit.status_code == 200
     assert submit.json()["isCorrect"] is True
-    assert submit.json()["xpAwarded"] == 20
+    assert submit.json()["xpAwarded"] == 60  # XP cấu hình màn 1 của g1
     assert submit.json()["requiresAccount"] is False
 
     # Xóa hồ sơ con: xóa luôn dữ liệu học tập của con
@@ -391,7 +393,7 @@ def test_free_phase_true_game_metadata_level_count_and_xp(client, db_session):
     data = res.json()
     game = db_session.get(models.Game, "g2")
     assert data["level_count"] == len(game.levels) == 30
-    assert data["total_xp"] == 30 * 20
+    assert data["total_xp"] == 2400  # tổng xp_reward đã cấu hình của 30 màn g2
     assert data["all_levels_free"] is True
     assert data["plays_count"] == db_session.query(models.Attempt).filter_by(game_id="g2").count()
     assert data["rating_avg"] == 0
@@ -407,7 +409,7 @@ def test_free_phase_true_game_metadata_level_count_and_xp(client, db_session):
         assert isinstance(item["level_count"], int)
         assert item["all_levels_free"] is True
     assert by_id["g2"]["level_count"] == 30
-    assert by_id["g2"]["total_xp"] == 30 * 20
+    assert by_id["g2"]["total_xp"] == 2400
 
     # Danh mục trả về số game thật đang xuất bản
     cats = client.get("/api/categories").json()

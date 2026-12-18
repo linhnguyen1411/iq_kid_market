@@ -388,7 +388,8 @@ def test_engine_content_contract_sanitization_across_all_engines():
     quiz_data = {"question": "Q?", "options": ["A", "B", "C"], "answer": "A"}
     san_quiz = sanitize_question_data_for_learner("quiz", quiz_data)
     assert "answer" not in san_quiz
-    assert san_quiz["options"] == ["A", "B", "C"]
+    assert sorted(san_quiz["options"]) == ["A", "B", "C"]
+    assert san_quiz["options"] != ["A", "B", "C"]
 
     # 2. Math
     math_data = {"expression": "12 * 12", "answer": "144"}
