@@ -57,7 +57,7 @@ const CONTENT: Record<
       {
         heading: '5. Liên hệ',
         paragraphs: [
-          'Mọi câu hỏi về điều khoản sử dụng, vui lòng liên hệ House & Life qua hotline 0947 92 43 43 hoặc website houseandlife.vn.',
+          'Mọi câu hỏi về điều khoản sử dụng, vui lòng liên hệ House & Life qua hotline 0905 777 594 (Mr. Linh) hoặc website houseandlife.vn.',
         ],
       },
     ],
@@ -98,7 +98,7 @@ const CONTENT: Record<
         bullets: [
           'Xem và chỉnh sửa thông tin tài khoản, hồ sơ của bé trong trang Hồ sơ.',
           'Bật/tắt hiển thị bảng vàng bằng biệt danh hoặc xóa hồ sơ của bé.',
-          'Xóa tài khoản và dữ liệu liên quan trực tiếp trong trang Hồ sơ, hoặc liên hệ hotline 0947 92 43 43 để được hỗ trợ xóa sạch.',
+          'Xóa tài khoản và dữ liệu liên quan trực tiếp trong trang Hồ sơ, hoặc liên hệ hotline 0905 777 594 (Mr. Linh) để được hỗ trợ xóa sạch.',
         ],
       },
       {
@@ -110,7 +110,7 @@ const CONTENT: Record<
       {
         heading: '6. Liên hệ',
         paragraphs: [
-          'Nếu phụ huynh có câu hỏi về quyền riêng tư của trẻ, vui lòng liên hệ House & Life qua hotline 0947 92 43 43 hoặc website houseandlife.vn.',
+          'Nếu phụ huynh có câu hỏi về quyền riêng tư của trẻ, vui lòng liên hệ House & Life qua hotline 0905 777 594 (Mr. Linh) hoặc website houseandlife.vn.',
         ],
       },
     ],
@@ -137,13 +137,13 @@ const CONTENT: Record<
         bullets: [
           'Chính sách thanh toán, mã đơn hàng và chính sách hoàn tiền cụ thể sẽ được công bố rõ ràng trước khi mở tính năng.',
           'Mọi giao dịch (nếu có) sẽ do phụ huynh chủ động thực hiện và được House & Life đối soát thủ công; không tự động kích hoạt khi chưa được phụ huynh xác nhận.',
-          'Yêu cầu hoàn tiền (nếu có) sẽ được tiếp nhận qua hotline 0947 92 43 43 và xử lý theo chính sách được công bố tại thời điểm giao dịch.',
+          'Yêu cầu hoàn tiền (nếu có) sẽ được tiếp nhận qua hotline 0905 777 594 (Mr. Linh) và xử lý theo chính sách được công bố tại thời điểm giao dịch.',
         ],
       },
       {
         heading: '3. Liên hệ hỗ trợ',
         paragraphs: [
-          'Nếu phụ huynh có bất kỳ thắc mắc nào về thanh toán hoặc hoàn tiền, vui lòng liên hệ House & Life qua hotline 0947 92 43 43 hoặc website houseandlife.vn.',
+          'Nếu phụ huynh có bất kỳ thắc mắc nào về thanh toán hoặc hoàn tiền, vui lòng liên hệ House & Life qua hotline 0905 777 594 (Mr. Linh) hoặc website houseandlife.vn.',
         ],
       },
     ],
@@ -201,11 +201,11 @@ export const LegalPage: React.FC<LegalPageProps> = ({ kind }) => {
 
         <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <a
-            href="tel:0947924343"
+            href="tel:0905777594"
             className="inline-flex items-center gap-2 text-xs font-bold text-indigo-600 hover:text-indigo-800 min-h-[44px]"
           >
             <Phone className="w-4 h-4" />
-            <span>Hotline hỗ trợ: 0947 92 43 43</span>
+            <span>Hotline hỗ trợ: 0905 777 594 (Mr. Linh)</span>
           </a>
           <div className="flex flex-wrap gap-3 text-xs font-bold text-slate-500">
             <Link to={paths.terms} className="hover:text-indigo-600">Điều khoản</Link>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  X, Play, Coins, Star, Trophy, Sparkles,
+  X, Play, Star, Trophy, Sparkles,
   BookOpen, Lock, Unlock,
 } from 'lucide-react';
 import { Game } from '../types';
@@ -24,7 +24,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   onPlayGame,
   onInitiatePurchase,
 }) => {
-  const { paymentsEnabled, features } = useAuth();
+  const { storeEnabled, features } = useAuth();
   const [activeGame, setActiveGame] = useState<Game>(game);
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   const levels = activeGame.levels || [];
   const totalLevels = activeGame.level_count ?? (levels.length || 0);
   const paidCount = paidLevelCount(totalLevels, features);
-  const needsUnlock = paymentsEnabled && !isPurchased && activeGame.price > 0 && paidCount > 0;
+  const needsUnlock = storeEnabled && !isPurchased && activeGame.price > 0 && paidCount > 0;
   const hasRating = typeof activeGame.rating_avg === 'number' && activeGame.rating_avg > 0;
   const playsCount = activeGame.plays_count || 0;
 
@@ -86,7 +86,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                 Khối Lớp {game.grade_from}-{game.grade_to}
               </span>
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                {paymentsEnabled ? `${FREE_LEVEL_COUNT} màn free` : 'Miễn phí toàn bộ'}
+                {storeEnabled ? `${FREE_LEVEL_COUNT} màn free` : 'Miễn phí toàn bộ'}
               </span>
             </div>
 
@@ -127,7 +127,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
           <div>
             <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Học Phí</span>
             <span className={`text-sm font-black ${needsUnlock ? 'text-pink-600 font-mono' : 'text-emerald-600'}`}>
-              {!paymentsEnabled
+              {!storeEnabled
                 ? 'Miễn phí'
                 : isPurchased
                 ? 'Đã mở'
@@ -153,7 +153,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               <span>
-                {paymentsEnabled
+                {storeEnabled
                   ? `LỘ TRÌNH (${totalLevels || 1} MÀN · ${FREE_LEVEL_COUNT} FREE + ${Math.max(0, (totalLevels || 0) - FREE_LEVEL_COUNT)} LOCK)`
                   : `LỘ TRÌNH (${totalLevels || 1} MÀN · MIỄN PHÍ)`}
               </span>
@@ -174,7 +174,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                         onClose();
                         playSynthSound('click');
                         onPlayGame(activeGame, levelNum);
-                      } else if (paymentsEnabled) {
+                      } else if (storeEnabled) {
                         playSynthSound('click');
                         onInitiatePurchase(activeGame);
                       }
@@ -198,7 +198,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                       {unlocked ? (
                         <>
                           <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                            {!paymentsEnabled || levelNum <= FREE_LEVEL_COUNT ? 'Miễn phí' : 'Đã mở'}
+                            {!storeEnabled || levelNum <= FREE_LEVEL_COUNT ? 'Miễn phí' : 'Đã mở'}
                           </span>
                           <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
                             +{LEVEL_XP_REWARD} XP
@@ -229,7 +229,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
           >
             <Play className="w-4 h-4 fill-white" />
             <span>
-              {paymentsEnabled
+              {storeEnabled
                 ? isPurchased
                   ? 'CHƠI TẤT CẢ MÀN 🚀'
                   : `CHƠI ${FREE_LEVEL_COUNT} MÀN FREE 🚀`
@@ -247,15 +247,15 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
               className="flex-1 min-h-[48px] py-3.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
             >
               <Unlock className="w-4 h-4 text-amber-200" />
-              <span>MỞ {paidCount} MÀN · {game.price.toLocaleString('vi-VN')} XU</span>
-              <Coins className="w-4 h-4 text-amber-300" />
+              <span>MỞ {paidCount} MÀN · {game.price.toLocaleString('vi-VN')} SAO</span>
+              <Star className="w-4 h-4 fill-amber-300 text-amber-300" />
             </button>
           )}
         </div>
 
-        {!paymentsEnabled && (
+        {!storeEnabled && (
           <p className="mt-3 text-center text-[11px] text-slate-500 font-semibold">
-            Giai đoạn học miễn phí: mọi màn chơi đều mở, không cần nạp ví hay mua xu.
+            Tất cả màn chơi đang mở miễn phí — không cần nạp ví hay mua Sao.
           </p>
         )}
       </div>

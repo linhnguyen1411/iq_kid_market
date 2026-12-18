@@ -291,7 +291,7 @@ def build_game_from_blueprint(
             "title": f"Màn {level_num}: {q.topic or q.skill or clean_title}",
             "xp_reward": xp_reward,
             "coin_reward": coin_reward,
-            "is_free": is_level_free(level_num),
+            "is_free": is_level_free(level_num, db),
             "questions": [
                 {
                     "id": f"{game_id}_l{level_num}_q1",

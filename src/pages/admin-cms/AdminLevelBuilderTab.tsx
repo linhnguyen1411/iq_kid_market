@@ -840,7 +840,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Thưởng Xu:</label>
+                  <label className="text-[11px] font-bold text-slate-600 block mb-1">Thưởng Sao:</label>
                   <input
                     type="number"
                     value={levelCoinReward}
@@ -1236,7 +1236,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-600 block mb-1">Giá mở khóa (Xu Napas):</label>
+              <label className="text-xs font-bold text-slate-600 block mb-1">Giá mở khóa (Sao):</label>
               <input
                 type="number"
                 value={newPrice}
@@ -1832,7 +1832,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-bold text-slate-700 block mb-1">Giá (Xu):</label>
+                        <label className="text-[11px] font-bold text-slate-700 block mb-1">Giá (Sao):</label>
                         <input
                           type="number"
                           min={0}

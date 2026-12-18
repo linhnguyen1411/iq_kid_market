@@ -27,7 +27,7 @@ def _require_payments_enabled():
     if not config.PAYMENTS_ENABLED:
         raise HTTPException(
             status_code=403,
-            detail="Tính năng ví, nạp tiền và mua bằng xu đang tắt trong giai đoạn học miễn phí.",
+            detail="Tính năng ví, nạp tiền và mua bằng Sao đang tắt trong giai đoạn học miễn phí.",
         )
 
 

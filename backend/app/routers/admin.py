@@ -28,6 +28,8 @@ from ..game_config import (
     DEFAULT_LEVEL_COUNT,
     FREE_LEVEL_COUNT,
     TEXT_PACK_TEMPLATES,
+    BETA_UNLOCK_ALL_KEY,
+    BETA_UNLOCK_ALL_DEFAULT,
     is_text_pack_template,
     is_level_free,
 )
@@ -1061,7 +1063,7 @@ def build_game_from_bank(
             "title": f"Màn {level_num}: {q.topic or q.skill or clean_title}",
             "xp_reward": 80,
             "coin_reward": 20,
-            "is_free": is_level_free(level_num),
+            "is_free": is_level_free(level_num, db),
             "questions": [
                 {
                     "id": f"{game_id}_l{level_num}_q1",
@@ -1187,7 +1189,7 @@ def add_questions_from_bank(
             "title": f"Màn {level_num}: {q.topic or q.skill or game.title}",
             "xp_reward": 80,
             "coin_reward": 20,
-            "is_free": is_level_free(level_num),
+            "is_free": is_level_free(level_num, db),
             "questions": [
                 {
                     "id": f"{game_id}_l{level_num}_q1",
@@ -2539,7 +2541,42 @@ def get_admin_settings(
     result = {s.key: s.value for s in settings}
     if "creator_revenue_share_percent" not in result:
         result["creator_revenue_share_percent"] = str(financial_service.DEFAULT_CREATOR_REVENUE_SHARE_PERCENT)
+    if BETA_UNLOCK_ALL_KEY not in result:
+        result[BETA_UNLOCK_ALL_KEY] = "true" if BETA_UNLOCK_ALL_DEFAULT else "false"
     return result
+
+
+@router.put("/settings/beta-unlock-all")
+def update_beta_unlock_all_setting(
+    body: schemas.BetaUnlockAllSettingIn,
+    current_user: models.User = Depends(require_roles(["admin"])),
+    db: Session = Depends(get_db),
+):
+    """Bật/tắt chế độ beta mở khóa toàn bộ trò chơi và bài học. Chỉ dành cho Quản trị viên."""
+    value = "true" if body.enabled else "false"
+    setting = db.query(models.PlatformSetting).filter_by(key=BETA_UNLOCK_ALL_KEY).first()
+    if not setting:
+        setting = models.PlatformSetting(
+            key=BETA_UNLOCK_ALL_KEY,
+            value=value,
+            description="Giai đoạn beta: mở khóa toàn bộ trò chơi và bài học miễn phí",
+        )
+        db.add(setting)
+    else:
+        setting.value = value
+
+    db.commit()
+    message = (
+        "Đã bật mở khóa toàn bộ trong giai đoạn beta! Mọi trò chơi và bài học đều miễn phí."
+        if body.enabled
+        else "Đã tắt mở khóa toàn bộ. Hệ thống quay lại quy tắc mở khóa theo cấu hình thanh toán."
+    )
+    return {
+        "success": True,
+        "beta_unlock_all": body.enabled,
+        "unlockAll": body.enabled,
+        "message": message,
+    }
 
 
 @router.put("/settings/revenue-share")

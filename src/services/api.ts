@@ -9,7 +9,7 @@ import {
   ActivityProgressMatrix, ActivityProgressItem,
   JoinClassPreview, JoinActivityPreview,
   LiveSession, LiveSnapshot, LiveTicketOut,
-  ChildProfile, SessionFeatures, User, Wallet,
+  ChildProfile, SessionFeatures, PublicFeatures, User, Wallet,
   TopupOrder, WalletOverview, ParentTopupOrdersResponse, AdminTopupListResponse,
 } from '../types';
 
@@ -114,6 +114,9 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
 }
 
 export const api = {
+  // ---------- PUBLIC FEATURES ----------
+  getFeatures: () => apiRequest<PublicFeatures>('/features'),
+
   // ---------- AUTH & USER ----------
   auth: {
     guest: (data: { display_name: string }) =>
@@ -414,6 +417,8 @@ export const api = {
         success: boolean;
         xpAwarded: number;
         coinAwarded: number;
+        starBonus?: number;
+        newBalance?: number;
         newXP: number;
         newLevel: number;
         levelUp: boolean;
@@ -715,6 +720,17 @@ export const api = {
   admin: {
     getStats: (creatorId?: string) =>
       apiRequest<AdminStats>(`/admin/stats${creatorId ? `?creatorId=${encodeURIComponent(creatorId)}` : ''}`),
+
+    getSettings: () => apiRequest<Record<string, string>>('/admin/settings'),
+
+    updateBetaUnlockAll: (enabled: boolean) =>
+      apiRequest<{ success: boolean; beta_unlock_all: boolean; unlockAll: boolean; message: string }>(
+        '/admin/settings/beta-unlock-all',
+        {
+          method: 'PUT',
+          body: JSON.stringify({ enabled }),
+        },
+      ),
 
     createGame: (data: {
       title: string;

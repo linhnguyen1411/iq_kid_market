@@ -173,7 +173,7 @@ def test_connected_placement_filters_expired_and_click_redirects_through_cms(cli
                         "iqkids:result": {"enabled": True},
                         "iqkids:parent-article-end": {"enabled": True},
                     },
-                    "brand": {"name": "IQ Kids", "owner": "House & Life", "hotline": "0947 92 43 43"},
+                    "brand": {"name": "IQ Kids", "owner": "House & Life", "hotline": "0905 777 594 (Mr. Linh)"},
                 },
             }
         if path_or_url.startswith("/api/public/affiliate/placements/"):

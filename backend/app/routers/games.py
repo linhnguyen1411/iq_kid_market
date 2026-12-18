@@ -119,13 +119,15 @@ def list_games(
     else:  # "popular" mặc định
         q = q.order_by(models.Game.plays_count.desc(), models.Game.rating_avg.desc(), models.Game.created_at.desc())
 
+    all_levels_free = game_config.all_content_unlocked(db)
+
     def _sanitize_list_item(g: models.Game) -> dict:
         d = schemas.GameOut.model_validate(g).model_dump()
         d["levels"] = None  # Xóa bỏ hoàn toàn câu hỏi/đáp án khỏi danh sách Marketplace
         lv_count = _level_count(g)
         d["level_count"] = lv_count
         d["total_xp"] = lv_count * game_config.LEVEL_XP_REWARD
-        d["all_levels_free"] = not game_config.monetization_enabled()
+        d["all_levels_free"] = all_levels_free
         return d
 
     # 7. Phân trang
@@ -229,7 +231,7 @@ def get_game_detail(
     lv_count = len(levels) if isinstance(levels, list) else 0
     data["level_count"] = lv_count
     data["total_xp"] = lv_count * game_config.LEVEL_XP_REWARD
-    data["all_levels_free"] = not game_config.monetization_enabled()
+    data["all_levels_free"] = game_config.all_content_unlocked(db)
     if resolved_gv:
         data["current_version_num"] = resolved_gv.version_num
 
@@ -261,10 +263,15 @@ def purchase_game(
     """
     _ = config  # giữ import cho các cờ tính năng sau này
     buyer_id = current_user.id
+    if game_config.beta_unlock_all_enabled(db):
+        raise HTTPException(
+            status_code=403,
+            detail="Tất cả trò chơi đang được mở miễn phí trong giai đoạn beta, bé không cần mua.",
+        )
     if not game_config.monetization_enabled():
         raise HTTPException(
             status_code=403,
-            detail="Tính năng mua game bằng xu đang tắt trong giai đoạn học miễn phí. Mọi trò chơi đều mở miễn phí.",
+            detail="Tính năng mua game bằng Sao đang tắt trong giai đoạn học miễn phí. Mọi trò chơi đều mở miễn phí.",
         )
     if body.userId and body.userId != current_user.id and current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Bạn không thể dùng ví của người khác để mua game!")

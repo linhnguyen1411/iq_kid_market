@@ -9,6 +9,7 @@ from ..database import get_db
 from ..auth_utils import require_roles, get_current_user_required, get_current_user_optional
 from ..daily_quests import update_quest_progress, XP_PER_LEVEL
 from ..exercise_evaluator import evaluate_exercise
+from ..star_rewards import award_star_bonus
 
 router = APIRouter(tags=["scratch"])
 
@@ -162,9 +163,10 @@ def get_scratch_courses(
         lessons_data = []
         previous_lesson_completed = True  # Bài 1 luôn mở khóa mặc định
         is_course_free = (c.price or 0) <= 0
-        # Giai đoạn học miễn phí: mọi khóa học đều mở, không khóa theo mua khóa
+        # Giai đoạn học miễn phí / beta unlock-all: mọi khóa học đều mở, không khóa theo mua khóa
+        all_unlocked = game_config.all_content_unlocked(db)
         is_course_purchased = (
-            not game_config.monetization_enabled()
+            all_unlocked
             or is_admin_or_teacher
             or is_course_free
             or (c.id in purchased_course_ids)
@@ -175,8 +177,8 @@ def get_scratch_courses(
             is_completed = p.completed if p else False
             stars = p.stars_earned if p else 0
 
-            if is_admin_or_teacher:
-                # Bypass toàn bộ cho Admin / Giáo viên xem trước và kiểm thử
+            if is_admin_or_teacher or all_unlocked:
+                # Bypass toàn bộ cho Admin / Giáo viên hoặc giai đoạn beta unlock-all
                 is_locked = False
                 lock_reason = None
             elif l.lesson_num == 1:
@@ -251,8 +253,9 @@ def get_scratch_course_detail(
     target_user_id = userId if (is_admin and userId) else (current_user.id if current_user else None)
 
     user_progress_map = {}
+    all_unlocked = game_config.all_content_unlocked(db)
     is_course_purchased = (
-        not game_config.monetization_enabled()
+        all_unlocked
         or is_admin_or_teacher
         or (course.price or 0) <= 0
     )
@@ -274,7 +277,7 @@ def get_scratch_course_detail(
         is_completed = p.completed if p else False
         stars = p.stars_earned if p else 0
 
-        if is_admin_or_teacher:
+        if is_admin_or_teacher or all_unlocked:
             is_locked = False
             lock_reason = None
         elif l.lesson_num == 1:
@@ -344,7 +347,7 @@ def get_scratch_lesson(
     target_user_id = userId if (is_admin and userId) else (current_user.id if current_user else None)
 
     # Kiểm tra điều kiện mở khóa cho học sinh
-    if not is_admin_or_teacher and lesson_num > 1:
+    if not is_admin_or_teacher and not game_config.all_content_unlocked(db) and lesson_num > 1:
         course = db.get(models.ScratchCourse, course_id)
         course_price = (course.price or 0) if course else 0
         if game_config.monetization_enabled() and course_price > 0:
@@ -403,10 +406,15 @@ def purchase_scratch_course(
     current_user: models.User = Depends(get_current_user_required),
     db: Session = Depends(get_db),
 ):
+    if game_config.beta_unlock_all_enabled(db):
+        raise HTTPException(
+            status_code=403,
+            detail="Tất cả khóa học đang được mở miễn phí trong giai đoạn beta, bé không cần mua.",
+        )
     if not game_config.monetization_enabled():
         raise HTTPException(
             status_code=403,
-            detail="Tính năng mua khóa học bằng xu đang tắt trong giai đoạn học miễn phí.",
+            detail="Tính năng mua khóa học bằng Sao đang tắt trong giai đoạn học miễn phí.",
         )
 
     course = db.get(models.ScratchCourse, course_id)
@@ -499,7 +507,7 @@ def submit_scratch_lesson(
 
     # Kiểm tra điều kiện mua khóa học & hoàn thành bài trước cho học sinh
     is_admin_or_teacher = bool(current_user.role in ["admin", "teacher"])
-    if not is_admin_or_teacher and body.lessonNum > 1:
+    if not is_admin_or_teacher and not game_config.all_content_unlocked(db) and body.lessonNum > 1:
         course = db.get(models.ScratchCourse, body.courseId)
         course_price = (course.price or 0) if course else 0
         if game_config.monetization_enabled() and course_price > 0:
@@ -530,6 +538,8 @@ def submit_scratch_lesson(
             "hint": hint,
             "xpAwarded": 0,
             "coinAwarded": 0,
+            "starBonus": 0,
+            "newBalance": user.wallet.balance if user.wallet else 0,
             "nextLessonNum": None,
             "starsEarned": 0,
             "alreadyRewarded": False,
@@ -575,6 +585,8 @@ def submit_scratch_lesson(
 
     xp_gain = 0
     coin_gain = 0
+    star_bonus = 0
+    new_balance = None
     if not was_already_completed:
         update_quest_progress(db, user.id, "scratch_complete")
         # Thưởng XP cho học sinh (chỉ thưởng lần đầu tiên)
@@ -582,21 +594,17 @@ def submit_scratch_lesson(
         user.xp = (user.xp or 0) + xp_gain
         user.level = ((user.xp or 0) // XP_PER_LEVEL) + 1
 
-        # Giai đoạn học miễn phí: không thưởng xu/Sao IQ vào ví
-        if game_config.monetization_enabled():
-            coin_gain = 10
-            wallet = user.wallet
-            if wallet:
-                wallet.balance += coin_gain
-                tx = models.WalletTransaction(
-                    id=f"tx_scratch_{int(time.time()*1000)}",
-                    wallet_user_id=wallet.user_id,
-                    amount=coin_gain,
-                    type="thưởng chơi game",
-                    detail=f'Thưởng hoàn thành bài học Scratch: "{lesson.title}" (+{coin_gain} xu)',
-                    created_at=now_dt,
-                )
-                db.add(tx)
+        # Tự động cộng ngẫu nhiên 1-5 Sao thưởng vào ví sau khi hoàn thành bài học lần đầu
+        star_bonus, new_balance = award_star_bonus(
+            db,
+            user,
+            reason=f'Hoàn thành bài học Scratch: "{lesson.title}"',
+            reference_type="scratch_lesson",
+            reference_id=f"{body.courseId}:{body.lessonNum}",
+            now_dt=now_dt,
+        )
+        # Tương thích API cũ: coinAwarded phản ánh số Sao thưởng vừa nhận
+        coin_gain = star_bonus
 
     db.commit()
     db.refresh(user)
@@ -617,11 +625,17 @@ def submit_scratch_lesson(
         else eval_message
     )
 
+    if new_balance is None:
+        fresh_wallet = db.query(models.Wallet).filter(models.Wallet.user_id == user.id).first()
+        new_balance = fresh_wallet.balance if fresh_wallet else 0
+
     return {
         "success": True,
         "message": message,
         "xpAwarded": xp_gain,
         "coinAwarded": coin_gain,
+        "starBonus": star_bonus,
+        "newBalance": new_balance,
         "nextLessonNum": (body.lessonNum + 1) if next_lesson else None,
         "starsEarned": 3,
         "alreadyRewarded": was_already_completed,

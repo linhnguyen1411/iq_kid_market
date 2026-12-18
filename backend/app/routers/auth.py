@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request, Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from .. import models, schemas, config
+from .. import models, schemas, config, game_config
 from ..database import get_db
 from ..rate_limiter import rate_limit
 from ..auth_utils import (
@@ -86,6 +86,7 @@ def _build_auth_response(user: models.User, db: Session) -> dict:
         "children": children,
         "features": {
             "paymentsEnabled": bool(config.PAYMENTS_ENABLED),
+            "unlockAll": game_config.beta_unlock_all_enabled(db),
         },
     }
 

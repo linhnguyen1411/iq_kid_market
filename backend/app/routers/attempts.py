@@ -9,6 +9,7 @@ from ..auth_utils import get_current_user_required, get_current_user_optional
 from ..game_evaluator import evaluate_game_answer
 from ..daily_quests import unlock_daily_spin, update_quest_progress, update_daily_streak, XP_PER_LEVEL
 from ..game_config import can_access_level, FREE_LEVEL_COUNT, LEVEL_XP_REWARD, monetization_enabled
+from ..star_rewards import award_star_bonus
 from .live import manager as live_manager
 import asyncio
 
@@ -197,9 +198,10 @@ def submit_attempt(
             "newLevel": user.level or 1,
             "newStreak": user.streak or 0,
             "coinReward": 0,
+            "starBonus": 0,
             "newBalance": user.wallet.balance if user.wallet else 0,
             "unlockedAchievements": [],
-            "message": "Chế độ chơi thử Admin — không tính XP, xu hay bảng xếp hạng.",
+            "message": "Chế độ chơi thử Admin — không tính XP, Sao hay bảng xếp hạng.",
             "gameCleared": False,
             "alreadyRewarded": False,
         }
@@ -261,9 +263,9 @@ def submit_attempt(
     if not can_access_level(
         body.levelNum,
         owned or (active_classroom_activity is not None),
-
         is_admin_preview=is_admin,
         is_creator=is_creator,
+        db=db,
     ):
         raise HTTPException(
             status_code=403,
@@ -339,6 +341,7 @@ def submit_attempt(
             "newLevel": 1,
             "newStreak": 0,
             "coinReward": 0,
+            "starBonus": 0,
             "newBalance": 0,
             "unlockedAchievements": [],
             "message": (
@@ -389,6 +392,7 @@ def submit_attempt(
                 "newLevel": user.level or 1,
                 "newStreak": user.streak or 0,
                 "coinReward": 0,
+                "starBonus": 0,
                 "newBalance": user.wallet.balance if user.wallet else 0,
                 "unlockedAchievements": [],
                 "message": "Kết quả đã được ghi nhận trước đó (Idempotent).",
@@ -499,6 +503,7 @@ def submit_attempt(
             "newLevel": user.level or 1,
             "newStreak": user.streak or 0,
             "coinReward": 0,
+            "starBonus": 0,
             "newBalance": user.wallet.balance if user.wallet else 0,
             "unlockedAchievements": [],
             "message": feedback or "Đáp án chưa chính xác. Thử lại nhé!",
@@ -528,10 +533,11 @@ def submit_attempt(
 
     xp_reward = 0
     coin_reward = 0
+    star_bonus = 0
     if first_level_clear:
         xp_reward = LEVEL_XP_REWARD
     if monetization_enabled() and first_full_clear:
-        # Khi bật thanh toán thật: thưởng thêm xu một lần khi clear toàn bộ game
+        # Khi bật thanh toán thật: thưởng thêm Sao một lần khi clear toàn bộ game
         _, coin_reward = _game_completion_rewards(game, levels=resolved_levels)
 
     old_level = user.level or 1
@@ -541,7 +547,7 @@ def submit_attempt(
     level_up = (user.level or 1) > old_level
 
     wallet = user.wallet
-    if coin_reward:
+    if first_level_clear or coin_reward:
         locked_wallet = (
             db.query(models.Wallet)
             .filter(models.Wallet.user_id == user.id)
@@ -550,16 +556,35 @@ def submit_attempt(
         )
         if locked_wallet:
             wallet = locked_wallet
-            wallet.balance += coin_reward
-            tx = models.WalletTransaction(
+        if coin_reward:
+            if wallet is None:
+                wallet = models.Wallet(user_id=user.id, balance=0)
+                db.add(wallet)
+                db.flush()
+            before_coin = wallet.balance or 0
+            wallet.balance = before_coin + coin_reward
+            db.add(models.WalletTransaction(
                 id=f"tx_rew_{uuid.uuid4().hex[:12]}",
                 wallet_user_id=wallet.user_id,
                 amount=coin_reward,
                 type="thưởng chơi game",
-                detail=f"Thưởng hoàn thành toàn bộ game {body.gameId} (+{coin_reward} xu)",
+                detail=f"Thưởng hoàn thành toàn bộ game {body.gameId} (+{coin_reward} Sao)",
+                reference_type="game_completion",
+                reference_id=body.gameId,
+                balance_before=before_coin,
+                balance_after=wallet.balance,
                 created_at=now_dt,
+            ))
+        if first_level_clear:
+            star_bonus, _ = award_star_bonus(
+                db,
+                user,
+                reason=f"Hoàn thành màn {body.levelNum} của game {body.gameId}",
+                reference_type="game_level",
+                reference_id=f"{body.gameId}:{body.levelNum}",
+                now_dt=now_dt,
+                wallet=wallet,
             )
-            db.add(tx)
 
     # 6. Cập nhật chuỗi ngày học liên tục (Daily Streak)
     new_streak = update_daily_streak(user, now_dt)
@@ -594,16 +619,17 @@ def submit_attempt(
 
     if first_full_clear:
         if monetization_enabled() and coin_reward:
-            message = f"Hoàn thành toàn bộ game! Nhận +{xp_reward} XP và +{coin_reward} xu 🎉"
+            message = f"Hoàn thành toàn bộ game! Nhận +{xp_reward} XP và +{coin_reward} Sao 🎉"
         else:
             message = f"Chúc mừng bạn đã hoàn thành toàn bộ trò chơi! Nhận +{xp_reward} XP 🎉"
     elif first_level_clear:
         remaining = len(required_levels - now_completed) if required_levels else 0
+        bonus_text = f" và +{star_bonus} Sao thưởng" if star_bonus else ""
         message = (
-            f"Hoàn thành màn {body.levelNum}! Nhận +{xp_reward} XP. "
+            f"Hoàn thành màn {body.levelNum}! Nhận +{xp_reward} XP{bonus_text}. "
             f"Còn {remaining} màn nữa để hoàn thành trò chơi."
             if remaining
-            else f"Hoàn thành màn {body.levelNum}! Nhận +{xp_reward} XP."
+            else f"Hoàn thành màn {body.levelNum}! Nhận +{xp_reward} XP{bonus_text}."
         )
     else:
         message = f"Hoàn thành màn {body.levelNum}! Bạn đã hoàn thành màn này trước đó nên không cộng thêm XP."
@@ -624,6 +650,7 @@ def submit_attempt(
         "newLevel": user.level,
         "newStreak": new_streak,
         "coinReward": coin_reward,
+        "starBonus": star_bonus,
         "newBalance": wallet.balance if wallet else 0,
         "unlockedAchievements": unlocked_achievements,
         "message": message,

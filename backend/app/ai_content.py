@@ -470,7 +470,7 @@ def generate_fallback_game(
             f'Rèn luyện toàn diện năng lực phản xạ, tư duy logic và kiến thức bài bản xung quanh '
             f'nội dung "{topic}". Gồm {DEFAULT_LEVEL_COUNT} màn hoàn chỉnh cho học sinh '
             f'Lớp {grade_from} - Lớp {grade_to}. {FREE_LEVEL_COUNT} màn đầu miễn phí; '
-            f'{DEFAULT_LEVEL_COUNT - FREE_LEVEL_COUNT} màn còn lại mở khóa bằng ví xu.'
+            f'{DEFAULT_LEVEL_COUNT - FREE_LEVEL_COUNT} màn còn lại mở khóa bằng ví Sao.'
         ),
         "thumbnail": "🤖",
         "price": price if price and price > 0 else DEFAULT_UNLOCK_PRICE,

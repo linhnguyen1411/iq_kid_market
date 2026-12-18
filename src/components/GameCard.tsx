@@ -1,5 +1,5 @@
 import React from 'react';
-import { Star, Play, Coins, CheckCircle2, Unlock } from 'lucide-react';
+import { Star, Play, CheckCircle2, Unlock } from 'lucide-react';
 import { Game } from '../types';
 import { playSynthSound } from './game-engines/soundUtils';
 import { FREE_LEVEL_COUNT, LEVEL_XP_REWARD, paidLevelCount } from '../lib/gameAccess';
@@ -20,10 +20,10 @@ export const GameCard: React.FC<GameCardProps> = ({
   onPlayDirect,
   onBuyDirect,
 }) => {
-  const { paymentsEnabled } = useAuth();
+  const { storeEnabled, features } = useAuth();
   const totalLevels = game.level_count ?? game.levels?.length ?? 0;
-  const paidCount = paidLevelCount(totalLevels, { paymentsEnabled });
-  const needsUnlock = paymentsEnabled && !isPurchased && game.price > 0 && paidCount > 0;
+  const paidCount = paidLevelCount(totalLevels, features);
+  const needsUnlock = storeEnabled && !isPurchased && game.price > 0 && paidCount > 0;
   const hasRating = typeof game.rating_avg === 'number' && game.rating_avg > 0;
   const playsCount = game.plays_count || 0;
 
@@ -95,7 +95,7 @@ export const GameCard: React.FC<GameCardProps> = ({
           </div>
 
           <div className="shrink-0">
-            {paymentsEnabled ? (
+            {storeEnabled ? (
               isPurchased ? (
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-200">
                   <CheckCircle2 className="w-3 h-3 text-indigo-600" />
@@ -124,7 +124,7 @@ export const GameCard: React.FC<GameCardProps> = ({
           className="w-full py-2.5 min-h-[44px] bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-xl font-black text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-98"
         >
           <Play className="w-3.5 h-3.5 fill-white" />
-          <span>{paymentsEnabled && !isPurchased ? `CHƠI THỬ (${FREE_LEVEL_COUNT} MÀN FREE) 🚀` : 'CHƠI NGAY 🚀'}</span>
+          <span>{storeEnabled && !isPurchased ? `CHƠI THỬ (${FREE_LEVEL_COUNT} MÀN FREE) 🚀` : 'CHƠI NGAY 🚀'}</span>
         </button>
 
         {needsUnlock && (
@@ -139,13 +139,13 @@ export const GameCard: React.FC<GameCardProps> = ({
           >
             <Unlock className="w-3.5 h-3.5 text-amber-200" />
             <span>
-              MỞ {paidCount} MÀN ({game.price.toLocaleString('vi-VN')} XU)
+              MỞ {paidCount} MÀN ({game.price.toLocaleString('vi-VN')} SAO)
             </span>
-            <Coins className="w-3.5 h-3.5 text-amber-300" />
+            <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
           </button>
         )}
 
-        {!paymentsEnabled && (
+        {!storeEnabled && (
           <p className="text-[10px] text-slate-500 text-center font-semibold">
             +{LEVEL_XP_REWARD} XP mỗi màn hoàn thành
           </p>

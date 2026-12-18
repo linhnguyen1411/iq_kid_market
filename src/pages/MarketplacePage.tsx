@@ -56,14 +56,22 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   onPlayGame,
   onNavigateToWallet = () => {},
 }) => {
-  const { user, purchases, paymentsEnabled } = useAuth();
+  const { user, purchases, storeEnabled } = useAuth();
 
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebounce(searchTerm, 250);
 
   const [selectedGrade, setSelectedGrade] = useState('all');
   const [selectedType, setSelectedType] = useState('all');
-  const [sortBy, setSortBy] = useState(paymentsEnabled ? 'popular' : 'default');
+  const [sortBy, setSortBy] = useState(storeEnabled ? 'popular' : 'default');
+
+  useEffect(() => {
+    if (storeEnabled && !['popular', 'rating', 'price_asc', 'price_desc', 'newest'].includes(sortBy)) {
+      setSortBy('popular');
+    } else if (!storeEnabled && !['default', 'name', 'grade'].includes(sortBy)) {
+      setSortBy('default');
+    }
+  }, [storeEnabled, sortBy]);
 
   // Modals state
   const [detailGame, setDetailGame] = useState<Game | null>(null);
@@ -113,7 +121,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
       }
 
       // 4. Loại phí (chỉ áp dụng khi bật thanh toán)
-      if (paymentsEnabled) {
+      if (storeEnabled) {
         if (selectedType === 'free' && game.price > 0) return false;
         if (selectedType === 'paid' && game.price === 0) return false;
       }
@@ -122,7 +130,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
     });
 
     const sorted = [...list];
-    if (!paymentsEnabled) {
+    if (!storeEnabled) {
       if (sortBy === 'name') return sorted.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'vi'));
       if (sortBy === 'grade') return sorted.sort((a, b) => a.grade_from - b.grade_from);
       return sorted;
@@ -134,14 +142,14 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
       if (sortBy === 'price_desc') return b.price - a.price;
       return (b.plays_count || 0) - (a.plays_count || 0);
     });
-  }, [games, debouncedSearch, selectedCategory, selectedGrade, selectedType, sortBy, paymentsEnabled]);
+  }, [games, debouncedSearch, selectedCategory, selectedGrade, selectedType, sortBy, storeEnabled]);
 
   const handleResetFilters = () => {
     setSearchTerm('');
     setSelectedCategory('all');
     setSelectedGrade('all');
     setSelectedType('all');
-    setSortBy(paymentsEnabled ? 'popular' : 'default');
+    setSortBy(storeEnabled ? 'popular' : 'default');
   };
 
   return (
@@ -175,7 +183,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
             ) : (
               'Thư viện trò chơi đang được cập nhật.'
             )}{' '}
-            {paymentsEnabled
+            {storeEnabled
               ? 'Mỗi trò chơi có 5 màn học thử miễn phí.'
               : 'Tất cả trò chơi và màn chơi đang miễn phí trong giai đoạn học thử.'}
           </p>
@@ -233,14 +241,14 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               type="button"
               onClick={() => setShowMobileFilter((v) => !v)}
               className={`lg:hidden flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
-                showMobileFilter || selectedGrade !== 'all' || (paymentsEnabled && selectedType !== 'all')
+                showMobileFilter || selectedGrade !== 'all' || (storeEnabled && selectedType !== 'all')
                   ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
                   : 'bg-slate-50 border-slate-200 text-slate-700'
               }`}
             >
               <Filter className="w-3.5 h-3.5" />
               <span>Bộ lọc</span>
-              {(selectedGrade !== 'all' || (paymentsEnabled && selectedType !== 'all')) && (
+              {(selectedGrade !== 'all' || (storeEnabled && selectedType !== 'all')) && (
                 <span className="w-2 h-2 rounded-full bg-indigo-600" />
               )}
             </button>
@@ -280,7 +288,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               <Filter className="w-4 h-4 text-indigo-600" />
               <span>BỘ LỌC ĐA CHIỀU</span>
             </div>
-            {(selectedCategory !== 'all' || selectedGrade !== 'all' || (paymentsEnabled && selectedType !== 'all') || searchTerm) && (
+            {(selectedCategory !== 'all' || selectedGrade !== 'all' || (storeEnabled && selectedType !== 'all') || searchTerm) && (
               <button
                 onClick={handleResetFilters}
                 className="text-[10px] text-slate-400 hover:text-indigo-600 font-bold flex items-center gap-1 cursor-pointer"
@@ -343,7 +351,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
           </div>
 
           {/* Filter 3: Loại Phí (chỉ khi bật thanh toán) */}
-          {paymentsEnabled && (
+          {storeEnabled && (
             <div>
               <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 font-mono">
                 LOẠI BẢN QUYỀN
@@ -390,7 +398,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                 onChange={(e) => setSortBy(e.target.value)}
                 className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-700 outline-hidden cursor-pointer"
               >
-                {paymentsEnabled ? (
+                {storeEnabled ? (
                   <>
                     <option value="popular">Phổ biến nhất</option>
                     <option value="rating">Đánh giá cao</option>
@@ -442,7 +450,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                     isPurchased={isBought}
                     onSelectDetail={(g) => setDetailGame(g)}
                     onPlayDirect={(g) => onPlayGame(g, 1)}
-                    onBuyDirect={(g) => { if (paymentsEnabled) setPurchaseGame(g); }}
+                    onBuyDirect={(g) => { if (storeEnabled) setPurchaseGame(g); }}
                   />
                 );
               })}
@@ -495,7 +503,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
             onPlayGame(g, lvl);
           }}
           onInitiatePurchase={(g) => {
-            if (!paymentsEnabled) return;
+            if (!storeEnabled) return;
             if (user?.role === 'admin' || (g.creator_id && user?.id === g.creator_id)) return;
             setDetailGame(null);
             setPurchaseGame(g);
@@ -504,7 +512,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
       )}
 
       {/* 5. One-Click Purchase Checkout Modal */}
-      {paymentsEnabled && purchaseGame && user?.role !== 'admin' && (
+      {storeEnabled && purchaseGame && user?.role !== 'admin' && (
         <PurchaseModal
           game={purchaseGame}
           onClose={() => setPurchaseGame(null)}

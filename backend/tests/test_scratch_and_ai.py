@@ -11,7 +11,8 @@ def test_scratch_courses_and_submission(client, student_auth, teacher_auth):
     c_id = courses[0]["id"]
     lessons = courses[0]["lessons"]
     assert lessons[0]["isLocked"] is False
-    assert lessons[1]["isLocked"] is True
+    # Giai đoạn beta mặc định: mở khóa toàn bộ bài học
+    assert lessons[1]["isLocked"] is False
 
     # 2. Nộp đúng khối lệnh bài 1 -> Mở khóa bài 2
     res_t_courses = client.get("/api/scratch/courses", headers=teacher_auth["headers"])

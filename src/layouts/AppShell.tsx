@@ -37,7 +37,7 @@ export function useAppData() {
 }
 
 export function AppShell() {
-  const { isAuthModalOpen, authModalMode, closeAuthModal, login, user, paymentsEnabled } = useAuth();
+  const { isAuthModalOpen, authModalMode, closeAuthModal, login, user, paymentsEnabled, storeEnabled } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
@@ -179,7 +179,7 @@ export function AppShell() {
           />
         )}
 
-        {paymentsEnabled && unlockGame && (
+        {storeEnabled && unlockGame && (
           <PurchaseModal
             game={unlockGame}
             onClose={() => setUnlockGame(null)}

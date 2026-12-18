@@ -36,6 +36,13 @@ export interface ChildProfile {
 
 export interface SessionFeatures {
   paymentsEnabled?: boolean;
+  unlockAll?: boolean;
+}
+
+export interface PublicFeatures extends SessionFeatures {
+  hotline?: string;
+  brandName?: string;
+  brandOwner?: string;
 }
 
 export interface WalletTransaction {

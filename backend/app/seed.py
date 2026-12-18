@@ -230,6 +230,7 @@ def ensure_admin_user(db: Session) -> None:
         ("classroom_price_stars", "0", "Chi phí mở lớp học (0 = miễn phí)"),
         ("classroom_max_students", "50", "Số lượng học sinh tối đa mỗi lớp"),
         ("creator_revenue_share_percent", "80", "Tỷ lệ chia sẻ doanh thu cho tác giả game (%)"),
+        ("beta_unlock_all", "true", "Giai đoạn beta: mở khóa toàn bộ trò chơi và bài học miễn phí"),
     ]
     for s_key, s_val, s_desc in default_settings:
         existing_setting = db.query(models.PlatformSetting).filter(models.PlatformSetting.key == s_key).first()

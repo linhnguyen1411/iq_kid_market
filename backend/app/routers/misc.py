@@ -3,10 +3,22 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from .. import models, schemas
+from .. import models, schemas, config, game_config
 from ..database import get_db
 
 router = APIRouter(tags=["misc"])
+
+
+@router.get("/api/features")
+def get_public_features(db: Session = Depends(get_db)):
+    """Cờ tính năng công khai cho frontend (không cần đăng nhập)."""
+    return {
+        "paymentsEnabled": bool(config.PAYMENTS_ENABLED),
+        "unlockAll": game_config.beta_unlock_all_enabled(db),
+        "hotline": config.HOTLINE,
+        "brandName": config.BRAND_NAME,
+        "brandOwner": config.BRAND_OWNER,
+    }
 
 
 def _public_rank_id(user_id: str) -> str:

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Coins, ArrowLeft, ShieldCheck, Wallet as WalletIcon, Clock,
+  Star, ArrowLeft, ShieldCheck, Wallet as WalletIcon, Clock,
   CheckCircle2, XCircle, AlertTriangle, RefreshCw, QrCode, Ban, Copy, Check,
 } from 'lucide-react';
 import { SeoHead } from '../components/common/SeoHead';
@@ -196,7 +196,7 @@ const FreePhaseCard: React.FC = () => (
   <div className="max-w-2xl mx-auto text-left">
     <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 sm:p-8 text-center">
       <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 mb-4">
-        <Coins className="w-8 h-8" />
+        <Star className="w-8 h-8 text-amber-500 fill-amber-400" />
       </div>
 
       <h1 className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight">
@@ -204,7 +204,7 @@ const FreePhaseCard: React.FC = () => (
       </h1>
 
       <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-        Tất cả trò chơi, màn chơi và bài học lập trình đang được mở miễn phí. Bạn không cần nạp tiền hay mua bằng xu để học.
+        Tất cả trò chơi, màn chơi và bài học lập trình đang được mở miễn phí. Bạn không cần nạp tiền hay mua bằng Sao để học.
       </p>
 
       <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 text-left text-xs text-emerald-900 leading-relaxed">
@@ -213,7 +213,7 @@ const FreePhaseCard: React.FC = () => (
           <div>
             <p className="font-bold">Không có giao dịch thanh toán nào được thực hiện trong giai đoạn này.</p>
             <p className="mt-1">
-              Tính năng ví Sao IQ, nạp tiền và mở khóa bằng xu tạm thời được tắt. Khi có nhu cầu ủng hộ
+              Tính năng ví Sao IQ, nạp tiền và mở khóa bằng Sao tạm thời được tắt. Khi có nhu cầu ủng hộ
               hoặc mở khóa nội dung trả phí trong tương lai, phụ huynh sẽ được thông báo và xác nhận rõ ràng
               trước khi bất kỳ giao dịch nào diễn ra.
             </p>
@@ -515,7 +515,7 @@ const ParentWalletView: React.FC = () => {
 
           <section aria-label="Tạo đơn nạp tiền" className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
             <h2 className="text-base font-black text-slate-800 flex items-center gap-2">
-              <Coins className="w-5 h-5 text-amber-500" />
+              <Star className="w-5 h-5 text-amber-500 fill-amber-400" />
               Tạo yêu cầu nạp tiền
             </h2>
 
@@ -586,7 +586,7 @@ const ParentWalletView: React.FC = () => {
                 disabled={creating || !bankConfigured || !targetId}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-extrabold shadow-md hover:opacity-95 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {creating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Coins className="w-4 h-4" />}
+                {creating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Star className="w-4 h-4 fill-current" />}
                 <span>{creating ? 'Đang tạo đơn...' : 'Tạo yêu cầu nạp tiền'}</span>
               </button>
               {!bankConfigured && (
@@ -743,7 +743,7 @@ export const WalletPage: React.FC = () => {
         description={
           paymentsEnabled
             ? 'Quản lý ví Sao IQ gia đình và tạo yêu cầu nạp tiền thủ công do quản trị viên duyệt, cộng ví một lần.'
-            : 'Trong giai đoạn học miễn phí, tính năng ví Sao IQ, nạp tiền và mua bằng xu đang tạm tắt.'
+            : 'Trong giai đoạn học miễn phí, tính năng ví Sao IQ, nạp tiền và mua bằng Sao đang tạm tắt.'
         }
       />
       {!paymentsEnabled ? (

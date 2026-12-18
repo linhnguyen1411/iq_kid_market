@@ -24,7 +24,7 @@ PUBLIC_URL = _env("IQKIDS_PUBLIC_URL", "https://iqkids.houseandlife.vn").rstrip(
 ADMIN_URL = (_env("IQKIDS_ADMIN_URL") or f"{PUBLIC_URL}/admin").rstrip("/")
 BRAND_NAME = _env("IQKIDS_BRAND_NAME", "IQ Kids")
 BRAND_OWNER = _env("IQKIDS_BRAND_OWNER", "House & Life")
-HOTLINE = _env("IQKIDS_HOTLINE", "0947 92 43 43")
+HOTLINE = _env("IQKIDS_HOTLINE", "0905 777 594 (Mr. Linh)")
 
 CMS_CONTRACT_VERSION = "2026-12-satellite-v1"
 CMS_BASE_URL = _env("CMS_BASE_URL").rstrip("/")

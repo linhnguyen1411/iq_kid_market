@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  X, Coins, CheckCircle2, AlertCircle, 
+  X, Star, CheckCircle2, AlertCircle, 
   CreditCard, Sparkles, Play, ArrowRight 
 } from 'lucide-react';
 import { Game } from '../types';
@@ -21,7 +21,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
   onSuccess,
   onNavigateToWallet,
 }) => {
-  const { user, wallet, addPurchase, updateUserWallet, refreshSession, openAuthModal, paymentsEnabled } = useAuth();
+  const { user, wallet, addPurchase, updateUserWallet, refreshSession, openAuthModal, storeEnabled } = useAuth();
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -29,10 +29,10 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
 
   // Đồng bộ số dư thật từ server mỗi lần mở modal mua
   useEffect(() => {
-    if (paymentsEnabled) void refreshSession();
-  }, [refreshSession, paymentsEnabled]);
+    if (storeEnabled) void refreshSession();
+  }, [refreshSession, storeEnabled]);
 
-  if (!paymentsEnabled) return null;
+  if (!storeEnabled) return null;
 
   const currentBalance = Number(wallet?.balance);
   const safeBalance = Number.isFinite(currentBalance) ? currentBalance : 0;
@@ -145,7 +145,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
                 onClick={handleConfirmPurchase}
                 className="w-full py-3.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-all active:scale-98"
               >
-                <Coins className="w-4 h-4 text-amber-300" />
+                <Star className="w-4 h-4 fill-amber-300 text-amber-300" />
                 <span>{loading ? 'Đang mở khóa...' : `MỞ KHÓA BẰNG ${game.price.toLocaleString('vi-VN')} SAO IQ ⭐`}</span>
               </button>
             ) : (

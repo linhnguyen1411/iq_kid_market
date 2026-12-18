@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { ChildProfile, SessionFeatures, User, Wallet, UserSession } from '../types';
+import { ChildProfile, PublicFeatures, SessionFeatures, User, Wallet, UserSession } from '../types';
 import { api } from '../services/api';
-import { isPaymentsEnabled } from '../lib/features';
+import { isPaymentsEnabled, isUnlockAllEnabled, isStoreEnabled } from '../lib/features';
 
 const PARENT_TOKEN_KEY = 'iqkids_parent_token';
 const PARENT_NAME_KEY = 'iqkids_parent_name';
@@ -17,6 +17,10 @@ interface AuthContextType {
   children: ChildProfile[];
   features: SessionFeatures;
   paymentsEnabled: boolean;
+  unlockAll: boolean;
+  storeEnabled: boolean;
+  publicFeatures: PublicFeatures | null;
+  refreshPublicFeatures: () => Promise<void>;
   isActiveChild: boolean;
   activeChildName: string | null;
   loadingSession: boolean;
@@ -42,6 +46,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [authToken, setAuthToken] = useState<string | null>(() => localStorage.getItem('iqkids_auth_token'));
   const [session, setSession] = useState<UserSession | null>(null);
+  const [publicFeatures, setPublicFeatures] = useState<PublicFeatures | null>(null);
   const [loadingSession, setLoadingSession] = useState(!!localStorage.getItem('iqkids_auth_token'));
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
@@ -108,6 +113,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     fetchSession();
   }, [authToken, fetchSession]);
+
+  const refreshPublicFeatures = useCallback(async () => {
+    try {
+      setPublicFeatures(await api.getFeatures());
+    } catch {
+      // Bỏ qua lỗi: dùng cờ build làm fallback
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPublicFeatures();
+  }, [refreshPublicFeatures]);
 
   useEffect(() => {
     const handleUnauthorized = () => {
@@ -238,8 +255,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const wallet = session?.wallet || null;
   const purchases = session?.purchases || [];
   const childProfiles = session?.children || [];
-  const features: SessionFeatures = session?.features || {};
+  const features: SessionFeatures = {
+    ...(publicFeatures || {}),
+    ...(session?.features || {}),
+  };
   const paymentsEnabled = isPaymentsEnabled(features);
+  const unlockAll = isUnlockAllEnabled(features);
+  const storeEnabled = isStoreEnabled(features);
   const currentUserId = user?.id || '';
 
   return (
@@ -254,6 +276,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         children: childProfiles,
         features,
         paymentsEnabled,
+        unlockAll,
+        storeEnabled,
+        publicFeatures,
+        refreshPublicFeatures,
         isActiveChild,
         activeChildName,
         loadingSession,

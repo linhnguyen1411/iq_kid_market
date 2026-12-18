@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Brain, Sparkles, Coins, LogOut, User as UserIcon,
+  Brain, Sparkles, Star, LogOut, User as UserIcon,
   Trophy, CreditCard, ChevronDown,
   LogIn, UserPlus, Volume2, VolumeX, ShieldCheck,
   GraduationCap, KeyRound,
@@ -93,7 +93,7 @@ export const Header: React.FC = () => {
                   title={isParent ? 'Ví Sao IQ gia đình' : 'Ví Sao IQ của bạn'}
                   className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-extrabold shadow-xs hover:bg-amber-100 transition-colors cursor-pointer"
                 >
-                  <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600" />
+                  <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-amber-500 text-amber-500" />
                   <span>{(wallet?.balance || 0).toLocaleString('vi-VN')}<span className="hidden xs:inline"> Sao IQ</span></span>
                 </Link>
               )}

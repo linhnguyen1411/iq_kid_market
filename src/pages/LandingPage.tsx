@@ -53,7 +53,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onSelectGame,
   onViewLeaderboard,
 }) => {
-  const { paymentsEnabled } = useAuth();
+  const { storeEnabled } = useAuth();
   const navigate = useNavigate();
 
   const [activeSlide, setActiveSlide] = useState(0);
@@ -503,12 +503,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         </span>
                         <span
                           className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
-                            paymentsEnabled && game.price > 0
+                            storeEnabled && game.price > 0
                               ? 'text-amber-700 bg-amber-50 border-amber-200'
                               : 'text-emerald-700 bg-emerald-50 border-emerald-200'
                           }`}
                         >
-                          {paymentsEnabled && game.price > 0
+                          {storeEnabled && game.price > 0
                             ? `${game.price.toLocaleString('vi-VN')} Sao IQ`
                             : 'Miễn phí'}
                         </span>

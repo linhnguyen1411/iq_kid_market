@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, Sparkles, Coins, CheckCircle2, RefreshCw, Lock,
+  ArrowLeft, Sparkles, Star, CheckCircle2, RefreshCw, Lock,
   ShieldCheck, Award, ArrowRight, UserPlus, Play,
 } from 'lucide-react';
 import { Game, Level } from '../types';
@@ -25,6 +25,7 @@ interface LevelResultState {
   levelNum: number;
   score: number;
   xpAwarded: number;
+  starBonus: number;
   newStreak: number;
   guest: boolean;
   requiresAccount: boolean;
@@ -41,7 +42,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   onLevelCompleteNotify,
 }) => {
   const {
-    user, wallet, purchases, features, paymentsEnabled,
+    user, wallet, purchases, features, paymentsEnabled, storeEnabled,
     updateUserStats, updateUserWallet, openAuthModal,
   } = useAuth();
   const isAdminPreview = user?.role === 'admin';
@@ -56,6 +57,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
   const [gameClearResult, setGameClearResult] = useState<{
     xpAwarded: number;
     coinReward: number;
+    starBonus: number;
     newStreak: number;
     message?: string;
     requiresAccount?: boolean;
@@ -150,15 +152,16 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
 
       onLevelCompleteNotify?.(levelJustFinished, score);
 
+      const starBonus = Number((res as { starBonus?: number }).starBonus) || 0;
+
       if (!isAnonymous && !isAdminPreview) {
         updateUserStats(res.xpAwarded ?? 0, res.newLevel, res.newStreak);
-        if (paymentsEnabled) {
-          const serverBal = Number((res as { newBalance?: number }).newBalance);
-          if (Number.isFinite(serverBal)) {
-            updateUserWallet(serverBal);
-          } else if ((res.coinReward ?? 0) > 0 && wallet && Number.isFinite(Number(wallet.balance))) {
-            updateUserWallet(Number(wallet.balance) + (res.coinReward ?? 0));
-          }
+        const serverBal = Number((res as { newBalance?: number }).newBalance);
+        const coinReward = paymentsEnabled ? (res.coinReward ?? 0) : 0;
+        if (Number.isFinite(serverBal)) {
+          updateUserWallet(serverBal);
+        } else if ((coinReward > 0 || starBonus > 0) && wallet && Number.isFinite(Number(wallet.balance))) {
+          updateUserWallet(Number(wallet.balance) + coinReward + starBonus);
         }
       }
 
@@ -171,6 +174,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         setGameClearResult({
           xpAwarded: res.xpAwarded ?? 0,
           coinReward: paymentsEnabled ? (res.coinReward ?? 0) : 0,
+          starBonus,
           newStreak: res.newStreak ?? user?.streak ?? 0,
           message: res.message || '',
           requiresAccount: guestLike,
@@ -193,6 +197,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         levelNum: levelJustFinished,
         score,
         xpAwarded: res.xpAwarded ?? 0,
+        starBonus,
         newStreak: res.newStreak ?? user?.streak ?? 0,
         guest: isAnonymous,
         requiresAccount: guestLike,
@@ -244,7 +249,20 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     </div>
   );
 
-  const isLockedNext = !paymentsEnabled ? false : !canAccessLevel(currentLevelNum + 1, isPurchased, accessOpts);
+  const isLockedNext = !storeEnabled ? false : !canAccessLevel(currentLevelNum + 1, isPurchased, accessOpts);
+  const clearHasCoin = Boolean(gameClearResult && paymentsEnabled && gameClearResult.coinReward > 0);
+  const clearHasStar = Boolean(gameClearResult && gameClearResult.starBonus > 0);
+  const clearGridClass = clearHasCoin && clearHasStar
+    ? 'grid-cols-2 sm:grid-cols-4 max-w-lg'
+    : clearHasCoin || clearHasStar
+      ? 'grid-cols-2 sm:grid-cols-3 max-w-md'
+      : 'grid-cols-2 max-w-md';
+  const levelHasStar = Boolean(levelResult && !levelResult.guest && levelResult.starBonus > 0);
+  const levelGridClass = levelResult?.guest
+    ? 'grid-cols-1 max-w-[180px]'
+    : levelHasStar
+      ? 'grid-cols-2 sm:grid-cols-4 max-w-lg'
+      : 'grid-cols-3 max-w-md';
 
   return (
     <PlayModeShell>
@@ -265,7 +283,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
               Màn {currentLevelNum} / {levels.length || 1} • {currentLevel?.title || 'Màn chơi'}
               {isAdminPreview
                 ? ' • Chơi thử Admin'
-                : !paymentsEnabled
+                : !storeEnabled
                   ? ' • Miễn phí'
                   : currentLevelNum <= FREE_LEVEL_COUNT
                     ? ' • Miễn phí'
@@ -303,7 +321,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           </div>
         )}
 
-        {lockNotice && paymentsEnabled && (
+        {lockNotice && storeEnabled && (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
             <div className="flex items-start gap-2 text-xs sm:text-sm text-amber-900 font-bold">
               <Lock className="w-4 h-4 mt-0.5 shrink-0" />
@@ -336,7 +354,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
               {gameClearResult.message || 'Con đã đi hết các màn chơi. Hãy chơi lại để luyện tập thêm nhé!'}
             </p>
 
-            <div className={`grid ${paymentsEnabled && gameClearResult.coinReward > 0 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'} gap-2 sm:gap-3 max-w-md mx-auto mb-6 sm:mb-8`}>
+            <div className={`grid ${clearGridClass} gap-2 sm:gap-3 mx-auto mb-6 sm:mb-8`}>
               <div className="p-2.5 sm:p-3 bg-indigo-50 rounded-2xl border border-indigo-100">
                 <Sparkles className="w-5 h-5 text-indigo-600 mx-auto mb-1" />
                 <span className="text-[10px] font-bold text-slate-400 uppercase block">Kinh nghiệm</span>
@@ -344,11 +362,18 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                   {gameClearResult.requiresAccount && !user ? 'Luyện tập miễn phí' : `+${gameClearResult.xpAwarded} XP`}
                 </span>
               </div>
-              {paymentsEnabled && gameClearResult.coinReward > 0 && (
+              {clearHasStar && (
                 <div className="p-2.5 sm:p-3 bg-amber-50 rounded-2xl border border-amber-100">
-                  <Coins className="w-5 h-5 text-amber-600 mx-auto mb-1" />
+                  <Star className="w-5 h-5 text-amber-500 fill-amber-400 mx-auto mb-1" />
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Sao thưởng</span>
+                  <span className="text-xs sm:text-sm font-black text-amber-700">+{gameClearResult.starBonus} Sao</span>
+                </div>
+              )}
+              {clearHasCoin && (
+                <div className="p-2.5 sm:p-3 bg-amber-50 rounded-2xl border border-amber-100">
+                  <Star className="w-5 h-5 text-amber-500 fill-amber-400 mx-auto mb-1" />
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Thưởng ví</span>
-                  <span className="text-xs sm:text-sm font-black text-amber-700">+{gameClearResult.coinReward} Sao IQ</span>
+                  <span className="text-xs sm:text-sm font-black text-amber-700">+{gameClearResult.coinReward} Sao</span>
                 </div>
               )}
               <div className="p-2.5 sm:p-3 bg-rose-50 rounded-2xl border border-rose-100">
@@ -402,7 +427,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                     : 'Con đã vượt qua màn chơi này. Sẵn sàng khám phá màn tiếp theo chưa?'}
               </p>
 
-              <div className={`grid ${levelResult.guest ? 'grid-cols-1 max-w-[180px]' : 'grid-cols-3 max-w-md'} gap-2 sm:gap-3 w-full mb-6`}>
+              <div className={`grid ${levelGridClass} gap-2 sm:gap-3 w-full mb-6`}>
                 <div className="p-2.5 sm:p-3 bg-blue-50 rounded-2xl border border-blue-100">
                   <span className="text-[10px] font-bold text-slate-500 uppercase block">Điểm số</span>
                   <span className="text-sm font-black text-blue-700">{levelResult.score} điểm</span>
@@ -413,6 +438,15 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                       <span className="text-[10px] font-bold text-slate-500 uppercase block">Kinh nghiệm</span>
                       <span className="text-sm font-black text-indigo-700">+{levelResult.xpAwarded} XP</span>
                     </div>
+                    {levelHasStar && (
+                      <div className="p-2.5 sm:p-3 bg-amber-50 rounded-2xl border border-amber-100">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 uppercase">
+                          Sao thưởng
+                          <Star className="w-3 h-3 text-amber-500 fill-amber-400" />
+                        </span>
+                        <span className="block text-sm font-black text-amber-700">+{levelResult.starBonus} Sao</span>
+                      </div>
+                    )}
                     <div className="p-2.5 sm:p-3 bg-rose-50 rounded-2xl border border-rose-100">
                       <span className="text-[10px] font-bold text-slate-500 uppercase block">Chuỗi ngày</span>
                       <span className="text-sm font-black text-rose-700">{levelResult.newStreak} ngày</span>

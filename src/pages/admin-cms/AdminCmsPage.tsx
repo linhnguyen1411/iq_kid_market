@@ -71,12 +71,14 @@ function tabFromPath(pathname: string): CmsTab {
 }
 
 export default function AdminCmsPage() {
-  const { user, authToken, openAuthModal } = useAuth();
+  const { user, authToken, openAuthModal, refreshPublicFeatures, refreshSession } = useAuth();
   const { refreshGames, refreshCategories } = useAppData();
   const { pathname } = useLocation();
   const tab = tabFromPath(pathname);
 
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [betaUnlockAll, setBetaUnlockAll] = useState<boolean | null>(null);
+  const [savingBetaUnlockAll, setSavingBetaUnlockAll] = useState(false);
   const [users, setUsers] = useState<any[]>([]);
   const [games, setGames] = useState<Game[]>([]);
   const [categories, setCategories] = useState<GameCategory[]>([]);
@@ -127,8 +129,33 @@ export default function AdminCmsPage() {
   const isAdmin = Boolean(authToken && user?.role === 'admin');
 
   const loadDashboard = useCallback(async () => {
-    setStats(await api.admin.getStats());
+    const [statsData, settings] = await Promise.all([
+      api.admin.getStats(),
+      api.admin.getSettings().catch(() => ({} as Record<string, string>)),
+    ]);
+    setStats(statsData);
+    const raw = settings?.['beta_unlock_all'];
+    setBetaUnlockAll(raw === undefined ? true : raw === 'true' || raw === '1');
   }, []);
+
+  const handleToggleBetaUnlockAll = async (next: boolean) => {
+    setSavingBetaUnlockAll(true);
+    setMsg(null);
+    try {
+      const res = await api.admin.updateBetaUnlockAll(next);
+      const nextValue = typeof res.unlockAll === 'boolean' ? res.unlockAll : next;
+      setBetaUnlockAll(nextValue);
+      setMsg({
+        type: 'ok',
+        text: res.message || (nextValue ? 'Đã bật mở khóa toàn bộ.' : 'Đã tắt mở khóa toàn bộ.'),
+      });
+      await Promise.all([refreshPublicFeatures(), refreshSession().catch(() => undefined)]);
+    } catch (err: any) {
+      setMsg({ type: 'err', text: err.message || 'Không thể cập nhật chế độ beta' });
+    } finally {
+      setSavingBetaUnlockAll(false);
+    }
+  };
 
   const loadUsers = useCallback(async () => {
     const data = await api.admin.listUsers({
@@ -633,18 +660,53 @@ export default function AdminCmsPage() {
         )}
 
         {tab === 'dashboard' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            {[
-              { label: 'Người dùng', value: stats?.totalUsers ?? '—', tone: 'text-indigo-700' },
-              { label: 'Tổng game', value: stats?.totalGames ?? '—', tone: 'text-slate-800' },
-              { label: 'Game custom', value: stats?.customGamesCount ?? '—', tone: 'text-purple-700' },
-              { label: 'Doanh thu (Sao IQ)', value: (stats?.totalRevenue ?? 0).toLocaleString('vi-VN'), tone: 'text-pink-600 font-mono' },
-            ].map((card) => (
-              <div key={card.label} className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs">
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">{card.label}</p>
-                <p className={`text-3xl font-black mt-2 ${card.tone}`}>{card.value}</p>
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              {[
+                { label: 'Người dùng', value: stats?.totalUsers ?? '—', tone: 'text-indigo-700' },
+                { label: 'Tổng game', value: stats?.totalGames ?? '—', tone: 'text-slate-800' },
+                { label: 'Game custom', value: stats?.customGamesCount ?? '—', tone: 'text-purple-700' },
+                { label: 'Doanh thu (Sao IQ)', value: (stats?.totalRevenue ?? 0).toLocaleString('vi-VN'), tone: 'text-pink-600 font-mono' },
+              ].map((card) => (
+                <div key={card.label} className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs">
+                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">{card.label}</p>
+                  <p className={`text-3xl font-black mt-2 ${card.tone}`}>{card.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-black text-slate-800">
+                  Chế độ Beta — Mở khóa toàn bộ trò chơi &amp; bài học
+                </p>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-2xl">
+                  Khi bật, mọi bài tập chỉ hiển thị nút “Chơi ngay”, bé không cần mở khóa hay mua bằng Sao.
+                  Khi tắt, hệ thống quay lại giới hạn màn miễn phí và mua bằng Sao theo cấu hình thanh toán.
+                </p>
+                {betaUnlockAll === null && (
+                  <p className="text-[11px] text-slate-400 mt-1">Đang tải trạng thái...</p>
+                )}
               </div>
-            ))}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(betaUnlockAll)}
+                disabled={savingBetaUnlockAll || betaUnlockAll === null}
+                onClick={() => handleToggleBetaUnlockAll(!betaUnlockAll)}
+                className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-black shrink-0 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  betaUnlockAll
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : 'bg-slate-200 hover:bg-slate-300 text-slate-700'
+                }`}
+              >
+                {savingBetaUnlockAll
+                  ? 'Đang lưu...'
+                  : betaUnlockAll
+                    ? 'Đang BẬT — Bấm để tắt'
+                    : 'Đang TẮT — Bấm để bật'}
+              </button>
+            </div>
           </div>
         )}
 

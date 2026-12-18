@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import {
   Lock, CheckCircle2, Play,
   Sparkles, ArrowLeft, Plus, ArrowRight,
-  AlertCircle, RotateCcw, ShieldCheck, BookOpen,
+  AlertCircle, RotateCcw, ShieldCheck, BookOpen, Star,
 } from 'lucide-react';
 import { ScratchCourse, ScratchLesson } from '../types';
 import { Mascot, PixelIcon, PixelBackground } from '@ngochoinct/ui-builder/react';
@@ -20,6 +20,7 @@ interface LessonResult {
   message: string;
   hint?: string;
   xpAwarded: number;
+  starBonus?: number;
   alreadyRewarded?: boolean;
   nextLessonNum?: number | null;
   isGuest?: boolean;
@@ -29,7 +30,7 @@ interface LessonResult {
 }
 
 export const ScratchPage: React.FC = () => {
-  const { user, updateUserStats, openAuthModal } = useAuth();
+  const { user, wallet, updateUserStats, updateUserWallet, openAuthModal } = useAuth();
   const outlet = useOutletContext<{ setHideChrome?: (v: boolean) => void } | null>();
 
   const [isCreatorModalOpen, setIsCreatorModalOpen] = useState(false);
@@ -211,6 +212,13 @@ export const ScratchPage: React.FC = () => {
       if (res.success) {
         playSynthSound('victory');
         updateUserStats(res.xpAwarded, res.newLevel);
+        const starBonus = Number(res.starBonus) || 0;
+        const newBalance = Number(res.newBalance);
+        if (Number.isFinite(newBalance) && res.newBalance !== undefined && res.newBalance !== null) {
+          updateUserWallet(newBalance);
+        } else if (starBonus > 0 && wallet && Number.isFinite(Number(wallet.balance))) {
+          updateUserWallet(Number(wallet.balance) + starBonus);
+        }
 
         let latestCourses = courses;
         try {
@@ -227,6 +235,7 @@ export const ScratchPage: React.FC = () => {
           success: true,
           message: res.message || 'Bé đã hoàn thành bài học!',
           xpAwarded: res.xpAwarded || 0,
+          starBonus,
           alreadyRewarded: res.alreadyRewarded,
           nextLessonNum: nextSummary ? nextSummary.lesson_num : null,
           courseId: course.id,
@@ -428,6 +437,12 @@ export const ScratchPage: React.FC = () => {
                       )}
                       {result.message && (
                         <p className="text-xs text-emerald-700 font-medium mt-1">{result.message}</p>
+                      )}
+                      {Boolean(result.starBonus) && (
+                        <p className="mt-2 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-black text-amber-800 bg-amber-100 border border-amber-300 rounded-xl px-3 py-1.5">
+                          <Star className="w-4 h-4 text-amber-500 fill-amber-400 shrink-0" />
+                          <span>Ví Sao được cộng thêm +{result.starBonus} Sao thưởng!</span>
+                        </p>
                       )}
                     </div>
                   )}

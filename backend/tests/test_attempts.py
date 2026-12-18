@@ -43,8 +43,8 @@ def _mini_game(db_session, game_id="g_mini_xp"):
 
 
 def test_submit_attempt_awards_only_on_full_game_clear(client, student_auth, db_session):
-    """Mô hình XP thống nhất: mỗi màn hoàn thành lần đầu +20 XP; chơi lại = 0.
-    Giai đoạn miễn phí (payments off): không cộng xu."""
+    """Mô hình XP thống nhất: mỗi màn hoàn thành lần đầu +20 XP và ngẫu nhiên 1-5 Sao thưởng;
+    chơi lại = 0. Giai đoạn miễn phí (payments off): coinReward = 0."""
     _mini_game(db_session)
     uid = student_auth["user_id"]
     headers = student_auth["headers"]
@@ -53,7 +53,7 @@ def test_submit_attempt_awards_only_on_full_game_clear(client, student_auth, db_
     user = db_session.get(models.User, uid)
     xp_before = user.xp or 0
 
-    # Màn 1 — lần đầu hoàn thành → +20 XP, chưa clear toàn game
+    # Màn 1 — lần đầu hoàn thành → +20 XP + 1-5 Sao thưởng, chưa clear toàn game
     res1 = client.post("/api/attempts/submit", json={
         "userId": uid,
         "gameId": "g_mini_xp",
@@ -65,15 +65,17 @@ def test_submit_attempt_awards_only_on_full_game_clear(client, student_auth, db_
     assert data1["success"] is True
     assert data1["xpAwarded"] == 20
     assert data1["coinReward"] == 0
+    assert 1 <= data1["starBonus"] <= 5
     assert data1.get("gameCleared") is False
     assert data1.get("alreadyRewarded") is False
 
     db_session.refresh(user)
     db_session.refresh(wallet)
     assert (user.xp or 0) == xp_before + 20
-    assert wallet.balance == balance_before
+    assert wallet.balance == balance_before + data1["starBonus"]
+    assert data1["newBalance"] == wallet.balance
 
-    # Màn 2 — lần đầu hoàn thành → +20 XP, clear toàn game (không cộng xu khi payments off)
+    # Màn 2 — lần đầu hoàn thành → +20 XP + 1-5 Sao thưởng, clear toàn game
     res2 = client.post("/api/attempts/submit", json={
         "userId": uid,
         "gameId": "g_mini_xp",
@@ -84,15 +86,18 @@ def test_submit_attempt_awards_only_on_full_game_clear(client, student_auth, db_
     data2 = res2.json()
     assert data2["xpAwarded"] == 20
     assert data2["coinReward"] == 0
+    assert 1 <= data2["starBonus"] <= 5
     assert data2.get("gameCleared") is True
     assert data2.get("alreadyRewarded") is False
 
     db_session.refresh(user)
     db_session.refresh(wallet)
     assert (user.xp or 0) == xp_before + 40
-    assert wallet.balance == balance_before
+    assert wallet.balance == balance_before + data1["starBonus"] + data2["starBonus"]
+    assert data2["newBalance"] == wallet.balance
 
     # Chơi lại màn 1 — không thưởng thêm
+    balance_after_two = wallet.balance
     res3 = client.post("/api/attempts/submit", json={
         "userId": uid,
         "gameId": "g_mini_xp",
@@ -102,13 +107,14 @@ def test_submit_attempt_awards_only_on_full_game_clear(client, student_auth, db_
     assert res3.status_code == 200
     assert res3.json()["xpAwarded"] == 0
     assert res3.json()["coinReward"] == 0
+    assert res3.json()["starBonus"] == 0
     assert res3.json().get("gameCleared") is False
     assert res3.json().get("alreadyRewarded") is True
 
     db_session.refresh(user)
     db_session.refresh(wallet)
     assert (user.xp or 0) == xp_before + 40
-    assert wallet.balance == balance_before
+    assert wallet.balance == balance_after_two
 
 
 def test_daily_streak_progression(client, student_auth, db_session):

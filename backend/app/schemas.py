@@ -4,7 +4,7 @@ import random
 import uuid
 from datetime import datetime
 from typing import Any, Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # ---------- User / Session ----------
@@ -23,6 +23,26 @@ class UserOut(BaseModel):
     email: Optional[str] = None
     leaderboard_opt_in: bool = False
     leaderboard_nickname: Optional[str] = None
+
+    @field_validator("avatar", mode="before")
+    @classmethod
+    def _coerce_avatar(cls, value: Any) -> str:
+        return value or "smile_tiger"
+
+    @field_validator("xp", "streak", mode="before")
+    @classmethod
+    def _coerce_int_zero(cls, value: Any) -> int:
+        return 0 if value is None else value
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _coerce_level(cls, value: Any) -> int:
+        return 1 if value is None else value
+
+    @field_validator("is_guest", "leaderboard_opt_in", mode="before")
+    @classmethod
+    def _coerce_bool_false(cls, value: Any) -> bool:
+        return False if value is None else bool(value)
 
     class Config:
         from_attributes = True
@@ -212,6 +232,10 @@ class TopupOrderRejectIn(BaseModel):
 
 class RevenueShareSettingIn(BaseModel):
     percent: int = Field(..., ge=0, le=100, description="Tỷ lệ chia sẻ doanh thu cho tác giả (0-100%)")
+
+
+class BetaUnlockAllSettingIn(BaseModel):
+    enabled: bool
 
 
 class CreatorEarningsOut(BaseModel):
@@ -558,6 +582,7 @@ class SubmitAttemptOut(BaseModel):
     newLevel: int
     newStreak: int
     coinReward: int
+    starBonus: int = 0
     newBalance: Optional[int] = None
     unlockedAchievements: list[dict]
     message: str
@@ -823,6 +848,8 @@ class ScratchSubmitOut(BaseModel):
     hint: Optional[str] = None
     xpAwarded: int
     coinAwarded: int
+    starBonus: int = 0
+    newBalance: Optional[int] = None
     nextLessonNum: Optional[int] = None
     starsEarned: int
     alreadyRewarded: bool = False

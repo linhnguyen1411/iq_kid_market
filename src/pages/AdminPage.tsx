@@ -1482,7 +1482,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-600 block mb-1">Giá Bán (Xu - 0 là Miễn Phí):</label>
+              <label className="text-xs font-bold text-slate-600 block mb-1">Giá Bán (Sao - 0 là Miễn Phí):</label>
               <input
                 type="number"
                 value={price}
@@ -2169,7 +2169,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                       <h4 className="text-xs font-black text-slate-800 line-clamp-1">{g.title}</h4>
                       <span className="text-[10px] text-slate-400 font-mono block">
                         Lớp {g.grade_from}-{g.grade_to} • {g.levels?.length || 1} màn •{' '}
-                        {g.price === 0 ? 'Miễn phí' : `${g.price} xu`}
+                        {g.price === 0 ? 'Miễn phí' : `${g.price} Sao`}
                       </span>
                       {g.creator_name && isAdmin && (
                         <span className="text-[10px] text-slate-400 block">Tác giả: {g.creator_name}</span>

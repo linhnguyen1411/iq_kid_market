@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Sparkles, Award, ArrowRight, AlertCircle, Lightbulb, RefreshCw } from "lucide-react";
+import { Sparkles, Award, ArrowRight, AlertCircle, Lightbulb, RefreshCw, Star } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { GAME_ENGINES } from "./game-engines/registry";
 import type { Question } from "./game-engines/types";
@@ -30,7 +30,7 @@ export interface QuestionRendererProps {
    * false (GamePlayPage): gọi onSuccess ngay khi giải xong — parent hiện thưởng từ API (tránh double UI).
    */
   showLocalRewardScreen?: boolean;
-  /** Chỉ hiện thưởng xu khi bật thanh toán (mặc định tắt trong giai đoạn miễn phí). */
+  /** Chỉ hiện thưởng Sao khi bật thanh toán (mặc định tắt trong giai đoạn miễn phí). */
   showCoins?: boolean;
   /** Ẩn header điều hướng khi đã có top bar của play shell (tránh lồng 2 menu). */
   hideHeader?: boolean;
@@ -289,9 +289,9 @@ export default function QuestionRenderer({
               </div>
               {showCoins && (
                 <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-2.5 sm:p-4 flex flex-col items-center min-w-0">
-                  <span className="text-lg sm:text-xl md:text-2xl mb-1">🪙</span>
+                  <Star className="w-5 h-5 sm:w-6 sm:h-6 text-amber-500 fill-amber-400 mb-1" />
                   <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Điểm thưởng</span>
-                  <span className="font-mono font-bold text-xs sm:text-sm md:text-base text-emerald-700">+{coinReward} xu</span>
+                  <span className="font-mono font-bold text-xs sm:text-sm md:text-base text-emerald-700">+{coinReward} Sao</span>
                 </div>
               )}
             </div>

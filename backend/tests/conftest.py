@@ -63,16 +63,33 @@ def client(db_session):
 
 
 @pytest.fixture(scope="function")
-def payments_enabled(monkeypatch):
+def payments_enabled(monkeypatch, db_session):
     """Bật tạm cờ thanh toán cho các test kiểm tra hành vi khi monetization được bật."""
-    from app import config
+    from app import config, models, game_config
     from app.routers import wallet
 
     monkeypatch.setattr(config, "PAYMENTS_ENABLED", True)
+    monkeypatch.setattr(game_config, "beta_unlock_all_enabled", lambda db=None: False)
     monkeypatch.setattr(wallet, "DEFAULT_BANK_ID", "970436")
     monkeypatch.setattr(wallet, "DEFAULT_BANK_NAME", "Test Bank")
     monkeypatch.setattr(wallet, "DEFAULT_ACCOUNT_NO", "0000000000")
     monkeypatch.setattr(wallet, "DEFAULT_ACCOUNT_NAME", "TEST ACCOUNT")
+    setting = (
+        db_session.query(models.PlatformSetting)
+        .filter_by(key="beta_unlock_all")
+        .first()
+    )
+    if setting:
+        setting.value = "false"
+    else:
+        db_session.add(
+            models.PlatformSetting(
+                key="beta_unlock_all",
+                value="false",
+                description="Tắt beta unlock-all trong test thanh toán",
+            )
+        )
+    db_session.commit()
     yield
 
 
