@@ -734,19 +734,19 @@ const ParentWalletView: React.FC = () => {
 };
 
 export const WalletPage: React.FC = () => {
-  const { paymentsEnabled, user } = useAuth();
+  const { storeEnabled, user } = useAuth();
 
   return (
-    <div className={paymentsEnabled ? 'max-w-5xl mx-auto text-left' : ''}>
+    <div className={storeEnabled ? 'max-w-5xl mx-auto text-left' : ''}>
       <SeoHead
         title="Ví Sao IQ"
         description={
-          paymentsEnabled
+          storeEnabled
             ? 'Quản lý ví Sao IQ gia đình và tạo yêu cầu nạp tiền thủ công do quản trị viên duyệt, cộng ví một lần.'
             : 'Trong giai đoạn học miễn phí, tính năng ví Sao IQ, nạp tiền và mua bằng Sao đang tạm tắt.'
         }
       />
-      {!paymentsEnabled ? (
+      {!storeEnabled ? (
         <FreePhaseCard />
       ) : user?.role === 'parent' ? (
         <ParentWalletView />

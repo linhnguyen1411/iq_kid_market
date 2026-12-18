@@ -30,6 +30,18 @@ def _level_count(game: models.Game) -> int:
     return len(levels) if isinstance(levels, list) else 0
 
 
+def _attempt_counts(db: Session, game_ids: list[str]) -> dict[str, int]:
+    if not game_ids:
+        return {}
+    rows = (
+        db.query(models.Attempt.game_id, func.count(models.Attempt.id))
+        .filter(models.Attempt.game_id.in_(game_ids))
+        .group_by(models.Attempt.game_id)
+        .all()
+    )
+    return {str(game_id): int(count) for game_id, count in rows}
+
+
 @router.get("/api/categories")
 def list_game_categories(db: Session = Depends(get_db)):
     """Danh mục thể loại game (active) kèm số trò chơi thật đã xuất bản."""
@@ -121,13 +133,20 @@ def list_games(
 
     all_levels_free = game_config.all_content_unlocked(db)
 
-    def _sanitize_list_item(g: models.Game) -> dict:
+    def _sanitize_list_item(g: models.Game, plays_map: dict[str, int] | None = None) -> dict:
         d = schemas.GameOut.model_validate(g).model_dump()
         d["levels"] = None  # Xóa bỏ hoàn toàn câu hỏi/đáp án khỏi danh sách Marketplace
         lv_count = _level_count(g)
         d["level_count"] = lv_count
         d["total_xp"] = lv_count * game_config.LEVEL_XP_REWARD
         d["all_levels_free"] = all_levels_free
+        access_counts = game_config.summarize_level_access(
+            g.levels, all_levels_free=all_levels_free
+        )
+        d["free_level_count"] = access_counts["free_level_count"]
+        d["locked_level_count"] = access_counts["locked_level_count"]
+        if plays_map is not None:
+            d["plays_count"] = int(plays_map.get(g.id, 0))
         return d
 
     # 7. Phân trang
@@ -144,7 +163,8 @@ def list_games(
         if paginated:
             offset = (page - 1) * pageSize
             games = filtered[offset:offset + pageSize]
-            items = [_sanitize_list_item(g) for g in games]
+            plays_map = _attempt_counts(db, [g.id for g in games])
+            items = [_sanitize_list_item(g, plays_map) for g in games]
             return {
                 "items": items,
                 "total": total_count,
@@ -152,14 +172,16 @@ def list_games(
                 "page_size": pageSize,
                 "total_pages": math.ceil(total_count / pageSize) if pageSize > 0 else 1,
             }
-        return [_sanitize_list_item(g) for g in filtered]
+        plays_map = _attempt_counts(db, [g.id for g in filtered])
+        return [_sanitize_list_item(g, plays_map) for g in filtered]
 
     total_count = q.count()
 
     if paginated:
         offset = (page - 1) * pageSize
         games = q.offset(offset).limit(pageSize).all()
-        items = [_sanitize_list_item(g) for g in games]
+        plays_map = _attempt_counts(db, [g.id for g in games])
+        items = [_sanitize_list_item(g, plays_map) for g in games]
         return {
             "items": items,
             "total": total_count,
@@ -170,7 +192,8 @@ def list_games(
 
     # Nếu không yêu cầu format paginated -> Trả về danh sách list chuẩn tương thích ngược
     games = q.all()
-    return [_sanitize_list_item(g) for g in games]
+    plays_map = _attempt_counts(db, [g.id for g in games])
+    return [_sanitize_list_item(g, plays_map) for g in games]
 
 
 @router.get("/api/games/mine")
@@ -185,7 +208,20 @@ def get_my_games(
         .order_by(models.Game.created_at.desc())
         .all()
     )
-    return [schemas.GameOut.model_validate(g).model_dump() for g in games]
+    plays_map = _attempt_counts(db, [g.id for g in games])
+    all_levels_free = game_config.all_content_unlocked(db)
+    result = []
+    for g in games:
+        d = schemas.GameOut.model_validate(g).model_dump()
+        d["plays_count"] = int(plays_map.get(g.id, 0))
+        d["all_levels_free"] = all_levels_free
+        access_counts = game_config.summarize_level_access(
+            g.levels, all_levels_free=all_levels_free
+        )
+        d["free_level_count"] = access_counts["free_level_count"]
+        d["locked_level_count"] = access_counts["locked_level_count"]
+        result.append(d)
+    return result
 
 
 @router.get("/api/games/{game_id}")
@@ -231,7 +267,14 @@ def get_game_detail(
     lv_count = len(levels) if isinstance(levels, list) else 0
     data["level_count"] = lv_count
     data["total_xp"] = lv_count * game_config.LEVEL_XP_REWARD
-    data["all_levels_free"] = game_config.all_content_unlocked(db)
+    all_levels_free = game_config.all_content_unlocked(db)
+    data["all_levels_free"] = all_levels_free
+    access_counts = game_config.summarize_level_access(
+        levels, all_levels_free=all_levels_free
+    )
+    data["free_level_count"] = access_counts["free_level_count"]
+    data["locked_level_count"] = access_counts["locked_level_count"]
+    data["plays_count"] = int(_attempt_counts(db, [game.id]).get(game.id, 0))
     if resolved_gv:
         data["current_version_num"] = resolved_gv.version_num
 

@@ -8,7 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { paths } from '../routes/paths';
 
 export const NavigationTabs: React.FC = () => {
-  const { user, authToken, paymentsEnabled } = useAuth();
+  const { user, authToken, storeEnabled } = useAuth();
   const isLoggedIn = Boolean(authToken && user);
   const isTeacher = isLoggedIn && user!.role === 'teacher';
   const isStudioUser = isLoggedIn && ['admin', 'teacher', 'creator'].includes(user!.role);
@@ -29,13 +29,13 @@ export const NavigationTabs: React.FC = () => {
       icon: <GraduationCap className="w-4 h-4" />,
       badge: 'Lớp',
     });
-    if (paymentsEnabled) {
+    if (storeEnabled) {
       tabs.push({ to: paths.wallet, label: 'Ví Sao IQ', icon: <CreditCard className="w-4 h-4" /> });
     }
   }
 
   if (isParent) {
-    if (paymentsEnabled) {
+    if (storeEnabled) {
       tabs.push({ to: paths.wallet, label: 'Ví Gia Đình', icon: <CreditCard className="w-4 h-4" /> });
     }
     tabs.push({

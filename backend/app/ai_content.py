@@ -11,7 +11,13 @@ import json
 import time
 from typing import Optional
 
-from .game_config import DEFAULT_LEVEL_COUNT, FREE_LEVEL_COUNT, DEFAULT_UNLOCK_PRICE
+from .game_config import (
+    DEFAULT_LEVEL_COUNT,
+    FREE_LEVEL_COUNT,
+    DEFAULT_UNLOCK_PRICE,
+    default_level_is_free,
+    parse_level_free_flag,
+)
 import copy
 import random
 
@@ -322,7 +328,9 @@ def clone_level_from_template(
     lv = copy.deepcopy(template_level)
     lv["level_num"] = level_num
     lv["title"] = _level_title(level_num, topic)
-    lv["is_free"] = level_num <= FREE_LEVEL_COUNT
+    explicit_free = parse_level_free_flag(template_level)
+    lv.pop("isFree", None)
+    lv["is_free"] = explicit_free if explicit_free is not None else default_level_is_free(level_num)
     lv["xp_reward"] = int(lv.get("xp_reward") or (60 + level_num * 8))
     lv["coin_reward"] = int(lv.get("coin_reward") or (10 + level_num * 2))
 
@@ -374,9 +382,11 @@ def ensure_level_count(
         if num in seen:
             continue
         seen.add(num)
+        explicit_free = parse_level_free_flag(raw)
         item = dict(raw)
+        item.pop("isFree", None)
         item["level_num"] = num
-        item["is_free"] = num <= FREE_LEVEL_COUNT
+        item["is_free"] = explicit_free if explicit_free is not None else default_level_is_free(num)
         if not item.get("title"):
             item["title"] = _level_title(num, topic)
         if not item.get("questions"):
@@ -390,7 +400,6 @@ def ensure_level_count(
     if normalized and not pad_to_count:
         for idx, lv in enumerate(normalized):
             lv["level_num"] = idx + 1
-            lv["is_free"] = (idx + 1) <= FREE_LEVEL_COUNT
         return normalized
 
     # Nếu danh sách rỗng hoặc pad_to_count=True: tạo đủ `count` màn đa dạng
@@ -415,32 +424,32 @@ def build_compact_sample_pack(
     creator_id: Optional[str] = None,
     creator_name: str = "Giáo viên",
 ) -> dict:
-    """Mẫu export gọn: chỉ 1 câu hỏi mẫu; import sẽ nhân đủ DEFAULT_LEVEL_COUNT màn."""
+    """Mẫu export gọn: 1 câu hỏi mẫu; import giữ đúng số màn gửi vào, tất cả miễn phí."""
     base_id = f"pack_sample_{int(time.time() * 1000)}"
     level_template = build_level(base_id, template, topic, 1)
     return {
         "id": base_id,
         "title": f"{topic} Kỳ Thú 📦",
         "description": (
-            f'Mẫu 1 câu hỏi ({template}). Khi import hệ thống nhân bản đủ '
-            f'{DEFAULT_LEVEL_COUNT} màn ({FREE_LEVEL_COUNT} free + '
-            f'{DEFAULT_LEVEL_COUNT - FREE_LEVEL_COUNT} mở khóa ví).'
+            f'Mẫu 1 câu hỏi ({template}). Bạn có thể thêm các màn vào "levels"; '
+            'khi import hệ thống giữ đúng số màn đã gửi và mọi màn đều miễn phí.'
         ),
         "detailed_description": (
-            "Chỉnh title và nội dung câu hỏi trong level_template / levels[0], "
-            f"rồi import — không cần viết đủ {DEFAULT_LEVEL_COUNT} màn."
+            "Chỉnh title và nội dung câu hỏi trong levels hoặc level_template, "
+            "rồi import — không bị tự động nhân bản thêm màn."
         ),
         "thumbnail": "📦",
-        "price": DEFAULT_UNLOCK_PRICE,
+        "price": 0,
+        "all_levels_free": True,
         "grade_from": grade_from,
         "grade_to": grade_to,
         "template_code": template,
         "category": category,
         "creator_id": creator_id or "system",
         "creator_name": creator_name,
-        "review_status": "pending_review",
+        "review_status": "draft",
         "is_published": False,
-        "target_level_count": DEFAULT_LEVEL_COUNT,
+        "target_level_count": 1,
         "level_template": level_template,
         "levels": [level_template],
     }
@@ -451,7 +460,7 @@ def generate_fallback_game(
     grade_from: int,
     grade_to: int,
     category: str,
-    price: int = DEFAULT_UNLOCK_PRICE,
+    price: int = 0,
     creator_id: Optional[str] = None,
     creator_name: str = "Hệ Thống Giáo Án EdTech",
 ) -> dict:
@@ -463,17 +472,15 @@ def generate_fallback_game(
         "id": base_id,
         "title": f"{topic} Kỳ Thú 🤖",
         "description": (
-            f'Bộ {DEFAULT_LEVEL_COUNT} màn chơi về "{topic}" '
-            f'({FREE_LEVEL_COUNT} màn miễn phí, {DEFAULT_LEVEL_COUNT - FREE_LEVEL_COUNT} màn mở khóa bằng ví).'
+            f'Bộ {DEFAULT_LEVEL_COUNT} màn chơi về "{topic}" — tất cả các màn đều miễn phí.'
         ),
         "detailed_description": (
             f'Rèn luyện toàn diện năng lực phản xạ, tư duy logic và kiến thức bài bản xung quanh '
             f'nội dung "{topic}". Gồm {DEFAULT_LEVEL_COUNT} màn hoàn chỉnh cho học sinh '
-            f'Lớp {grade_from} - Lớp {grade_to}. {FREE_LEVEL_COUNT} màn đầu miễn phí; '
-            f'{DEFAULT_LEVEL_COUNT - FREE_LEVEL_COUNT} màn còn lại mở khóa bằng ví Sao.'
+            f'Lớp {grade_from} - Lớp {grade_to}. Toàn bộ {DEFAULT_LEVEL_COUNT} màn miễn phí.'
         ),
         "thumbnail": "🤖",
-        "price": price if price and price > 0 else DEFAULT_UNLOCK_PRICE,
+        "price": max(0, int(price or 0)),
         "grade_from": grade_from,
         "grade_to": grade_to,
         "template_code": template,
@@ -481,7 +488,7 @@ def generate_fallback_game(
         "creator_name": creator_name,
         "review_status": "pending_review",
         "is_published": False,
-        "rating_avg": 5.0,
+        "rating_avg": 0.0,
         "plays_count": 0,
         "category": category,
         "levels": levels,
@@ -557,7 +564,6 @@ QUY TẮC CẤU TRÚC THUỘC TÍNH "data" CHO TỪNG LOẠI GAME ENGINE:
 
 def build_gemini_prompt(topic: str, template_code: str, grade_from: int, grade_to: int, category: str) -> str:
     ts = int(time.time() * 1000)
-    paid = DEFAULT_LEVEL_COUNT - FREE_LEVEL_COUNT
     return f"""Bạn là Chuyên Gia Thiết Kế Giáo Án EdTech Việt Nam. Hãy tạo 1 trò chơi học tập ĐỦ {DEFAULT_LEVEL_COUNT} MÀN hoàn chỉnh.
 Chủ đề: "{topic}"
 template_code: "{template_code}"
@@ -566,19 +572,19 @@ Thể loại: {category}
 
 QUY TẮC MÀN CHƠI:
 - Đúng {DEFAULT_LEVEL_COUNT} phần tử trong "levels", level_num từ 1 đến {DEFAULT_LEVEL_COUNT}.
-- Màn 1–{FREE_LEVEL_COUNT}: miễn phí (is_free=true), độ khó nhẹ.
-- Màn {FREE_LEVEL_COUNT + 1}–{DEFAULT_LEVEL_COUNT}: trả phí mở khóa ví (is_free=false), độ khó tăng dần.
+- Tất cả các màn đều miễn phí (is_free=true), độ khó tăng dần từ dễ đến khó.
 - Mỗi màn có đúng 1 câu hỏi trong "questions", data đúng schema của "{template_code}".
 - Nội dung tiếng Việt, phù hợp học sinh tiểu học, không trùng lặp đáp án giữa các màn.
+- Mỗi câu hỏi nên có trường "explanation" giải thích đáp án riêng biệt (không gộp vào "hint").
 
 Trả về DUY NHẤT JSON hợp lệ (không markdown, không giải thích):
 {{
   "id": "ai_g_{ts}",
   "title": "Tên trò chơi Tiếng Việt + 1 emoji",
   "description": "Tóm tắt mục tiêu bài học",
-  "detailed_description": "Giá trị sư phạm; nêu rõ {FREE_LEVEL_COUNT} màn free + {paid} màn mở khóa ví",
+  "detailed_description": "Giá trị sư phạm; nêu rõ toàn bộ {DEFAULT_LEVEL_COUNT} màn đều miễn phí",
   "thumbnail": "1 emoji",
-  "price": {DEFAULT_UNLOCK_PRICE},
+  "price": 0,
   "grade_from": {grade_from},
   "grade_to": {grade_to},
   "template_code": "{template_code}",
@@ -653,8 +659,8 @@ def generate_game_with_gemini(
             base_id=game_id,
             count=DEFAULT_LEVEL_COUNT,
         )
-        if not game_data.get("price") or int(game_data.get("price") or 0) <= 0:
-            game_data["price"] = DEFAULT_UNLOCK_PRICE
+        if not game_data.get("price") or int(game_data.get("price") or 0) < 0:
+            game_data["price"] = 0
         return game_data
     except Exception as e:
         print(f"⚠️ [Gemini AI Warning] Không thể kết nối Gemini API: {e} -> Tự động chuyển Fallback Mode an toàn.")

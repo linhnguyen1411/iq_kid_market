@@ -10,7 +10,7 @@ import { api } from '../../services/api';
 import QuestionRenderer from '../../components/QuestionRenderer';
 import { playSynthSound } from '../../components/game-engines/soundUtils';
 import { useAuth } from '../../context/AuthContext';
-import { TEXT_PACK_TEMPLATES, DEFAULT_LEVEL_COUNT } from '../../lib/gameAccess';
+import { TEXT_PACK_TEMPLATES } from '../../lib/gameAccess';
 
 interface AdminLevelBuilderTabProps {
   games: Game[];
@@ -39,6 +39,8 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
   const [levelQuestionType, setLevelQuestionType] = useState('matching');
   const [levelPrompt, setLevelPrompt] = useState('Nối các cặp tương ứng với nhau:');
   const [levelPoints, setLevelPoints] = useState(25);
+  const [levelExplanation, setLevelExplanation] = useState('');
+  const [editingQuestionIdx, setEditingQuestionIdx] = useState<number | null>(null);
   const [levelXpReward, setLevelXpReward] = useState(80);
   const [levelCoinReward, setLevelCoinReward] = useState(20);
 
@@ -70,7 +72,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
   // New Game Form
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [newPrice, setNewPrice] = useState('20000');
+  const [newPrice, setNewPrice] = useState('0');
   const [newTemplate, setNewTemplate] = useState('matching');
   const [newCategory, setNewCategory] = useState('iq');
   const [newGradeMin, setNewGradeMin] = useState('1');
@@ -103,6 +105,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
     };
   } | null>(null);
   const [previewLevelIdx, setPreviewLevelIdx] = useState(0);
+  const [previewQuestionIdx, setPreviewQuestionIdx] = useState(0);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [templatesData, setTemplatesData] = useState<Record<string, any>>({});
   const [promptGuidelines, setPromptGuidelines] = useState('');
@@ -168,22 +171,27 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
 
   const clearLevelEdit = () => {
     setEditingLevelNum(null);
+    setEditingQuestionIdx(null);
     setLevelTitle('');
     setLevelPrompt('Hoàn thành thử thách sau:');
     setLevelPoints(25);
+    setLevelExplanation('');
     setLevelXpReward(80);
     setLevelCoinReward(20);
   };
 
-  const loadLevelIntoForm = (level: any, template: string) => {
+  const loadLevelIntoForm = (level: any, template: string, questionIdx = 0) => {
     setLevelTitle(level.title || `Màn ${level.level_num}`);
     setLevelXpReward(level.xp_reward || 80);
     setLevelCoinReward(level.coin_reward || 20);
+    setEditingQuestionIdx(questionIdx);
 
-    const q = level.questions?.[0];
+    const qs = level.questions || [];
+    const q = qs[questionIdx];
     if (!q) {
       setLevelPrompt('Hoàn thành thử thách sau:');
       setLevelPoints(25);
+      setLevelExplanation('');
       return;
     }
 
@@ -194,6 +202,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
     setLevelQuestionType(qType);
 
     const d = q.data || {};
+    setLevelExplanation(d.explanation || '');
     if (qType === 'matching' && Array.isArray(d.pairs)) {
       setMatchingPairs(d.pairs.length > 0 ? d.pairs : [{ left: '', right: '' }]);
     } else if (qType === 'quiz') {
@@ -275,7 +284,10 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
       question_type: levelQuestionType,
       prompt: levelPrompt || 'Hoàn thành thử thách sau:',
       points: levelPoints,
-      data: levelData,
+      data: {
+        ...levelData,
+        ...(levelExplanation.trim() ? { explanation: levelExplanation.trim() } : {}),
+      },
     };
 
     try {
@@ -284,10 +296,11 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
           title: levelTitle || `Màn ${editingLevelNum}`,
           xp_reward: levelXpReward,
           coin_reward: levelCoinReward,
+          questionIndex: editingQuestionIdx ?? 0,
           question: questionPayload,
         });
         if (res.success) {
-          setMsg({ type: 'ok', text: `Cập nhật Màn ${editingLevelNum} thành công!` });
+          setMsg({ type: 'ok', text: `Đã lưu câu hỏi vào Màn ${editingLevelNum}!` });
           playSynthSound('victory');
           await onRefreshGames();
         }
@@ -335,15 +348,41 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
         creatorId: user?.id,
       });
       if (res.success) {
-        setMsg({ type: 'ok', text: `Đã tạo trò chơi mới "${newTitle}" thành công!` });
+        setMsg({
+          type: 'ok',
+          text: `Đã tạo trò chơi "${newTitle}" ở dạng bản nháp. Hãy thêm màn chơi, câu hỏi rồi gửi kiểm duyệt.`,
+        });
         playSynthSound('victory');
         setNewTitle('');
         setNewDesc('');
+        setNewPrice('0');
         await onRefreshGames();
+        if (res.game?.id) {
+          setSelectedGameId(res.game.id);
+          setEditingLevelNum(null);
+          clearLevelEdit();
+        }
         setMode('levels');
       }
     } catch (err: any) {
       setMsg({ type: 'err', text: err.message || 'Lỗi tạo trò chơi' });
+      playSynthSound('incorrect');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmitReview = async () => {
+    if (!selectedGame) return;
+    setLoading(true);
+    setMsg(null);
+    try {
+      const res = await api.admin.submitReview(selectedGame.id);
+      setMsg({ type: 'ok', text: res.message?.trim() || `Đã gửi "${selectedGame.title}" đi kiểm duyệt.` });
+      playSynthSound('victory');
+      await onRefreshGames();
+    } catch (err: any) {
+      setMsg({ type: 'err', text: err.message || 'Không gửi được kiểm duyệt' });
       playSynthSound('incorrect');
     } finally {
       setLoading(false);
@@ -368,7 +407,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
         creator_name: user?.name,
       });
       if (res.success) {
-        setMsg({ type: 'ok', text: `AI đã tạo thành công game "${res.game?.title || aiTopic}"!` });
+        setMsg({ type: 'ok', text: `AI đã tạo game "${res.game?.title || aiTopic}" (tất cả màn miễn phí)!` });
         playSynthSound('victory');
         await onRefreshGames();
         setMode('levels');
@@ -748,6 +787,16 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                     </option>
                   ))}
                 </select>
+                {selectedGame && !selectedGame.is_seed && ['draft', 'rejected'].includes(selectedGame.review_status) && (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={handleSubmitReview}
+                    className="mt-2 w-full px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold"
+                  >
+                    Gửi kiểm duyệt game “{selectedGame.title}”
+                  </button>
+                )}
               </div>
 
               <div>
@@ -765,18 +814,45 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                     const num = parseInt(val, 10);
                     setEditingLevelNum(num);
                     const lvl = selectedGame?.levels?.find((l) => l.level_num === num);
-                    if (lvl) loadLevelIntoForm(lvl, selectedGame.template_code);
+                    if (lvl) loadLevelIntoForm(lvl, selectedGame.template_code, 0);
                   }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:border-indigo-400"
                 >
                   <option value="">— Thêm màn chơi mới —</option>
                   {(selectedGame?.levels || []).map((lvl) => (
                     <option key={lvl.level_num} value={lvl.level_num}>
-                      Màn {lvl.level_num}: {lvl.title || 'Không tên'}
+                      Màn {lvl.level_num}: {lvl.title || 'Không tên'} ({lvl.questions?.length || 0} câu)
                     </option>
                   ))}
                 </select>
               </div>
+
+              {editingLevelNum != null && (() => {
+                const lvl = selectedGame?.levels?.find((l) => l.level_num === editingLevelNum);
+                const qs = lvl?.questions || [];
+                return (
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-black text-slate-700 uppercase tracking-wide block mb-1">
+                      3. Chọn câu hỏi trong màn {editingLevelNum} ({qs.length} câu):
+                    </label>
+                    <select
+                      value={editingQuestionIdx ?? 0}
+                      onChange={(e) => {
+                        const idx = parseInt(e.target.value, 10);
+                        if (lvl && selectedGame) loadLevelIntoForm(lvl, selectedGame.template_code, idx);
+                      }}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-800 outline-none focus:border-indigo-400"
+                    >
+                      {qs.map((q: any, i: number) => (
+                        <option key={i} value={i}>
+                          Câu {i + 1}: {(q.prompt || '').slice(0, 60) || 'Không có lời dẫn'}
+                        </option>
+                      ))}
+                      <option value={qs.length}>+ Thêm câu mới vào màn này</option>
+                    </select>
+                  </div>
+                );
+              })()}
             </div>
 
             <form onSubmit={handleSaveLevel} className="space-y-4">
@@ -816,6 +892,19 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                   value={levelPrompt}
                   onChange={(e) => setLevelPrompt(e.target.value)}
                   placeholder="Ví dụ: Em hãy ghép các từ vựng tương ứng hoặc giải câu đố sau:"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-semibold"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-slate-600 block mb-1">
+                  Giải thích đáp án (hiển thị sau khi học sinh trả lời):
+                </label>
+                <textarea
+                  rows={2}
+                  value={levelExplanation}
+                  onChange={(e) => setLevelExplanation(e.target.value)}
+                  placeholder="Vì sao đáp án này đúng..."
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-semibold"
                 />
               </div>
@@ -1076,7 +1165,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                       type="button"
                       onClick={() => {
                         setEditingLevelNum(lvl.level_num);
-                        loadLevelIntoForm(lvl, selectedGame.template_code);
+                        loadLevelIntoForm(lvl, selectedGame.template_code, 0);
                       }}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
                         isEditing
@@ -1131,8 +1220,8 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                     question_type: levelQuestionType,
                     prompt: levelPrompt || 'Hoàn thành thử thách:',
                     points: levelPoints,
-                    data:
-                      levelQuestionType === 'matching'
+                    data: {
+                      ...(levelQuestionType === 'matching'
                         ? { pairs: matchingPairs.filter((p) => p.left && p.right) }
                         : levelQuestionType === 'quiz'
                         ? { question: quizQuestion, options: quizOptions, correct_index: quizCorrectIndex }
@@ -1140,7 +1229,9 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                         ? { expression: mathExpression, answer: mathAnswer, hint: mathHint }
                         : levelQuestionType === 'sequence'
                         ? { sequence: seqItems.split(',').map((s) => s.trim()), answer: seqAnswer }
-                        : { items: memoryItems.split(',').map((s) => s.trim()) },
+                        : { items: memoryItems.split(',').map((s) => s.trim()) }),
+                      ...(levelExplanation.trim() ? { explanation: levelExplanation.trim() } : {}),
+                    },
                   } as any}
                   levelNum={editingLevelNum || 1}
                   xpReward={levelXpReward}
@@ -1211,6 +1302,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                   <option value="math">Toán Học</option>
                   <option value="scratch">Lập Trình & Thuật Toán</option>
                   <option value="vietnamese">Tiếng Việt</option>
+                  <option value="english">Tiếng Anh</option>
                 </select>
               </div>
 
@@ -1236,13 +1328,17 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-600 block mb-1">Giá mở khóa (Sao):</label>
+              <label className="text-xs font-bold text-slate-600 block mb-1">Giá mở khóa (Sao — 0 là miễn phí):</label>
               <input
                 type="number"
+                min={0}
                 value={newPrice}
                 onChange={(e) => setNewPrice(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-bold font-mono"
               />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Hệ thống tạo game ở dạng bản nháp; thêm màn chơi rồi bấm “Gửi kiểm duyệt”.
+              </p>
             </div>
 
             <button
@@ -1250,7 +1346,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
               disabled={loading}
               className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-bold text-xs shadow-xs"
             >
-              {loading ? 'Đang tạo…' : 'Xác Nhận Tạo Game Mới'}
+              {loading ? 'Đang tạo…' : 'Tạo Game (Bản Nháp)'}
             </button>
           </form>
         </div>
@@ -1261,7 +1357,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
         <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs max-w-2xl mx-auto">
           <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-4 pb-2 border-b border-slate-100 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500" />
-            <span>TRỢ LÝ AI GEMINI SINH TỰ ĐỘNG BỘ MÀN CHƠI (10-20 MÀN)</span>
+            <span>TRỢ LÝ AI GEMINI SINH TỰ ĐỘNG BỘ MÀN CHƠI (MIỄN PHÍ)</span>
           </h3>
 
           <form onSubmit={handleAiGen} className="space-y-4">
@@ -1318,7 +1414,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
               className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 disabled:opacity-50 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
-              <span>{loading ? 'AI đang thiết kế 10-20 màn chơi…' : 'Kích Hoạt AI Sinh Màn Chơi'}</span>
+              <span>{loading ? 'AI đang thiết kế màn chơi…' : 'Kích Hoạt AI Sinh Màn Chơi'}</span>
             </button>
           </form>
         </div>
@@ -1493,6 +1589,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                       <option value="">Tất cả Môn</option>
                       <option value="math">Toán Học</option>
                       <option value="vietnamese">Tiếng Việt</option>
+                      <option value="english">Tiếng Anh</option>
                       <option value="science">Khoa Học</option>
                       <option value="logic">Tư Duy Logic</option>
                     </select>
@@ -1527,7 +1624,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-black uppercase">
-                            Lớp {bp.grade} • {bp.subject === 'math' ? 'Toán' : bp.subject === 'vietnamese' ? 'Tiếng Việt' : bp.subject === 'science' ? 'Khoa Học' : 'Logic'}
+                            Lớp {bp.grade} • {bp.subject === 'math' ? 'Toán' : bp.subject === 'vietnamese' ? 'Tiếng Việt' : bp.subject === 'english' ? 'Tiếng Anh' : bp.subject === 'science' ? 'Khoa Học' : 'Logic'}
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-mono font-bold">
                             Engine: {bp.target_engine}
@@ -1803,6 +1900,7 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                           <option value="iq">Tư Duy IQ Não Bộ</option>
                           <option value="math">Toán Học Logic</option>
                           <option value="vietnamese">Tiếng Việt & Ngôn Ngữ</option>
+                          <option value="english">Tiếng Anh Tiểu Học</option>
                           <option value="scratch">Lập Trình & Thuật Toán</option>
                         </select>
                       </div>
@@ -2131,7 +2229,10 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                         <button
                           key={idx}
                           type="button"
-                          onClick={() => setPreviewLevelIdx(idx)}
+                          onClick={() => {
+                            setPreviewLevelIdx(idx);
+                            setPreviewQuestionIdx(0);
+                          }}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                             previewLevelIdx === idx
                               ? 'bg-emerald-500 text-slate-950 font-black shadow-xs'
@@ -2139,24 +2240,57 @@ export const AdminLevelBuilderTab: React.FC<AdminLevelBuilderTabProps> = ({
                           }`}
                         >
                           Màn {lvl.level_num || idx + 1}
+                          {lvl.questions?.length > 1 ? ` · ${lvl.questions.length} câu` : ''}
                         </button>
                       ))}
                     </div>
                   </div>
 
                   {/* Render active question inside QuestionRenderer */}
-                  {importPreview.game.levels[previewLevelIdx]?.questions?.[0] && (
-                    <div className="text-slate-900 bg-slate-50 rounded-2xl p-4">
-                      <QuestionRenderer
-                        question={importPreview.game.levels[previewLevelIdx].questions[0]}
-                        levelNum={importPreview.game.levels[previewLevelIdx].level_num || previewLevelIdx + 1}
-                        xpReward={importPreview.game.levels[previewLevelIdx].xp_reward || 80}
-                        coinReward={importPreview.game.levels[previewLevelIdx].coin_reward || 20}
-                        onSuccess={() => alert('🎉 Bạn vừa hoàn thành thử thách xem trước!')}
-                        onBack={() => {}}
-                      />
-                    </div>
-                  )}
+                  {(() => {
+                    const lvl = importPreview.game.levels[previewLevelIdx];
+                    const qs = lvl?.questions || [];
+                    const qIdx = Math.min(previewQuestionIdx, Math.max(0, qs.length - 1));
+                    const q = qs[qIdx];
+                    if (!q) return null;
+                    return (
+                      <div className="text-slate-900 bg-slate-50 rounded-2xl p-4">
+                        {qs.length > 1 && (
+                          <div className="mb-3 flex items-center justify-between text-xs font-bold text-slate-600">
+                            <span>
+                              Câu {qIdx + 1}/{qs.length}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={qIdx === 0}
+                                onClick={() => setPreviewQuestionIdx((i) => Math.max(0, i - 1))}
+                                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 disabled:opacity-40"
+                              >
+                                ← Câu trước
+                              </button>
+                              <button
+                                type="button"
+                                disabled={qIdx >= qs.length - 1}
+                                onClick={() => setPreviewQuestionIdx((i) => Math.min(qs.length - 1, i + 1))}
+                                className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 disabled:opacity-40"
+                              >
+                                Câu sau →
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                        <QuestionRenderer
+                          question={q}
+                          levelNum={lvl.level_num || previewLevelIdx + 1}
+                          xpReward={lvl.xp_reward || 80}
+                          coinReward={lvl.coin_reward || 20}
+                          onSuccess={() => alert('🎉 Bạn vừa hoàn thành thử thách xem trước!')}
+                          onBack={() => {}}
+                        />
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>

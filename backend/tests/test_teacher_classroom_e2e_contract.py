@@ -11,6 +11,7 @@ def _register_teacher(client, username="t_contract_1", name="Thầy Nam Toán"):
             "password": "Password@123",
             "name": name,
             "role": "teacher",
+            "consent_accepted": True,
         },
     )
     assert res.status_code == 200, f"Register teacher failed: {res.text}"
@@ -32,6 +33,8 @@ def _register_student(client, username="s_contract_1", name="Bé An Nhiên"):
             "name": name,
             "role": "student",
             "grade": 3,
+            "consent_accepted": True,
+            "guardian_consent_accepted": True,
         },
     )
     assert res.status_code == 200, f"Register student failed: {res.text}"

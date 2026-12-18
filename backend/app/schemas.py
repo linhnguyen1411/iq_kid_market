@@ -81,6 +81,8 @@ class RegisterIn(BaseModel):
     email: Optional[str] = None
     phone: Optional[str] = None
     consent_accepted: Optional[bool] = False
+    # Xác nhận riêng của cha/mẹ hoặc người giám hộ hợp pháp khi đăng ký tài khoản học sinh
+    guardian_consent_accepted: Optional[bool] = False
     # Thông tin hồ sơ con tối giản (biệt danh) khi tạo tài khoản phụ huynh
     child_nickname: Optional[str] = None
     child_grade: Optional[int] = None
@@ -291,6 +293,8 @@ class GameOut(BaseModel):
     level_count: Optional[int] = None
     total_xp: Optional[int] = None
     all_levels_free: Optional[bool] = None
+    free_level_count: Optional[int] = None
+    locked_level_count: Optional[int] = None
     current_version_num: Optional[int] = 1
     quality_score: Optional[int] = None
     quality_grade: Optional[str] = None
@@ -348,7 +352,7 @@ class CreateGameIn(BaseModel):
     title: str
     description: str
     detailed_description: Optional[str] = None
-    price: Optional[int] = 0
+    price: Optional[int] = Field(default=0, ge=0)
     grade_from: Optional[int] = 1
     grade_to: Optional[int] = 9
     template_code: str
@@ -361,7 +365,7 @@ class UpdateGameIn(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     detailed_description: Optional[str] = None
-    price: Optional[int] = None
+    price: Optional[int] = Field(default=None, ge=0)
     grade_from: Optional[int] = None
     grade_to: Optional[int] = None
     category: Optional[str] = None
@@ -516,7 +520,8 @@ class AddLevelIn(BaseModel):
     title: str
     xp_reward: Optional[int] = 80
     coin_reward: Optional[int] = 20
-    question: AddLevelQuestionIn
+    question: Optional[AddLevelQuestionIn] = None
+    questions: Optional[list[AddLevelQuestionIn]] = None
     creatorId: Optional[str] = None
 
 
@@ -525,6 +530,8 @@ class UpdateLevelIn(BaseModel):
     xp_reward: Optional[int] = None
     coin_reward: Optional[int] = None
     question: Optional[AddLevelQuestionIn] = None
+    questionIndex: Optional[int] = None
+    questions: Optional[list[AddLevelQuestionIn]] = None
 
 
 class UploadGamesIn(BaseModel):
@@ -537,7 +544,7 @@ class AiGenerateIn(BaseModel):
     grade_from: Optional[int] = 1
     grade_to: Optional[int] = 5
     category: Optional[str] = "iq"
-    price: Optional[int] = 0
+    price: Optional[int] = Field(default=0, ge=0)
     creatorId: Optional[str] = None
 
 
@@ -563,6 +570,7 @@ class SubmitAttemptIn(BaseModel):
     completed: Optional[bool] = None
     duration: Optional[int] = 15
     submittedAnswer: Optional[Any] = None
+    questionIndex: Optional[int] = 0
     clientAttemptId: Optional[str] = None
     activityId: Optional[str] = None
     liveSessionId: Optional[str] = None
@@ -594,6 +602,9 @@ class SubmitAttemptOut(BaseModel):
     guest: bool = False
     retryAllowed: bool = False
     requiresAccount: bool = False
+    questionIndex: int = 0
+    totalQuestions: int = 1
+    levelCompleted: bool = False
 
 
 def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
@@ -1060,7 +1071,7 @@ class BuildGameFromBankIn(BaseModel):
     category: Optional[str] = "iq"
     grade_from: Optional[int] = 1
     grade_to: Optional[int] = 9
-    price: Optional[int] = 0
+    price: Optional[int] = Field(default=0, ge=0)
     question_ids: list[str]
 
 
@@ -1130,7 +1141,7 @@ class BuildGameFromBlueprintIn(BaseModel):
     custom_title: Optional[str] = None
     description: Optional[str] = None
     category: Optional[str] = None
-    price: Optional[int] = None
+    price: Optional[int] = Field(default=None, ge=0)
     grade_from: Optional[int] = None
     grade_to: Optional[int] = None
 

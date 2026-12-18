@@ -24,6 +24,7 @@ def _register_teacher(client, username="t_t9_master", name="Thầy Cô T9"):
             "password": "Password@123",
             "name": name,
             "role": "teacher",
+            "consent_accepted": True,
         },
     )
     assert res.status_code == 200, f"Register teacher failed: {res.text}"
@@ -231,6 +232,8 @@ def test_t9_guest_account_completion_validation_and_uniqueness(client, db_sessio
             "password": "Password@123",
             "name": "Sao Vàng Đã Có",
             "role": "student",
+            "consent_accepted": True,
+            "guardian_consent_accepted": True,
         },
     )
 

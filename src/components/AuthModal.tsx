@@ -49,14 +49,6 @@ const AVATARS = [
 
 const ROLES = [
   {
-    id: 'parent',
-    title: 'Phụ huynh',
-    icon: ShieldCheck,
-    desc: 'Quản lý hồ sơ bé bằng biệt danh, theo dõi tiến độ học tập',
-    badge: 'Chủ tài khoản gia đình',
-    activeBorder: 'border-emerald-500 bg-emerald-50/70 text-emerald-700',
-  },
-  {
     id: 'student',
     title: 'Bé Học Sinh',
     icon: GraduationCap,
@@ -92,12 +84,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<'parent' | 'student' | 'teacher'>('parent');
+  const [role, setRole] = useState<'parent' | 'student' | 'teacher'>('student');
   const [grade, setGrade] = useState('2');
   const [avatar, setAvatar] = useState('smile_tiger');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [consentAccepted, setConsentAccepted] = useState(false);
+  const [guardianConsentAccepted, setGuardianConsentAccepted] = useState(false);
   const [childNickname, setChildNickname] = useState('');
   const [childGrade, setChildGrade] = useState('2');
   const [childAvatar, setChildAvatar] = useState('smile_tiger');
@@ -147,8 +140,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setSuccessMsg('');
 
     if (mode === 'register') {
-      if (role === 'parent' && !consentAccepted) {
-        setErrorMsg('Vui lòng đọc và đồng ý với Điều khoản sử dụng và Quyền riêng tư dành cho phụ huynh.');
+      if (!consentAccepted) {
+        setErrorMsg('Vui lòng đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.');
+        return;
+      }
+      if (role === 'student' && !guardianConsentAccepted) {
+        setErrorMsg('Cần xác nhận của cha/mẹ hoặc người giám hộ hợp pháp trước khi tạo tài khoản học sinh.');
         return;
       }
       if (role === 'parent' && !email.trim()) {
@@ -182,38 +179,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           onClose();
         }, 500);
       } else {
-        const payload =
-          role === 'parent'
-            ? {
-                password,
-                name: name.trim(),
-                role: 'parent',
-                email: email.trim().toLowerCase(),
-                phone: phone.trim() || undefined,
-                consent_accepted: consentAccepted,
-                username: username.trim() || undefined,
-                child_nickname: childNickname.trim() || undefined,
-                child_grade: childNickname.trim() ? Number(childGrade) : undefined,
-                child_avatar: childNickname.trim() ? childAvatar : undefined,
-              }
-            : {
-                password,
-                name: name.trim(),
-                role,
-                username: username.trim(),
-                grade: role === 'student' ? Number(grade) : undefined,
-                avatar,
-                email: email.trim() || undefined,
-                phone: phone.trim() || undefined,
-                consent_accepted: consentAccepted,
-              };
+        const payload = {
+          password,
+          name: name.trim(),
+          role,
+          username: username.trim(),
+          grade: role === 'student' ? Number(grade) : undefined,
+          avatar,
+          email: email.trim() || undefined,
+          phone: phone.trim() || undefined,
+          consent_accepted: consentAccepted,
+          guardian_consent_accepted: role === 'student' ? guardianConsentAccepted : undefined,
+        };
         const data = await api.auth.register(payload);
         playSynthSound('victory');
-        setSuccessMsg(
-          role === 'parent'
-            ? 'Đã tạo tài khoản phụ huynh. Bạn có thể quản lý hồ sơ bé trong mục Hồ sơ phụ huynh.'
-            : 'Đăng ký thành công! Chào mừng bạn đến với IQ Kids!',
-        );
+        setSuccessMsg('Đăng ký thành công! Chào mừng bạn đến với IQ Kids!');
         trackEvent('signup', { screen: 'auth_register', metadata: { method: 'password', role } });
         setTimeout(() => {
           onAuthSuccess(data as unknown as AuthSuccessPayload);
@@ -481,7 +461,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <div className="mb-1.5 text-xs font-extrabold uppercase text-slate-600">
                       1. Bạn Là Ai? (Chọn Vai Trò)
                     </div>
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       {ROLES.map((r) => {
                         const isSelected = role === r.id;
                         const IconComponent = r.icon;
@@ -754,42 +734,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
 
               {mode === 'register' && (
-                <label className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={consentAccepted}
-                    onChange={(e) => setConsentAccepted(e.target.checked)}
-                    required={isParent}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
-                  />
-                  <span className="min-w-0 leading-relaxed">
-                    {isParent ? (
-                      <>
-                        Tôi là cha/mẹ hoặc người giám hộ hợp pháp của trẻ và đồng ý với{' '}
-                        <a href="/dieu-khoan" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
-                          Điều khoản sử dụng
-                        </a>{' '}
-                        và{' '}
-                        <a href="/quyen-rieng-tu" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
-                          Chính sách quyền riêng tư
-                        </a>
-                        , bao gồm việc đồng ý cho trẻ sử dụng tài khoản dưới sự giám sát của tôi.
-                      </>
-                    ) : (
-                      <>
-                        Tôi đồng ý với{' '}
-                        <a href="/dieu-khoan" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
-                          Điều khoản sử dụng
-                        </a>{' '}
-                        và{' '}
-                        <a href="/quyen-rieng-tu" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
-                          Chính sách quyền riêng tư
-                        </a>
-                        .
-                      </>
-                    )}
-                  </span>
-                </label>
+                <div className="space-y-2.5">
+                  <label className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={consentAccepted}
+                      onChange={(e) => setConsentAccepted(e.target.checked)}
+                      required
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
+                    />
+                    <span className="min-w-0 leading-relaxed">
+                      Tôi đồng ý với{' '}
+                      <a href="/dieu-khoan" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
+                        Điều khoản sử dụng
+                      </a>{' '}
+                      và{' '}
+                      <a href="/quyen-rieng-tu" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
+                        Chính sách quyền riêng tư
+                      </a>
+                      .
+                    </span>
+                  </label>
+                  {role === 'student' && (
+                    <label className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={guardianConsentAccepted}
+                        onChange={(e) => setGuardianConsentAccepted(e.target.checked)}
+                        required
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
+                      />
+                      <span className="min-w-0 leading-relaxed">
+                        Tôi xác nhận cha/mẹ hoặc người giám hộ hợp pháp của bé đã đọc và đồng ý cho bé sử dụng tài khoản
+                        theo Điều khoản sử dụng và Chính sách quyền riêng tư của IQ Kids.
+                      </span>
+                    </label>
+                  )}
+                </div>
               )}
 
               <button

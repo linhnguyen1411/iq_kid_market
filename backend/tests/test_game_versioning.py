@@ -38,7 +38,7 @@ def test_game_creation_creates_initial_version(client, teacher_auth, db_session)
 
     game = db_session.get(models.Game, game_id)
     assert game is not None
-    assert game.review_status == "pending_review"
+    assert game.review_status == "draft"
     assert game.is_published is False
 
     versions = (
@@ -49,7 +49,7 @@ def test_game_creation_creates_initial_version(client, teacher_auth, db_session)
     assert len(versions) == 1
     v1 = versions[0]
     assert v1.version_num == 1
-    assert v1.status == "pending_review"
+    assert v1.status == "draft"
     assert v1.title == "Toán Tư Duy Lớp 2"
     assert len(v1.levels) >= 1
     assert v1.levels[0]["questions"][0]["data"]["answer"] == "10"
@@ -166,7 +166,7 @@ def test_published_version_snapshot_immutability_on_creator_edit(
 
     v2 = db_session.query(models.GameVersion).filter_by(game_id=game_id, version_num=2).first()
     assert v2 is not None
-    assert v2.status == "pending_review"
+    assert v2.status == "draft"
     assert v2.levels[0]["questions"][0]["prompt"] == "Hành tinh nào gần Mặt Trời nhất?"
 
     res_student = client.get(f"/api/games/{game_id}", headers=student_auth["headers"])

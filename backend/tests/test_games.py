@@ -161,7 +161,7 @@ def test_update_game_metadata_and_permissions(client, teacher_auth, admin_auth, 
   assert data["game"]["title"] == "Game Đã Sửa"
 
   db_session.refresh(game)
-  assert game.review_status == "pending_review"
+  assert game.review_status == "draft"
   assert game.is_published is False
 
 
@@ -208,7 +208,7 @@ def test_update_level_endpoint(client, teacher_auth, db_session):
   assert res.status_code == 200
   db_session.refresh(game)
   assert game.levels[0]["title"] == "Màn mới"
-  assert game.review_status == "pending_review"
+  assert game.review_status == "draft"
 
 
 def test_game_categories_public_and_admin_crud(client, admin_auth, db_session):

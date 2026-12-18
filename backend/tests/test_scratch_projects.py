@@ -131,6 +131,8 @@ def test_scratch_project_permissions(client, student_auth, teacher_auth):
         "password": "password123",
         "name": "Bé Hai",
         "role": "student",
+        "consent_accepted": True,
+        "guardian_consent_accepted": True,
     })
     s2_headers = {"Authorization": f"Bearer {res_s2.json()['access_token']}"}
 

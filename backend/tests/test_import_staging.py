@@ -2,9 +2,9 @@ import pytest
 from app import models
 
 
-def test_get_import_templates(client, teacher_auth):
+def test_get_import_templates(client, admin_auth):
     """API cung cấp đầy đủ 10 template JSON chuẩn và prompt hướng dẫn cho AI ngoài."""
-    res = client.get("/api/admin/games/import-templates", headers=teacher_auth["headers"])
+    res = client.get("/api/admin/games/import-templates", headers=admin_auth["headers"])
     assert res.status_code == 200
     data = res.json()
     assert "templates" in data
@@ -21,7 +21,7 @@ def test_get_import_templates(client, teacher_auth):
         assert len(templates[eng]["levels"]) >= 1
 
 
-def test_import_preview_valid_pack_no_db_mutation(client, teacher_auth, db_session):
+def test_import_preview_valid_pack_no_db_mutation(client, admin_auth, db_session):
     """Quality Gate preview: Trả về kết quả hợp lệ và TUYỆT ĐỐI KHÔNG lưu vào DB."""
     pack = {
         "title": "Toán Tư Duy Thử Nghiệm",
@@ -61,7 +61,7 @@ def test_import_preview_valid_pack_no_db_mutation(client, teacher_auth, db_sessi
     res = client.post(
         "/api/admin/games/import-preview",
         json={"gameObject": pack},
-        headers=teacher_auth["headers"],
+        headers=admin_auth["headers"],
     )
     assert res.status_code == 200
     data = res.json()
@@ -78,7 +78,7 @@ def test_import_preview_valid_pack_no_db_mutation(client, teacher_auth, db_sessi
     assert count_after == count_before
 
 
-def test_import_preview_xss_stripped(client, teacher_auth):
+def test_import_preview_xss_stripped(client, admin_auth):
     """Mã độc XSS trong title, prompt hoặc options phải được làm sạch hoàn toàn."""
     pack = {
         "title": "Game XSS <script>alert('hacked')</script>",
@@ -106,7 +106,7 @@ def test_import_preview_xss_stripped(client, teacher_auth):
     res = client.post(
         "/api/admin/games/import-preview",
         json={"gameObject": pack},
-        headers=teacher_auth["headers"],
+        headers=admin_auth["headers"],
     )
     assert res.status_code == 200
     game = res.json()["game"]
@@ -114,7 +114,7 @@ def test_import_preview_xss_stripped(client, teacher_auth):
     assert "onerror=" not in game["levels"][0]["questions"][0]["prompt"]
 
 
-def test_import_preview_invalid_engine_data(client, teacher_auth):
+def test_import_preview_invalid_engine_data(client, admin_auth):
     """Dữ liệu câu hỏi sai quy cách theo Engine bị Quality Gate từ chối."""
     # Quiz sai: answer không thuộc options
     pack_bad_quiz = {
@@ -139,7 +139,7 @@ def test_import_preview_invalid_engine_data(client, teacher_auth):
     res = client.post(
         "/api/admin/games/import-preview",
         json={"gameObject": pack_bad_quiz},
-        headers=teacher_auth["headers"],
+        headers=admin_auth["headers"],
     )
     assert res.status_code == 200
     data = res.json()
@@ -147,7 +147,7 @@ def test_import_preview_invalid_engine_data(client, teacher_auth):
     assert any("Đáp án" in err for err in data["errors"])
 
 
-def test_import_preview_child_safety_detection(client, teacher_auth):
+def test_import_preview_child_safety_detection(client, admin_auth):
     """Nội dung chứa từ ngữ cấm hoặc bạo lực bị Quality Gate phát hiện."""
     pack_unsafe = {
         "title": "Game Không Lành Mạnh",
@@ -171,7 +171,7 @@ def test_import_preview_child_safety_detection(client, teacher_auth):
     res = client.post(
         "/api/admin/games/import-preview",
         json={"gameObject": pack_unsafe},
-        headers=teacher_auth["headers"],
+        headers=admin_auth["headers"],
     )
     assert res.status_code == 200
     data = res.json()
@@ -180,7 +180,7 @@ def test_import_preview_child_safety_detection(client, teacher_auth):
     assert any("trẻ em" in err for err in data["errors"])
 
 
-def test_import_preview_internal_duplicate_warning(client, teacher_auth):
+def test_import_preview_internal_duplicate_warning(client, admin_auth):
     """Cảnh báo khi các màn trong cùng game có câu hỏi trùng lặp ngữ nghĩa."""
     pack_dup = {
         "title": "Game Trùng Màn",
@@ -217,14 +217,14 @@ def test_import_preview_internal_duplicate_warning(client, teacher_auth):
     res = client.post(
         "/api/admin/games/import-preview",
         json={"gameObject": pack_dup},
-        headers=teacher_auth["headers"],
+        headers=admin_auth["headers"],
     )
     assert res.status_code == 200
     data = res.json()
     assert any("trùng lặp" in w for w in data["warnings"])
 
 
-def test_upload_games_no_padding_spam_and_creates_version(client, teacher_auth, db_session):
+def test_upload_games_no_padding_spam_and_creates_version(client, admin_auth, db_session):
     """Khi nạp game thực tế: Giữ đúng số màn tác giả đưa vào (KHÔNG nhân bản đủ 20) và tạo GameVersion v1."""
     pack = {
         "title": "Bộ 3 Màn Chơi Thực Tế",
@@ -270,7 +270,7 @@ def test_upload_games_no_padding_spam_and_creates_version(client, teacher_auth, 
     res = client.post(
         "/api/admin/games/upload",
         json={"gameObject": pack},
-        headers=teacher_auth["headers"],
+        headers=admin_auth["headers"],
     )
     assert res.status_code == 200
     data = res.json()

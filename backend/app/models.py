@@ -28,6 +28,7 @@ class User(Base):
     parent_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     consent_accepted_at = Column(DateTime, nullable=True)
     consent_version = Column(String(30), nullable=True)
+    guardian_consent_accepted_at = Column(DateTime, nullable=True)
     leaderboard_opt_in = Column(Boolean, default=False, nullable=False, index=True)
     leaderboard_nickname = Column(String(50), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
@@ -42,6 +43,7 @@ class User(Base):
     created_classrooms = relationship("Classroom", back_populates="teacher")
     activity_participations = relationship("ActivityParticipant", back_populates="user", cascade="all, delete-orphan")
     idempotency_keys = relationship("IdempotencyKey", back_populates="user", cascade="all, delete-orphan")
+    notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
 
 
 class Wallet(Base):
@@ -265,6 +267,7 @@ class Attempt(Base):
     game_id = Column(String(80), ForeignKey("games.id", ondelete="CASCADE"), nullable=False, index=True)
     game_version_id = Column(String(80), ForeignKey("game_versions.id", ondelete="SET NULL"), nullable=True)
     level_num = Column(Integer, nullable=False)
+    question_index = Column(Integer, nullable=False, default=0, server_default="0")
     score = Column(Integer, default=0, index=True)
     completed = Column(Boolean, default=False)
     duration_secs = Column(Integer, default=0)
@@ -298,6 +301,25 @@ class UserAchievement(Base):
 
     user = relationship("User", backref="unlocked_achievements")
     achievement = relationship("Achievement")
+
+
+class Notification(Base):
+    """Thông báo trong ứng dụng (chuông) cho giáo viên/tác giả và người dùng."""
+    __tablename__ = "notifications"
+
+    id = Column(String(60), primary_key=True)
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    type = Column(String(50), nullable=False, default="system")
+    title = Column(String(200), nullable=False)
+    message = Column(Text, nullable=False)
+    link = Column(String(255), nullable=True)
+    reference_type = Column(String(50), nullable=True)
+    reference_id = Column(String(80), nullable=True)
+    is_read = Column(Boolean, default=False, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+    read_at = Column(DateTime, nullable=True)
+
+    user = relationship("User", back_populates="notifications")
 
 
 class ScratchCourse(Base):

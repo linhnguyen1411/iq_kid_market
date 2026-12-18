@@ -10,7 +10,6 @@ import { api } from '../../services/api';
 import { Game, AdminStats, GameCategory } from '../../types';
 import { paths } from '../../routes/paths';
 import QuestionRenderer from '../../components/QuestionRenderer';
-import { FREE_LEVEL_COUNT } from '../../lib/gameAccess';
 import { useAppData } from '../../layouts/AppShell';
 import { AdminLevelBuilderTab } from './AdminLevelBuilderTab';
 import { AdminScratchTab } from './AdminScratchTab';
@@ -52,12 +51,32 @@ const GAME_CATEGORIES: Array<{ value: string; label: string }> = [
   { value: 'math', label: 'Toán Học Logic' },
   { value: 'scratch', label: 'Lập Trình & Thuật Toán' },
   { value: 'vietnamese', label: 'Tiếng Việt & Ngôn Ngữ' },
+  { value: 'english', label: 'Tiếng Anh Tiểu Học' },
 ];
 
 const categoryLabel = (cat: string, categories?: GameCategory[]) => {
   const fromApi = categories?.find((c) => c.code === cat);
   if (fromApi) return fromApi.label;
   return GAME_CATEGORIES.find((c) => c.value === cat)?.label || cat;
+};
+
+const reviewStatusLabel = (status: string) => {
+  switch (status) {
+    case 'pending_review':
+      return 'Chờ duyệt';
+    case 'approved':
+      return 'Đã duyệt';
+    case 'rejected':
+      return 'Cần sửa';
+    case 'draft':
+      return 'Bản nháp';
+    case 'published':
+      return 'Đã xuất bản';
+    case 'archived':
+      return 'Lưu trữ';
+    default:
+      return status;
+  }
 };
 
 function tabFromPath(pathname: string): CmsTab {
@@ -71,7 +90,7 @@ function tabFromPath(pathname: string): CmsTab {
 }
 
 export default function AdminCmsPage() {
-  const { user, authToken, openAuthModal, refreshPublicFeatures, refreshSession } = useAuth();
+  const { user, authToken, openAuthModal, refreshPublicFeatures, refreshSession, storeEnabled } = useAuth();
   const { refreshGames, refreshCategories } = useAppData();
   const { pathname } = useLocation();
   const tab = tabFromPath(pathname);
@@ -93,6 +112,7 @@ export default function AdminCmsPage() {
   const [gameSortBy, setGameSortBy] = useState<'default' | 'levels_desc' | 'title_asc'>('default');
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [previewLevelIdx, setPreviewLevelIdx] = useState(0);
+  const [previewQuestionIdx, setPreviewQuestionIdx] = useState(0);
   const [editCategory, setEditCategory] = useState('iq');
   const [savingCategory, setSavingCategory] = useState(false);
 
@@ -206,6 +226,7 @@ export default function AdminCmsPage() {
   const gameCountsByStatus = useMemo(() => {
     return {
       all: games.length,
+      draft: games.filter((g) => g.review_status === 'draft').length,
       pending_review: games.filter((g) => g.review_status === 'pending_review').length,
       approved: games.filter((g) => g.review_status === 'approved').length,
       rejected: games.filter((g) => g.review_status === 'rejected').length,
@@ -305,7 +326,9 @@ export default function AdminCmsPage() {
     { to: paths.admin.builder, id: 'builder', label: 'Thiết kế màn chơi', icon: <BookOpen className="w-4 h-4" /> },
     { to: paths.admin.scratch, id: 'scratch', label: 'Lập trình Scratch', icon: <Code className="w-4 h-4" /> },
     { to: paths.admin.categories, id: 'categories', label: 'Thể loại game', icon: <Tags className="w-4 h-4" /> },
-    { to: paths.admin.topups, id: 'topups', label: 'Duyệt nạp ví', icon: <CreditCard className="w-4 h-4" /> },
+    ...(storeEnabled
+      ? [{ to: paths.admin.topups, id: 'topups' as CmsTab, label: 'Duyệt nạp ví', icon: <CreditCard className="w-4 h-4" /> }]
+      : []),
   ];
 
   if (!authToken) {
@@ -374,7 +397,26 @@ export default function AdminCmsPage() {
   const openPreview = (game: Game) => {
     setSelectedGameId(game.id);
     setPreviewLevelIdx(0);
+    setPreviewQuestionIdx(0);
     setEditCategory(game.category || 'iq');
+  };
+
+  const handleSubmitReview = async (gameId: string, title: string) => {
+    setLoading(true);
+    setMsg(null);
+    try {
+      const res = await api.admin.submitReview(gameId);
+      setMsg({
+        type: 'ok',
+        text: res.message?.trim() || `Đã gửi “${title}” đi kiểm duyệt.`,
+      });
+      await loadGames();
+      await refreshGames();
+    } catch (err: any) {
+      setMsg({ type: 'err', text: err.message || 'Không gửi được kiểm duyệt' });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSaveCategory = async () => {
@@ -666,7 +708,9 @@ export default function AdminCmsPage() {
                 { label: 'Người dùng', value: stats?.totalUsers ?? '—', tone: 'text-indigo-700' },
                 { label: 'Tổng game', value: stats?.totalGames ?? '—', tone: 'text-slate-800' },
                 { label: 'Game custom', value: stats?.customGamesCount ?? '—', tone: 'text-purple-700' },
-                { label: 'Doanh thu (Sao IQ)', value: (stats?.totalRevenue ?? 0).toLocaleString('vi-VN'), tone: 'text-pink-600 font-mono' },
+                ...(storeEnabled
+                  ? [{ label: 'Doanh thu (Sao IQ)', value: (stats?.totalRevenue ?? 0).toLocaleString('vi-VN'), tone: 'text-pink-600 font-mono' }]
+                  : []),
               ].map((card) => (
                 <div key={card.label} className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs">
                   <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wide">{card.label}</p>
@@ -1117,9 +1161,10 @@ export default function AdminCmsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {([
+                { id: 'draft', label: 'Bản nháp', count: gameCountsByStatus.draft },
                 { id: 'pending_review', label: 'Chờ duyệt', count: gameCountsByStatus.pending_review },
                 { id: 'approved', label: 'Đã duyệt', count: gameCountsByStatus.approved },
-                { id: 'rejected', label: 'Từ chối', count: gameCountsByStatus.rejected },
+                { id: 'rejected', label: 'Cần sửa', count: gameCountsByStatus.rejected },
                 { id: 'all', label: 'Toàn bộ kho', count: gameCountsByStatus.all },
               ] as const).map((s) => (
                 <button
@@ -1321,10 +1366,10 @@ export default function AdminCmsPage() {
                         <p className="text-xs text-slate-400 mt-0.5">
                           {g.template_code} · {categoryLabel(g.category, categories)} · {g.levels?.length || 0} màn · Lớp{' '}
                           {g.grade_from}-{g.grade_to} ·{' '}
-                          <span className="font-bold text-amber-700">{g.review_status}</span>
+                          <span className="font-bold text-amber-700">{reviewStatusLabel(g.review_status)}</span>
                         </p>
                         <p className="text-[11px] text-slate-400 mt-0.5 truncate">
-                          {g.creator_name || '—'} · {g.is_published ? 'Published' : 'Unpublished'}
+                          {g.creator_name || '—'} · {g.is_published ? 'Đang xuất bản' : 'Chưa xuất bản'}
                         </p>
                       </div>
                     </div>
@@ -1356,6 +1401,15 @@ export default function AdminCmsPage() {
                         >
                           <Code className="w-3.5 h-3.5" /> Lập Trình Scratch
                         </Link>
+                      )}
+                      {!g.is_seed && ['draft', 'rejected'].includes(g.review_status) && (
+                        <button
+                          type="button"
+                          onClick={() => handleSubmitReview(g.id, g.title)}
+                          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Gửi duyệt
+                        </button>
                       )}
                       {!g.is_seed && g.review_status === 'pending_review' && (
                         <>
@@ -1409,7 +1463,10 @@ export default function AdminCmsPage() {
                     </p>
                     <p className="text-[11px] text-slate-400 mt-1 font-mono">
                       {selectedGame.template_code} · {categoryLabel(selectedGame.category, categories)} ·{' '}
-                      {selectedGame.levels?.length || 0} màn · {FREE_LEVEL_COUNT} free đầu
+                      {selectedGame.levels?.length || 0} màn ·{' '}
+                      {selectedGame.locked_level_count && selectedGame.locked_level_count > 0
+                        ? `${selectedGame.free_level_count ?? 0} miễn phí / ${selectedGame.locked_level_count} khóa ví`
+                        : 'tất cả màn miễn phí'}
                     </p>
                   </div>
                   <button
@@ -1466,7 +1523,10 @@ export default function AdminCmsPage() {
                         <button
                           key={lvl.id || idx}
                           type="button"
-                          onClick={() => setPreviewLevelIdx(idx)}
+                          onClick={() => {
+                            setPreviewLevelIdx(idx);
+                            setPreviewQuestionIdx(0);
+                          }}
                           className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
                             previewLevelIdx === idx
                               ? 'bg-indigo-600 text-white'
@@ -1474,30 +1534,63 @@ export default function AdminCmsPage() {
                           }`}
                         >
                           Màn {lvl.level_num || idx + 1}
-                          {(lvl.level_num || idx + 1) <= FREE_LEVEL_COUNT ? (
-                            <span className="ml-1 opacity-70">·free</span>
+                          {lvl.questions?.length > 1 ? (
+                            <span className="ml-1 opacity-70">· {lvl.questions.length} câu</span>
                           ) : null}
                         </button>
                       ))}
                     </div>
                     <div className="p-4 bg-slate-50/80">
-                      {selectedGame.levels[previewLevelIdx]?.questions?.[0] ? (
-                        <div key={`${selectedGame.id}-${previewLevelIdx}-${selectedGame.levels[previewLevelIdx].questions[0].id}`}>
-                          <QuestionRenderer
-                            question={selectedGame.levels[previewLevelIdx].questions[0] as any}
-                            levelNum={selectedGame.levels[previewLevelIdx].level_num || previewLevelIdx + 1}
-                            xpReward={selectedGame.levels[previewLevelIdx].xp_reward || 80}
-                            coinReward={selectedGame.levels[previewLevelIdx].coin_reward || 20}
-                            onSuccess={() => undefined}
-                            onBack={() => {
-                              setSelectedGameId(null);
-                              setPreviewLevelIdx(0);
-                            }}
-                          />
-                        </div>
-                      ) : (
-                        <p className="text-sm text-slate-400 text-center py-8">Màn này chưa có câu hỏi.</p>
-                      )}
+                      {(() => {
+                        const lvl = selectedGame.levels[previewLevelIdx];
+                        const qs = lvl?.questions || [];
+                        const qIdx = Math.min(previewQuestionIdx, Math.max(0, qs.length - 1));
+                        const q = qs[qIdx];
+                        if (!q) {
+                          return <p className="text-sm text-slate-400 text-center py-8">Màn này chưa có câu hỏi.</p>;
+                        }
+                        return (
+                          <div key={`${selectedGame.id}-${previewLevelIdx}-${qIdx}-${q.id}`}>
+                            {qs.length > 1 && (
+                              <div className="mb-3 flex items-center justify-between text-xs font-bold text-slate-600">
+                                <span>
+                                  Câu {qIdx + 1}/{qs.length}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={qIdx === 0}
+                                    onClick={() => setPreviewQuestionIdx((i) => Math.max(0, i - 1))}
+                                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 disabled:opacity-40"
+                                  >
+                                    ← Câu trước
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={qIdx >= qs.length - 1}
+                                    onClick={() => setPreviewQuestionIdx((i) => Math.min(qs.length - 1, i + 1))}
+                                    className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 disabled:opacity-40"
+                                  >
+                                    Câu sau →
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                            <QuestionRenderer
+                              question={q as any}
+                              levelNum={lvl.level_num || previewLevelIdx + 1}
+                              xpReward={lvl.xp_reward || 80}
+                              coinReward={lvl.coin_reward || 20}
+                              onSuccess={() => undefined}
+                              onBack={() => {
+                                setSelectedGameId(null);
+                                setPreviewLevelIdx(0);
+                                setPreviewQuestionIdx(0);
+                              }}
+                            />
+                          </div>
+                        );
+                      })()}
                     </div>
                   </>
                 ) : (
@@ -1524,6 +1617,16 @@ export default function AdminCmsPage() {
                     >
                       <Code className="w-3.5 h-3.5" /> Mở Scratch Studio
                     </Link>
+                  )}
+
+                  {!selectedGame.is_seed && ['draft', 'rejected'].includes(selectedGame.review_status) && (
+                    <button
+                      type="button"
+                      onClick={() => handleSubmitReview(selectedGame.id, selectedGame.title)}
+                      className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Gửi duyệt
+                    </button>
                   )}
 
                   {!selectedGame.is_seed && selectedGame.review_status === 'pending_review' && (
@@ -1579,7 +1682,13 @@ export default function AdminCmsPage() {
       )}
 
       {tab === 'topups' && (
-        <AdminTopupsTab />
+        storeEnabled ? (
+          <AdminTopupsTab />
+        ) : (
+          <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm font-bold text-amber-900">
+            Ví Sao IQ và duyệt nạp đang tắt trong giai đoạn học miễn phí.
+          </div>
+        )
       )}
 
       {tab === 'categories' && (

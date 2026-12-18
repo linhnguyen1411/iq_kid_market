@@ -102,6 +102,8 @@ def student_auth(client):
         "name": "Bé Pytest 🧠",
         "role": "student",
         "grade": 2,
+        "consent_accepted": True,
+        "guardian_consent_accepted": True,
     })
     data = res.json()
     token = data["access_token"]
@@ -147,6 +149,7 @@ def teacher_auth(client):
         "password": "password123",
         "name": "Cô Lan Pytest 👩‍🏫",
         "role": "teacher",
+        "consent_accepted": True,
     })
     data = res.json()
     token = data["access_token"]

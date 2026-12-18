@@ -125,6 +125,10 @@ export default function QuestionRenderer({
   };
 
   const Engine = GAME_ENGINES[question.question_type];
+  const explanation =
+    typeof (question.data as Record<string, unknown> | undefined)?.explanation === 'string'
+      ? String((question.data as Record<string, unknown>).explanation).trim()
+      : '';
 
   return (
     <div className="bg-white rounded-3xl p-3 sm:p-5 md:p-8 shadow-xl border-4 border-slate-100 max-w-4xl mx-auto w-full min-w-0 kids-card-bouncy">
@@ -272,9 +276,19 @@ export default function QuestionRenderer({
             </div>
 
             <h2 className="font-display text-2xl md:text-3xl text-emerald-600 mb-2">QUÁ TUYỆT VỜI! 🎉</h2>
-            <p className="text-slate-600 text-sm md:text-base max-w-md mb-6 leading-relaxed">
+            <p className="text-slate-600 text-sm md:text-base max-w-md mb-4 leading-relaxed">
               Bạn nhỏ đã giải xong màn chơi này rồi!
             </p>
+
+            {explanation && (
+              <div className="w-full max-w-lg mb-5 sm:mb-6 rounded-2xl border-2 border-emerald-100 bg-emerald-50/70 p-3.5 sm:p-4 text-left">
+                <p className="text-[11px] font-black uppercase tracking-wider text-emerald-700 mb-1 flex items-center gap-1.5">
+                  <Lightbulb className="w-3.5 h-3.5" />
+                  <span>Giải thích đáp án</span>
+                </p>
+                <p className="text-xs sm:text-sm text-emerald-950 leading-relaxed break-words">{explanation}</p>
+              </div>
+            )}
 
             <div className={`grid ${showCoins ? 'grid-cols-3' : 'grid-cols-2'} gap-2 sm:gap-3 md:gap-5 w-full max-w-md mb-6 sm:mb-8`}>
               <div className="bg-blue-50 border border-blue-100 rounded-2xl p-2.5 sm:p-4 flex flex-col items-center min-w-0">

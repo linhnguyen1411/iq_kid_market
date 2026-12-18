@@ -144,11 +144,17 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
         # Không cho phép tự đăng ký admin hoặc vai trò lạ: hạ về học sinh
         role = "student"
 
-    # Đồng ý điều khoản & chính sách quyền riêng tư là bắt buộc với tài khoản phụ huynh (chủ tài khoản)
-    if role == "parent" and body.consent_accepted is not True:
+    # Đồng ý điều khoản & chính sách quyền riêng tư là bắt buộc với mọi tài khoản tự đăng ký
+    if body.consent_accepted is not True:
         raise HTTPException(
             status_code=400,
             detail="Bạn cần đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư để tạo tài khoản.",
+        )
+    # Tài khoản học sinh cần thêm xác nhận riêng của cha/mẹ hoặc người giám hộ hợp pháp
+    if role == "student" and body.guardian_consent_accepted is not True:
+        raise HTTPException(
+            status_code=400,
+            detail="Cần xác nhận của cha/mẹ hoặc người giám hộ hợp pháp trước khi tạo tài khoản học sinh.",
         )
 
     if len(body.password) < 4:
@@ -200,8 +206,9 @@ def register(body: schemas.RegisterIn, db: Session = Depends(get_db)):
         streak=0,
         email=email_clean or None,
         phone=(body.phone or "").strip() or None,
-        consent_accepted_at=now_dt if (role == "parent" or body.consent_accepted) else None,
+        consent_accepted_at=now_dt if body.consent_accepted else None,
         consent_version=config.CONSENT_VERSION,
+        guardian_consent_accepted_at=now_dt if (role == "student" and body.guardian_consent_accepted) else None,
         leaderboard_opt_in=False,
         leaderboard_nickname=None,
     )
@@ -480,6 +487,7 @@ def _delete_user_and_data(db: Session, user: models.User) -> None:
         (models.UserDailySpin, models.UserDailySpin.user_id),
         (models.LoginRewardClaim, models.LoginRewardClaim.user_id),
         (models.PasswordResetToken, models.PasswordResetToken.user_id),
+        (models.Notification, models.Notification.user_id),
     ):
         db.query(model).filter(col == uid).delete(synchronize_session=False)
     topup_intent_ids = [

@@ -2,7 +2,7 @@ import React from 'react';
 import { Star, Play, CheckCircle2, Unlock } from 'lucide-react';
 import { Game } from '../types';
 import { playSynthSound } from './game-engines/soundUtils';
-import { FREE_LEVEL_COUNT, LEVEL_XP_REWARD, paidLevelCount } from '../lib/gameAccess';
+import { LEVEL_XP_REWARD, summarizeLevelAccess } from '../lib/gameAccess';
 import { useAuth } from '../context/AuthContext';
 
 interface GameCardProps {
@@ -22,7 +22,15 @@ export const GameCard: React.FC<GameCardProps> = ({
 }) => {
   const { storeEnabled, features } = useAuth();
   const totalLevels = game.level_count ?? game.levels?.length ?? 0;
-  const paidCount = paidLevelCount(totalLevels, features);
+  const access = summarizeLevelAccess(totalLevels, {
+    features,
+    levels: game.levels,
+    allLevelsFree: game.all_levels_free,
+    freeLevelCount: game.free_level_count,
+    lockedLevelCount: game.locked_level_count,
+  });
+  const paidCount = access.lockedCount;
+  const freeCount = access.freeCount;
   const needsUnlock = storeEnabled && !isPurchased && game.price > 0 && paidCount > 0;
   const hasRating = typeof game.rating_avg === 'number' && game.rating_avg > 0;
   const playsCount = game.plays_count || 0;
@@ -37,6 +45,8 @@ export const GameCard: React.FC<GameCardProps> = ({
         return { label: 'Lập Trình & Thuật Toán', bg: 'bg-amber-50 text-amber-700 border-amber-200' };
       case 'vietnamese':
         return { label: 'Tiếng Việt', bg: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      case 'english':
+        return { label: 'Tiếng Anh', bg: 'bg-sky-50 text-sky-700 border-sky-200' };
       default:
         return { label: 'Trí Tuệ', bg: 'bg-pink-50 text-pink-700 border-pink-200' };
     }
@@ -101,9 +111,13 @@ export const GameCard: React.FC<GameCardProps> = ({
                   <CheckCircle2 className="w-3 h-3 text-indigo-600" />
                   <span>ĐÃ MỞ KHÓA</span>
                 </span>
+              ) : paidCount > 0 ? (
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                  {freeCount} màn free
+                </span>
               ) : (
                 <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                  {FREE_LEVEL_COUNT} màn free
+                  Miễn phí toàn bộ
                 </span>
               )
             ) : (
@@ -124,7 +138,11 @@ export const GameCard: React.FC<GameCardProps> = ({
           className="w-full py-2.5 min-h-[44px] bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-xl font-black text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-98"
         >
           <Play className="w-3.5 h-3.5 fill-white" />
-          <span>{storeEnabled && !isPurchased ? `CHƠI THỬ (${FREE_LEVEL_COUNT} MÀN FREE) 🚀` : 'CHƠI NGAY 🚀'}</span>
+          <span>
+            {storeEnabled && !isPurchased && paidCount > 0
+              ? `CHƠI THỬ (${freeCount} MÀN FREE) 🚀`
+              : 'CHƠI NGAY 🚀'}
+          </span>
         </button>
 
         {needsUnlock && (

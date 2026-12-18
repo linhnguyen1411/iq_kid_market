@@ -3,15 +3,16 @@ import {
   Brain, Sparkles, Star, LogOut, User as UserIcon,
   Trophy, CreditCard, ChevronDown,
   LogIn, UserPlus, Volume2, VolumeX, ShieldCheck,
-  GraduationCap, KeyRound,
+  GraduationCap, KeyRound, Bell, CheckCheck,
 } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useSound } from '../context/SoundContext';
 import { paths } from '../routes/paths';
+import { api } from '../services/api';
 
 export const Header: React.FC = () => {
-  const { user, wallet, authToken, logout, openAuthModal, paymentsEnabled, isActiveChild, activeChildName, exitChild } = useAuth();
+  const { user, wallet, authToken, logout, openAuthModal, storeEnabled, isActiveChild, activeChildName, exitChild } = useAuth();
   const { isSoundEnabled, toggleSound } = useSound();
   const navigate = useNavigate();
   const location = useLocation();
@@ -19,20 +20,86 @@ export const Header: React.FC = () => {
 
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLDivElement>(null);
+  const [isBellOpen, setIsBellOpen] = useState(false);
+  const [notifications, setNotifications] = useState<Array<{
+    id: string;
+    type: string;
+    title: string;
+    message: string;
+    link?: string | null;
+    is_read: boolean;
+    created_at?: string | null;
+  }>>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const isLoggedIn = Boolean(authToken && user);
   const isStudent = user?.role === 'student';
   const isParent = user?.role === 'parent';
   const isAdmin = user?.role === 'admin';
+  const canReceiveNotifications =
+    isLoggedIn && (user?.role === 'teacher' || user?.role === 'creator' || user?.role === 'admin');
+
+  const loadNotifications = React.useCallback(async () => {
+    if (!canReceiveNotifications) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const data = await api.notifications.list(30);
+      setNotifications(data.items || []);
+      setUnreadCount(Number(data.unread_count) || 0);
+    } catch {
+      // Bỏ qua lỗi mạng: chuông thông báo không được làm gián đoạn trải nghiệm
+    }
+  }, [canReceiveNotifications]);
+
+  useEffect(() => {
+    void loadNotifications();
+    if (!canReceiveNotifications) return;
+    const timer = window.setInterval(() => {
+      void loadNotifications();
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, [loadNotifications, canReceiveNotifications, location.pathname]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setIsProfileDropdownOpen(false);
+      }
+      if (bellRef.current && !bellRef.current.contains(target)) {
+        setIsBellOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const handleOpenNotification = async (n: (typeof notifications)[number]) => {
+    if (!n.is_read) {
+      try {
+        const res = await api.notifications.markRead(n.id);
+        setUnreadCount(Number(res.unread_count) || 0);
+        setNotifications((prev) => prev.map((it) => (it.id === n.id ? { ...it, is_read: true } : it)));
+      } catch {
+        // Không chặn điều hướng nếu đánh dấu đã đọc thất bại
+      }
+    }
+    setIsBellOpen(false);
+    if (n.link) navigate(n.link);
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api.notifications.markAllRead();
+      setUnreadCount(0);
+      setNotifications((prev) => prev.map((it) => ({ ...it, is_read: true })));
+    } catch {
+      // Bỏ qua
+    }
+  };
 
   const roleLabel =
     isActiveChild ? 'Hồ sơ bé' :
@@ -87,7 +154,7 @@ export const Header: React.FC = () => {
                 </>
               )}
 
-              {(isStudent || (isParent && !isActiveChild)) && paymentsEnabled && (
+              {(isStudent || (isParent && !isActiveChild)) && storeEnabled && (
                 <Link
                   to={paths.wallet}
                   title={isParent ? 'Ví Sao IQ gia đình' : 'Ví Sao IQ của bạn'}
@@ -139,6 +206,74 @@ export const Header: React.FC = () => {
           >
             {isSoundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
+
+          {canReceiveNotifications && (
+            <div className="relative" ref={bellRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextOpen = !isBellOpen;
+                  setIsBellOpen(nextOpen);
+                  if (nextOpen) void loadNotifications();
+                }}
+                title="Thông báo"
+                aria-label="Thông báo"
+                className="relative p-2 rounded-full border border-slate-200 bg-white text-slate-600 hover:text-indigo-600 hover:border-indigo-300 hover:bg-indigo-50 transition-all cursor-pointer flex items-center justify-center shadow-xs"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+              {isBellOpen && (
+                <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-xl border border-slate-100 z-50 overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/60">
+                    <p className="text-xs font-black text-slate-800">Thông báo</p>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkAllRead()}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" /> Đã đọc tất cả
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-80 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="px-4 py-8 text-center text-xs text-slate-400">Chưa có thông báo nào.</p>
+                    ) : (
+                      notifications.map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => void handleOpenNotification(n)}
+                          className={`w-full text-left px-4 py-3 border-b border-slate-50 hover:bg-indigo-50/60 transition-colors cursor-pointer ${
+                            n.is_read ? 'bg-white' : 'bg-indigo-50/40'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2">
+                            {!n.is_read && <span className="mt-1.5 w-2 h-2 rounded-full bg-indigo-500 shrink-0" />}
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-800">{n.title}</p>
+                              <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed break-words">{n.message}</p>
+                              {n.created_at && (
+                                <p className="text-[10px] text-slate-400 mt-1">
+                                  {new Date(n.created_at).toLocaleString('vi-VN')}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {isLoggedIn ? (
             <div className="relative" ref={dropdownRef}>
@@ -225,7 +360,7 @@ export const Header: React.FC = () => {
                       </Link>
                     )}
 
-                    {(isStudent || isParent) && paymentsEnabled && (
+                    {(isStudent || isParent) && storeEnabled && (
                       <Link
                         to={paths.wallet}
                         onClick={() => setIsProfileDropdownOpen(false)}

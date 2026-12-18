@@ -66,8 +66,15 @@ def test_ai_pipeline_safety_and_fallback(client, teacher_auth, admin_auth):
     assert len(res_ai.json()["game"]["levels"]) == 20
 
 
-def test_teacher_sample_export_and_import(client, teacher_auth):
-    headers = teacher_auth["headers"]
+def test_teacher_sample_export_and_import(client, teacher_auth, admin_auth):
+    teacher_headers = teacher_auth["headers"]
+    res_teacher_sample = client.get(
+        "/api/admin/games/sample-export?template_code=quiz&topic=Toán%20lớp%201",
+        headers=teacher_headers,
+    )
+    assert res_teacher_sample.status_code == 403
+
+    headers = admin_auth["headers"]
     res_sample = client.get(
         "/api/admin/games/sample-export?template_code=quiz&topic=Toán%20lớp%201",
         headers=headers,
@@ -77,9 +84,9 @@ def test_teacher_sample_export_and_import(client, teacher_auth):
     assert sample["template_code"] == "quiz"
     assert len(sample["levels"]) == 1
     assert sample.get("level_template") is not None
-    assert sample.get("target_level_count") == 20
+    assert sample.get("target_level_count") == 1
 
-    sample["id"] = f"pack_teacher_{teacher_auth['user_id']}"
+    sample["id"] = f"pack_admin_{admin_auth['user_id']}"
     sample["title"] = "Pack Toán lớp 1 Import"
     res_import = client.post(
         "/api/admin/games/upload",
@@ -92,7 +99,7 @@ def test_teacher_sample_export_and_import(client, teacher_auth):
     assert body["count"] == 1
 
     # Phase 3: Tắt padding spam — lưu đúng 1 màn tác giả đã nạp; teacher không xem được hàng đợi duyệt
-    res_queue_teacher = client.get("/api/admin/review/queue?status=pending_review", headers=headers)
+    res_queue_teacher = client.get("/api/admin/review/queue?status=pending_review", headers=teacher_headers)
     assert res_queue_teacher.status_code == 403
 
     # Teacher (creator) xem chi tiết game: có đầy đủ answer

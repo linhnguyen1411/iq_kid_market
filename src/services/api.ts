@@ -141,6 +141,7 @@ export const api = {
       email?: string;
       phone?: string;
       consent_accepted?: boolean;
+      guardian_consent_accepted?: boolean;
       child_nickname?: string;
       child_grade?: number | null;
       child_avatar?: string;
@@ -319,6 +320,7 @@ export const api = {
       completed?: boolean;
       duration?: number;
       submittedAnswer?: any;
+      questionIndex?: number;
       clientAttemptId?: string;
     }) =>
 
@@ -344,6 +346,9 @@ export const api = {
         guest?: boolean;
         retryAllowed?: boolean;
         requiresAccount?: boolean;
+        questionIndex?: number;
+        totalQuestions?: number;
+        levelCompleted?: boolean;
       }>('/attempts/submit', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -777,13 +782,20 @@ export const api = {
       level_num?: number;
       xp_reward?: number;
       coin_reward?: number;
-      question: {
+      question?: {
         id?: string;
         question_type?: string;
         prompt: string;
         points?: number;
         data: any;
       };
+      questions?: Array<{
+        id?: string;
+        question_type?: string;
+        prompt: string;
+        points?: number;
+        data: any;
+      }>;
       creatorId?: string;
     }) =>
       apiRequest<{ success: boolean; game: Game }>('/admin/levels/add', {
@@ -798,18 +810,31 @@ export const api = {
         title?: string;
         xp_reward?: number;
         coin_reward?: number;
+        questionIndex?: number;
         question?: {
           question_type?: string;
           prompt: string;
           points?: number;
           data: any;
         };
+        questions?: Array<{
+          question_type?: string;
+          prompt: string;
+          points?: number;
+          data: any;
+        }>;
       },
     ) =>
       apiRequest<{ success: boolean; game: Game }>(`/admin/levels/${gameId}/${levelNum}`, {
         method: 'PUT',
         body: JSON.stringify(data),
       }),
+
+    submitReview: (gameId: string) =>
+      apiRequest<{ success: boolean; game: Game; message: string }>(
+        `/admin/games/${encodeURIComponent(gameId)}/submit-review`,
+        { method: 'POST' },
+      ),
 
     deleteGame: (gameId: string) =>
       apiRequest<{ success: boolean; message: string }>(`/admin/games/${gameId}`, {
@@ -1326,6 +1351,36 @@ export const api = {
       apiRequest<{ success: boolean }>(`/teacher/live/sessions/${encodeURIComponent(sessionId)}/broadcast`, {
         method: 'POST',
         body: JSON.stringify({ message }),
+      }),
+  },
+
+  notifications: {
+    list: (limit = 30) =>
+      apiRequest<{
+        unread_count: number;
+        items: Array<{
+          id: string;
+          type: string;
+          title: string;
+          message: string;
+          link?: string | null;
+          reference_type?: string | null;
+          reference_id?: string | null;
+          is_read: boolean;
+          created_at?: string | null;
+          read_at?: string | null;
+        }>;
+      }>(`/notifications?limit=${limit}`),
+
+    markRead: (id: string) =>
+      apiRequest<{ success: boolean; unread_count: number }>(
+        `/notifications/${encodeURIComponent(id)}/read`,
+        { method: 'POST' },
+      ),
+
+    markAllRead: () =>
+      apiRequest<{ success: boolean; unread_count: number }>('/notifications/read-all', {
+        method: 'POST',
       }),
   },
 };

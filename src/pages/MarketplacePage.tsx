@@ -45,6 +45,7 @@ const FALLBACK_CATEGORIES: GameCategory[] = [
   { code: 'math', label: 'Toán Học Logic', icon: '🔢', sort_order: 2, is_active: true },
   { code: 'scratch', label: 'Lập Trình & Thuật Toán', icon: '💻', sort_order: 3, is_active: true },
   { code: 'vietnamese', label: 'Tiếng Việt & Ngôn Ngữ', icon: '📖', sort_order: 4, is_active: true },
+  { code: 'english', label: 'Tiếng Anh Tiểu Học', icon: '🇬🇧', sort_order: 5, is_active: true },
 ];
 
 export const MarketplacePage: React.FC<MarketplacePageProps> = ({
@@ -184,7 +185,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               'Thư viện trò chơi đang được cập nhật.'
             )}{' '}
             {storeEnabled
-              ? 'Mỗi trò chơi có 5 màn học thử miễn phí.'
+              ? 'Mỗi trò chơi có các màn học thử miễn phí, mở khóa thêm bằng Sao IQ.'
               : 'Tất cả trò chơi và màn chơi đang miễn phí trong giai đoạn học thử.'}
           </p>
           <div className="flex flex-wrap gap-2 mt-4">

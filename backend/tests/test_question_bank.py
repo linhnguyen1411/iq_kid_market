@@ -133,6 +133,7 @@ def test_creator_privacy_isolation(client, teacher_auth):
             "password": "password123",
             "name": "Thầy Nam 👨‍🏫",
             "role": "teacher",
+            "consent_accepted": True,
         },
     )
     token_b = res_reg_b.json()["access_token"]

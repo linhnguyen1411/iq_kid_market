@@ -73,6 +73,7 @@ def test_teacher_isolation_idor(client, db_session):
         "password": "password123",
         "name": "Cô Mai Hương",
         "role": "teacher",
+        "consent_accepted": True,
     })
     assert t2_res.status_code == 200
     t2_token = t2_res.json()["access_token"]
@@ -318,6 +319,7 @@ def test_teacher_permission_matrix_strict_teacher_only(client, db_session, admin
             "password": "password123",
             "name": "Creator Test",
             "role": "creator",
+            "consent_accepted": True,
         })
         assert c_reg.status_code == 200
         creator_token = c_reg.json()["access_token"]

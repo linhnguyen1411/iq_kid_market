@@ -8,6 +8,8 @@ def test_register_and_login_success(client):
         "password": "mypassword123",
         "name": "Bé Thử Nghiệm",
         "role": "student",
+        "consent_accepted": True,
+        "guardian_consent_accepted": True,
     })
     assert res.status_code == 200
     data = res.json()
@@ -31,6 +33,8 @@ def test_rate_limiting_brute_force(client):
         "password": "correct_pass",
         "name": "Nạn nhân brute force",
         "role": "student",
+        "consent_accepted": True,
+        "guardian_consent_accepted": True,
     })
 
     # Nhập sai mật khẩu liên tiếp 5 lần
@@ -57,6 +61,8 @@ def test_refresh_token_flow(client):
         "password": "password123",
         "name": "Người dùng Refresh",
         "role": "student",
+        "consent_accepted": True,
+        "guardian_consent_accepted": True,
     })
     refresh_tok = reg.json()["refresh_token"]
 
@@ -72,6 +78,8 @@ def test_reset_password_with_pin(client):
         "password": "old_password",
         "name": "Bé Quên Mật Khẩu",
         "role": "student",
+        "consent_accepted": True,
+        "guardian_consent_accepted": True,
     })
 
     # Endpoint PIN tĩnh cũ đã bị vô hiệu hóa

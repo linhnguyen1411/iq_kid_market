@@ -216,7 +216,7 @@ def test_duplicate_check_endpoint_admin_and_teacher_perms(client, admin_auth, te
     assert res_teacher.status_code == 403
 
 
-def test_import_preview_cross_game_duplicate_warning(client, teacher_auth, db_session):
+def test_import_preview_cross_game_duplicate_warning(client, admin_auth, db_session):
     """Khi Import JSON pack, nếu trùng lặp cao với game đã có trên hệ thống, Quality Gate trả về cảnh báo."""
     # 1. Tạo game có sẵn trong CSDL
     existing_levels = [
@@ -244,7 +244,7 @@ def test_import_preview_cross_game_duplicate_warning(client, teacher_auth, db_se
     res = client.post(
         "/api/admin/games/import-preview",
         json={"gameObject": pack_clone},
-        headers=teacher_auth["headers"],
+        headers=admin_auth["headers"],
     )
     assert res.status_code == 200
     preview_data = res.json()

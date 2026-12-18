@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, engine, SessionLocal
-from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints, classrooms, join, live, satellite, parent
+from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints, classrooms, join, live, satellite, parent, notifications
 from . import seed as seed_module
 from .migrate_currency import run_currency_migration
 
@@ -46,6 +46,7 @@ app.include_router(classrooms.router)
 app.include_router(join.router)
 app.include_router(live.router)
 app.include_router(satellite.router)
+app.include_router(notifications.router)
 
 
 
@@ -67,6 +68,7 @@ def ensure_scratch_columns(target_engine):
                     ("parent_id", "VARCHAR(50)"),
                     ("consent_accepted_at", "TIMESTAMP WITHOUT TIME ZONE" if is_pg else "DATETIME"),
                     ("consent_version", "VARCHAR(30)"),
+                    ("guardian_consent_accepted_at", "TIMESTAMP WITHOUT TIME ZONE" if is_pg else "DATETIME"),
                     ("leaderboard_opt_in", f"BOOLEAN DEFAULT {bool_false} NOT NULL"),
                     ("leaderboard_nickname", "VARCHAR(50)"),
                 ]
@@ -101,6 +103,9 @@ def ensure_scratch_columns(target_engine):
                 att_cols = [c["name"] for c in insp.get_columns("attempts")]
                 if "game_version_id" not in att_cols:
                     conn.execute(text("ALTER TABLE attempts ADD COLUMN game_version_id VARCHAR(80)"))
+                    conn.commit()
+                if "question_index" not in att_cols:
+                    conn.execute(text("ALTER TABLE attempts ADD COLUMN question_index INTEGER DEFAULT 0 NOT NULL"))
                     conn.commit()
             if "live_sessions" in tables:
                 # Tạo partial unique index bảo đảm tại 1 thời điểm 1 hoạt động chỉ có tối đa 1 session active (waiting/live/paused)

@@ -101,9 +101,9 @@ def test_logged_in_wrong_answer_returns_hint_and_retry(client, student_auth, db_
     retry_data = retry.json()
     assert retry_data["isCorrect"] is True
     assert retry_data["retryAllowed"] is False
-    assert retry_data["xpAwarded"] == 20
+    assert retry_data["xpAwarded"] == 10
     db_session.refresh(user_before)
-    assert (user_before.xp or 0) == xp_before + 20
+    assert (user_before.xp or 0) == xp_before + 10
 
 
 # ---------------------------------------------------------------------------
@@ -167,6 +167,8 @@ def test_parent_registration_requires_consent_and_email(client):
         "password": "password123",
         "name": "Hacker QA",
         "role": "admin",
+        "consent_accepted": True,
+        "guardian_consent_accepted": True,
     })
     assert res_admin.status_code == 200
     assert res_admin.json()["user"]["role"] == "student"
@@ -195,7 +197,7 @@ def test_parent_login_by_email_child_crud_enter_and_delete(client, db_session):
 
     # Học sinh thường không được dùng API phụ huynh
     stu = client.post("/api/auth/register", json={
-        "username": "not_parent_qa", "password": "password123", "name": "HS", "role": "student",
+        "username": "not_parent_qa", "password": "password123", "name": "HS", "role": "student", "consent_accepted": True, "guardian_consent_accepted": True,
     }).json()
     forbidden = client.get("/api/parent/children", headers={"Authorization": f"Bearer {stu['access_token']}"})
     assert forbidden.status_code == 403
@@ -304,6 +306,8 @@ def test_forgot_password_generic_and_single_use_token(client):
         "name": "Quên Mật Khẩu QA",
         "role": "student",
         "email": "forgot.qa@example.test",
+        "consent_accepted": True,
+        "guardian_consent_accepted": True,
     })
 
     # Không tồn tại -> vẫn 200 trung tính, không lộ token
@@ -389,7 +393,7 @@ def test_free_phase_true_game_metadata_level_count_and_xp(client, db_session):
     assert data["level_count"] == len(game.levels) == 30
     assert data["total_xp"] == 30 * 20
     assert data["all_levels_free"] is True
-    assert data["plays_count"] == 0
+    assert data["plays_count"] == db_session.query(models.Attempt).filter_by(game_id="g2").count()
     assert data["rating_avg"] == 0
 
     # Danh sách game cũng có thông tin thật, không số liệu demo
@@ -397,7 +401,8 @@ def test_free_phase_true_game_metadata_level_count_and_xp(client, db_session):
     assert listing.status_code == 200
     by_id = {item["id"]: item for item in listing.json()}
     for item in listing.json():
-        assert item["plays_count"] == 0
+        expected_plays = db_session.query(models.Attempt).filter_by(game_id=item["id"]).count()
+        assert item["plays_count"] == expected_plays
         assert item["rating_avg"] == 0
         assert isinstance(item["level_count"], int)
         assert item["all_levels_free"] is True

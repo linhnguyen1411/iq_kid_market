@@ -19,7 +19,7 @@ from .. import models, schemas
 from ..auth_utils import get_current_user_required, require_admin
 from ..database import get_db
 from ..default_templates import default_thumbnail
-from ..game_config import DEFAULT_UNLOCK_PRICE, is_level_free
+from ..game_config import DEFAULT_UNLOCK_PRICE, FREE_LEVEL_COUNT
 from ..sanitizer import sanitize_text
 
 router = APIRouter(tags=["blueprints"])
@@ -291,7 +291,7 @@ def build_game_from_blueprint(
             "title": f"Màn {level_num}: {q.topic or q.skill or clean_title}",
             "xp_reward": xp_reward,
             "coin_reward": coin_reward,
-            "is_free": is_level_free(level_num, db),
+            "is_free": level_num <= FREE_LEVEL_COUNT,
             "questions": [
                 {
                     "id": f"{game_id}_l{level_num}_q1",
@@ -307,7 +307,7 @@ def build_game_from_blueprint(
         q.usage_count = (q.usage_count or 0) + 1
         q.updated_at = datetime.utcnow()
 
-    unlock_price = body.price if body.price is not None and body.price >= 0 else DEFAULT_UNLOCK_PRICE
+    unlock_price = body.price if body.price is not None and body.price >= 0 else 0
 
     game = models.Game(
         id=game_id,

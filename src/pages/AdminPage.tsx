@@ -12,7 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import QuestionRenderer from '../components/QuestionRenderer';
 import { playSynthSound } from '../components/game-engines/soundUtils';
-import { TEXT_PACK_TEMPLATES, DEFAULT_LEVEL_COUNT, FREE_LEVEL_COUNT } from '../lib/gameAccess';
+import { TEXT_PACK_TEMPLATES } from '../lib/gameAccess';
 import { SeoHead } from '../components/common/SeoHead';
 
 interface AdminPageProps {
@@ -23,7 +23,7 @@ interface AdminPageProps {
 type StudioTab = 'stats' | 'ai_gen' | 'import_pack' | 'create' | 'levels' | 'review' | 'my_games';
 
 export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) => {
-  const { user, authToken, openAuthModal } = useAuth();
+  const { user, authToken, openAuthModal, storeEnabled } = useAuth();
   const isAdmin = user?.role === 'admin';
 
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -42,7 +42,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
   // Manual Create Game state
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
-  const [price, setPrice] = useState('20000');
+  const [price, setPrice] = useState('0');
   const [templateCode, setTemplateCode] = useState('matching');
   const [category, setCategory] = useState('math');
   const [gradeMin, setGradeMin] = useState('1');
@@ -98,6 +98,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
   const [mathExpression, setMathExpression] = useState('35 + 28 = ?');
   const [mathAnswer, setMathAnswer] = useState('63');
   const [mathHint, setMathHint] = useState('Cộng hàng đơn vị 5 + 8 = 13, viết 3 nhớ 1');
+  const [levelExplanation, setLevelExplanation] = useState('');
+  const [editingQuestionIdx, setEditingQuestionIdx] = useState<number | null>(null);
+  const [previewGame, setPreviewGame] = useState<Game | null>(null);
+  const [previewLevelIdx, setPreviewLevelIdx] = useState(0);
+  const [previewQuestionIdx, setPreviewQuestionIdx] = useState(0);
 
   // Sequence state
   const [seqItems, setSeqItems] = useState('2, 4, ?, 8, 10');
@@ -115,10 +120,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
           (Array.isArray(inventory) ? inventory : []).filter((g: Game) => !g.is_seed),
         );
       } else {
-        const data = await api.games.getGames({
-          creatorId: user.id,
-          includePending: true,
-        });
+        const data = await api.games.getMyGames();
         setMyGames(Array.isArray(data) ? data : []);
       }
     } catch (err) {
@@ -170,6 +172,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
         return 'Đã duyệt';
       case 'rejected':
         return 'Cần sửa';
+      case 'draft':
+        return 'Bản nháp';
+      case 'published':
+        return 'Đã xuất bản';
+      case 'archived':
+        return 'Lưu trữ';
       default:
         return status;
     }
@@ -192,7 +200,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
     setEditingGameId(null);
     setTitle('');
     setDesc('');
-    setPrice('20000');
+    setPrice('0');
     setTemplateCode('matching');
     setCategory('math');
     setGradeMin('1');
@@ -238,15 +246,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
     playSynthSound('click');
   };
 
-  const loadLevelIntoForm = (level: any, template: string) => {
+  const loadLevelIntoForm = (level: any, template: string, questionIdx = 0) => {
     setLevelTitle(level.title || '');
-    const q = level.questions?.[0];
-    if (!q) return;
+    setEditingQuestionIdx(questionIdx);
+    const qs = level.questions || [];
+    const q = qs[questionIdx];
+    if (!q) {
+      setLevelQuestionType(template);
+      setLevelPrompt('');
+      setLevelPoints(25);
+      setLevelExplanation('');
+      return;
+    }
     const qType = q.question_type || template;
     setLevelQuestionType(qType);
     setLevelPrompt(q.prompt || '');
     setLevelPoints(q.points || 25);
     const data = q.data || {};
+    setLevelExplanation(data.explanation || '');
     if (qType === 'matching') {
       setMatchingPairs(data.pairs?.length ? data.pairs : [{ left: '', right: '' }]);
     } else if (qType === 'quiz') {
@@ -273,9 +290,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
 
   const clearLevelEdit = () => {
     setEditingLevelNum(null);
+    setEditingQuestionIdx(null);
     setLevelTitle('');
     setLevelPrompt('Nối các cặp tương ứng với nhau:');
     setLevelPoints(25);
+    setLevelExplanation('');
   };
 
   useEffect(() => {
@@ -291,7 +310,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
 
   useEffect(() => {
     if (activeSubTab === 'ai_gen' && user && user.role !== 'admin') {
-      setActiveSubTab('import_pack');
+      setActiveSubTab('my_games');
+    }
+    if (activeSubTab === 'import_pack' && user && user.role !== 'admin') {
+      setActiveSubTab('my_games');
     }
     if (activeSubTab === 'review' && user && user.role !== 'admin') {
       setActiveSubTab('my_games');
@@ -320,7 +342,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
             type: 'success',
             text:
               res.message?.trim() ||
-              'Cập nhật game thành công! Game đã được gửi lại hàng đợi kiểm duyệt (nếu là giáo viên).',
+              'Đã lưu thay đổi vào bản nháp. Gửi kiểm duyệt khi bạn đã soạn xong nội dung.',
           });
           resetGameForm();
           playSynthSound('victory');
@@ -338,10 +360,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
             type: 'success',
             text:
               res.message?.trim() ||
-              'Tạo game mới thành công! Game đã được thêm vào hàng đợi kiểm duyệt.',
+              'Đã tạo game ở trạng thái bản nháp. Hãy thêm câu hỏi rồi gửi kiểm duyệt.',
           });
           resetGameForm();
           playSynthSound('victory');
+          if (res.game?.id) {
+            setSelectedGameId(res.game.id);
+            clearLevelEdit();
+            setActiveSubTab('levels');
+          }
           await onRefreshGames();
           await fetchData();
         }
@@ -467,7 +494,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
       downloadJson(pack, `iqkids-sample-${packTemplate}-1cau.json`);
       setMsg({
         type: 'success',
-        text: `Đã tải mẫu 1 câu hỏi. Khi import sẽ nhân bản đủ ${DEFAULT_LEVEL_COUNT} màn (${FREE_LEVEL_COUNT} free).`,
+        text: 'Đã tải mẫu 1 câu hỏi. Khi import, hệ thống giữ đúng số màn bạn soạn và để mọi màn miễn phí.',
       });
       playSynthSound('victory');
     } catch (err: any) {
@@ -555,17 +582,24 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
       question_type: levelQuestionType,
       prompt: levelPrompt || 'Hoàn thành thử thách sau:',
       points: levelPoints,
-      data: levelData,
+      data: {
+        ...levelData,
+        ...(levelExplanation.trim() ? { explanation: levelExplanation.trim() } : {}),
+      },
     };
 
     try {
       if (editingLevelNum != null) {
         const res = await api.admin.updateLevel(selectedGameId, editingLevelNum, {
           title: levelTitle || `Màn ${editingLevelNum}`,
+          questionIndex: editingQuestionIdx ?? 0,
           question: questionPayload,
         });
         if (res.success) {
-          setMsg({ type: 'success', text: `Đã cập nhật màn ${editingLevelNum} thành công!` });
+          setMsg({
+            type: 'success',
+            text: `Đã lưu câu hỏi vào màn ${editingLevelNum} (bản nháp). Gửi kiểm duyệt khi đã soạn xong.`,
+          });
           clearLevelEdit();
           playSynthSound('victory');
           await onRefreshGames();
@@ -579,8 +613,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
           creatorId: user?.id,
         });
         if (res.success) {
-          setMsg({ type: 'success', text: 'Đã bổ sung màn chơi mới vào game thành công!' });
+          setMsg({ type: 'success', text: 'Đã bổ sung màn chơi mới (bản nháp) vào game thành công!' });
           setLevelTitle('');
+          setLevelExplanation('');
           playSynthSound('victory');
           await onRefreshGames();
           await fetchMyGames();
@@ -634,6 +669,29 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
       }
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || 'Lỗi xử lý kiểm duyệt game' });
+      playSynthSound('incorrect');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handler: Submit draft game for review
+  const handleSubmitReview = async (gameId: string) => {
+    setLoading(true);
+    setMsg(null);
+    try {
+      const res = await api.admin.submitReview(gameId);
+      if (res.success) {
+        setMsg({
+          type: 'success',
+          text: res.message?.trim() || 'Đã gửi game đi kiểm duyệt!',
+        });
+        playSynthSound('victory');
+        await onRefreshGames();
+        await fetchData();
+      }
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'Không thể gửi kiểm duyệt game' });
       playSynthSound('incorrect');
     } finally {
       setLoading(false);
@@ -745,8 +803,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
             Studio Thiết Kế Trò Chơi Trí Tuệ 🎨
           </h2>
           <p className="text-xs md:text-sm text-slate-300 leading-relaxed max-w-xl">
-            Công cụ dành riêng cho Giáo viên & Quản trị viên: thiết kế màn chơi, import pack JSON 20 màn
-            {isAdmin ? ', trợ lý AI Gemini' : ''} và kiểm duyệt nội dung học đường.
+            Công cụ dành riêng cho Giáo viên & Quản trị viên: thiết kế màn chơi, soạn câu hỏi, lưu bản nháp
+            {isAdmin ? ', import/export gói JSON, trợ lý AI Gemini' : ''} và gửi kiểm duyệt nội dung học đường.
           </p>
         </div>
 
@@ -771,7 +829,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
         {([
           { id: 'stats' as const, label: 'Thống Kê Tổng Quan', icon: <BarChart2 className="w-4 h-4 text-emerald-500" />, roles: ['admin', 'teacher', 'creator'] },
           { id: 'ai_gen' as const, label: 'Trợ Lý AI Gemini', icon: <Sparkles className="w-4 h-4 text-amber-500" />, roles: ['admin'] },
-          { id: 'import_pack' as const, label: 'Export / Import Pack', icon: <Upload className="w-4 h-4 text-teal-500" />, roles: ['admin', 'teacher', 'creator'] },
+          { id: 'import_pack' as const, label: 'Export / Import Pack', icon: <Upload className="w-4 h-4 text-teal-500" />, roles: ['admin'] },
           { id: 'create' as const, label: 'Tạo Game Mới', icon: <PlusCircle className="w-4 h-4 text-indigo-500" />, roles: ['admin', 'teacher', 'creator'] },
           { id: 'levels' as const, label: 'Soạn Thảo Màn Chơi', icon: <BookOpen className="w-4 h-4 text-purple-500" />, roles: ['admin', 'teacher', 'creator'] },
           { id: 'review' as const, label: `Kiểm Duyệt (${reviewQueue.length})`, icon: <ShieldCheck className="w-4 h-4 text-rose-500" />, roles: ['admin'] },
@@ -847,17 +905,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
               </span>
             </div>
 
-            <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
-              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
-                {isAdmin ? 'Doanh Thu Hệ Thống' : 'Thu Nhập Tác Giả (80%)'}
-              </span>
-              <h3 className="text-2xl font-black text-pink-600 font-mono mt-1">
-                {(stats?.totalRevenue || 0).toLocaleString('vi-VN')} Sao IQ
-              </h3>
-              <span className="text-[11px] text-emerald-600 font-bold mt-2 block">
-                {isAdmin ? 'Doanh thu mở khóa toàn sàn' : 'Chia sẻ 80% từ lượt mua bản quyền'}
-              </span>
-            </div>
+            {!isAdmin && (
+              <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                  Game Chờ Duyệt / Cần Sửa
+                </span>
+                <h3 className="text-2xl font-black text-slate-800 mt-1">
+                  {myGames.filter((g) => ['draft', 'pending_review', 'rejected'].includes(g.review_status)).length} Game
+                </h3>
+                <span className="text-[11px] text-amber-600 font-bold mt-2 block">
+                  Soạn xong nội dung rồi gửi kiểm duyệt
+                </span>
+              </div>
+            )}
+
+            {storeEnabled && (
+              <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                  {isAdmin ? 'Doanh Thu Hệ Thống' : 'Thu Nhập Tác Giả (80%)'}
+                </span>
+                <h3 className="text-2xl font-black text-pink-600 font-mono mt-1">
+                  {(stats?.totalRevenue || 0).toLocaleString('vi-VN')} Sao IQ
+                </h3>
+                <span className="text-[11px] text-emerald-600 font-bold mt-2 block">
+                  {isAdmin ? 'Doanh thu mở khóa toàn sàn' : 'Chia sẻ 80% từ lượt mua bản quyền'}
+                </span>
+              </div>
+            )}
 
             <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs">
               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
@@ -865,12 +939,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
               </span>
               <h3 className="text-2xl font-black text-amber-500 font-mono mt-1">{(stats?.attemptsCount || 0).toLocaleString('vi-VN')} Lượt</h3>
               <span className="text-[11px] text-amber-600 font-bold mt-2 block">
-                {isAdmin ? 'Tỷ lệ hoàn thành 92%' : 'Tổng lượt thử sức từ học sinh'}
+                {isAdmin ? 'Tính từ lượt chơi thực tế của học sinh' : 'Tổng lượt thử sức từ học sinh'}
               </span>
             </div>
           </div>
 
-          {/* Revenue Chart */}
+          {/* Revenue Chart — chỉ hiển thị khi bật thanh toán và không ở chế độ mở khóa toàn bộ */}
+          {storeEnabled && (
           <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs">
             <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-4 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-600" />
@@ -895,6 +970,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
               </ResponsiveContainer>
             </div>
           </div>
+          )}
 
           {/* Creator Games Performance Breakdown Table (for Teacher / Creator) */}
           {!isAdmin && stats?.gameBreakdown && stats.gameBreakdown.length > 0 && (
@@ -910,8 +986,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                     <tr>
                       <th className="py-3 px-4">Trò chơi</th>
                       <th className="py-3 px-3">Giá mở khóa</th>
-                      <th className="py-3 px-3">Lượt mua</th>
-                      <th className="py-3 px-3 font-mono">Thu nhập của bạn (80%)</th>
+                      {storeEnabled && (
+                        <>
+                          <th className="py-3 px-3">Lượt mua</th>
+                          <th className="py-3 px-3 font-mono">Thu nhập của bạn (80%)</th>
+                        </>
+                      )}
                       <th className="py-3 px-3">Lượt chơi</th>
                       <th className="py-3 px-3">Trạng thái</th>
                     </tr>
@@ -926,18 +1006,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                         <td className="py-3 px-3 font-mono font-bold text-slate-600">
                           {item.price > 0 ? `${item.price.toLocaleString('vi-VN')} Sao IQ` : 'Miễn phí'}
                         </td>
-                        <td className="py-3 px-3 font-bold text-slate-700">
-                          {item.salesCount} lượt
-                        </td>
-                        <td className="py-3 px-3 font-mono font-black text-pink-600">
-                          +{item.creatorEarnings.toLocaleString('vi-VN')} Sao IQ
-                        </td>
+                        {storeEnabled && (
+                          <>
+                            <td className="py-3 px-3 font-bold text-slate-700">
+                              {item.salesCount} lượt
+                            </td>
+                            <td className="py-3 px-3 font-mono font-black text-pink-600">
+                              +{item.creatorEarnings.toLocaleString('vi-VN')} Sao IQ
+                            </td>
+                          </>
+                        )}
                         <td className="py-3 px-3 font-bold text-amber-600 font-mono">
                           {item.playsCount}
                         </td>
                         <td className="py-3 px-3">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${reviewStatusClass(item.reviewStatus || 'approved')}`}>
-                            {reviewStatusLabel(item.reviewStatus || 'approved')}
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${reviewStatusClass(item.reviewStatus || 'draft')}`}>
+                            {reviewStatusLabel(item.reviewStatus || 'draft')}
                           </span>
                         </td>
                       </tr>
@@ -1421,8 +1505,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
 
           {editingGameId && (
             <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 font-semibold">
-              Đang sửa game <strong>{title}</strong>. Giáo viên sau khi lưu sẽ gửi lại kiểm duyệt; admin giữ trạng thái
-              publish nếu game đã duyệt.
+              Đang sửa game <strong>{title}</strong>. Thay đổi được lưu vào bản nháp; chỉ gửi kiểm duyệt khi bạn bấm
+              “Gửi kiểm duyệt” trong Kho Game.
             </p>
           )}
 
@@ -1478,6 +1562,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                 <option value="iq">Tư Duy Não Bộ IQ</option>
                 <option value="scratch">Lập Trình Robot Scratch</option>
                 <option value="vietnamese">Tiếng Việt</option>
+                <option value="english">Tiếng Anh</option>
               </select>
             </div>
 
@@ -1485,6 +1570,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
               <label className="text-xs font-bold text-slate-600 block mb-1">Giá Bán (Sao - 0 là Miễn Phí):</label>
               <input
                 type="number"
+                min={0}
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold font-mono text-slate-800 outline-hidden"
@@ -1533,8 +1619,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                   {loading
                     ? 'Đang lưu...'
                     : editingGameId
-                      ? 'LƯU THAY ĐỔI GAME'
-                      : 'TẠO GAME & GỬI KIỂM DUYỆT'}
+                      ? 'LƯU THAY ĐỔI (BẢN NHÁP)'
+                      : 'TẠO GAME (BẢN NHÁP)'}
                 </span>
               </button>
               {editingGameId && (
@@ -1614,6 +1700,34 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                 </select>
               </div>
 
+              {editingLevelNum != null && (() => {
+                const game = editableGames.find((g) => g.id === selectedGameId);
+                const level = game?.levels?.find((l: any) => l.level_num === editingLevelNum);
+                const qs = level?.questions || [];
+                return (
+                  <div>
+                    <label className="text-xs font-bold text-slate-600 block mb-1">
+                      Câu hỏi trong màn {editingLevelNum} (tổng {qs.length} câu):
+                    </label>
+                    <select
+                      value={editingQuestionIdx ?? 0}
+                      onChange={(e) => {
+                        const idx = parseInt(e.target.value, 10);
+                        if (level && game) loadLevelIntoForm(level, game.template_code, idx);
+                      }}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-800 outline-hidden cursor-pointer"
+                    >
+                      {qs.map((q: any, i: number) => (
+                        <option key={i} value={i}>
+                          Câu {i + 1}: {(q.prompt || '').slice(0, 40) || 'Không có lời dẫn'}
+                        </option>
+                      ))}
+                      <option value={qs.length}>+ Thêm câu mới vào màn này</option>
+                    </select>
+                  </div>
+                );
+              })()}
+
               <div>
                 <label className="text-xs font-bold text-slate-600 block mb-1">Tên Màn Chơi:</label>
                 <input
@@ -1658,6 +1772,35 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                 onChange={(e) => setLevelPrompt(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-semibold text-slate-800 outline-hidden"
               />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-bold text-slate-600 block mb-1">
+                  Giải Thích Đáp Án (hiển thị sau khi học sinh trả lời):
+                </label>
+                <textarea
+                  rows={2}
+                  value={levelExplanation}
+                  onChange={(e) => setLevelExplanation(e.target.value)}
+                  placeholder="Vì sao đáp án này đúng..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-semibold text-slate-800 outline-hidden"
+                />
+              </div>
+              {levelQuestionType === 'math' && (
+                <div>
+                  <label className="text-xs font-bold text-slate-600 block mb-1">
+                    Gợi Ý Khi Làm Sai (hint):
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={mathHint}
+                    onChange={(e) => setMathHint(e.target.value)}
+                    placeholder="Gợi ý hướng dẫn học sinh..."
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-semibold text-slate-800 outline-hidden"
+                  />
+                </div>
+              )}
             </div>
 
             {/* Dynamic Form per Question Type */}
@@ -1908,7 +2051,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                       </>
                     ) : (
                       <span className="text-xs font-bold text-slate-500 px-3 py-2 rounded-xl bg-white border border-slate-200">
-                        {item.review_status}
+                        {reviewStatusLabel(item.review_status)}
                       </span>
                     )}
                   </div>
@@ -2190,6 +2333,29 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                 )}
 
                 <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewGame(g);
+                      setPreviewLevelIdx(0);
+                      setPreviewQuestionIdx(0);
+                    }}
+                    className="px-3 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-[11px] rounded-xl flex items-center gap-1.5"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Xem trước
+                  </button>
+                  {canEditGame(g) && ['draft', 'rejected'].includes(g.review_status) && (
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handleSubmitReview(g.id)}
+                      className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-[11px] rounded-xl flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Gửi kiểm duyệt
+                    </button>
+                  )}
                   {canEditGame(g) && (
                     <>
                       <button
@@ -2200,14 +2366,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
                         <Pencil className="w-3.5 h-3.5" />
                         Sửa thông tin
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditPack(g)}
-                        className="px-3 py-2 bg-teal-600 hover:bg-teal-500 text-white font-bold text-[11px] rounded-xl flex items-center gap-1.5"
-                      >
-                        <Upload className="w-3.5 h-3.5" />
-                        Sửa JSON
-                      </button>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => openEditPack(g)}
+                          className="px-3 py-2 bg-teal-600 hover:bg-teal-500 text-white font-bold text-[11px] rounded-xl flex items-center gap-1.5"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          Sửa JSON
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -2239,6 +2407,112 @@ export const AdminPage: React.FC<AdminPageProps> = ({ games, onRefreshGames }) =
           )}
         </div>
       )}
+
+      {/* Preview Modal */}
+      {previewGame && (() => {
+        const levels = previewGame.levels || [];
+        const lvl = levels[previewLevelIdx];
+        const qs = lvl?.questions || [];
+        const qIdx = Math.min(previewQuestionIdx, Math.max(0, qs.length - 1));
+        const q = qs[qIdx];
+        return (
+          <div className="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-3xl w-full p-5 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto space-y-4">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-indigo-500 block">
+                    Xem trước trò chơi
+                  </span>
+                  <h3 className="text-base font-black text-slate-800">
+                    {previewGame.thumbnail || '🎮'} {previewGame.title}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {previewGame.levels?.length || 0} màn ·{' '}
+                    {previewGame.price > 0 ? `${previewGame.price} Sao IQ` : 'Miễn phí'} ·{' '}
+                    {reviewStatusLabel(previewGame.review_status)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewGame(null)}
+                  className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+                  aria-label="Đóng xem trước"
+                >
+                  <XCircle className="w-5 h-5" />
+                </button>
+              </div>
+
+              {levels.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-8">
+                  Game chưa có màn chơi nào. Hãy vào “Sửa màn” để thêm câu hỏi trước khi gửi kiểm duyệt.
+                </p>
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-1.5">
+                    {levels.map((l: any, idx: number) => (
+                      <button
+                        key={l.id || idx}
+                        type="button"
+                        onClick={() => {
+                          setPreviewLevelIdx(idx);
+                          setPreviewQuestionIdx(0);
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-bold ${
+                          previewLevelIdx === idx
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        Màn {l.level_num || idx + 1}
+                        {l.questions?.length > 1 ? ` · ${l.questions.length} câu` : ''}
+                      </button>
+                    ))}
+                  </div>
+                  {q ? (
+                    <div className="bg-slate-50 rounded-2xl p-4">
+                      {qs.length > 1 && (
+                        <div className="mb-3 flex items-center justify-between text-xs font-bold text-slate-600">
+                          <span>Câu {qIdx + 1}/{qs.length}</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={qIdx === 0}
+                              onClick={() => setPreviewQuestionIdx((i) => Math.max(0, i - 1))}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 disabled:opacity-40"
+                            >
+                              ← Câu trước
+                            </button>
+                            <button
+                              type="button"
+                              disabled={qIdx >= qs.length - 1}
+                              onClick={() => setPreviewQuestionIdx((i) => Math.min(qs.length - 1, i + 1))}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 disabled:opacity-40"
+                            >
+                              Câu sau →
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      <QuestionRenderer
+                        key={`${previewGame.id}-${previewLevelIdx}-${qIdx}-${q.id}`}
+                        question={q as any}
+                        levelNum={lvl.level_num || previewLevelIdx + 1}
+                        xpReward={lvl.xp_reward || 20}
+                        coinReward={lvl.coin_reward || 0}
+                        showCoins={false}
+                        onSuccess={() => undefined}
+                        onBack={() => setPreviewGame(null)}
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 text-center py-8">Màn này chưa có câu hỏi.</p>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

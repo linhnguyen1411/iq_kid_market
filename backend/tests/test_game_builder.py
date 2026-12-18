@@ -98,6 +98,7 @@ def test_build_game_from_bank_anti_theft_lockout(client, teacher_auth):
             "password": "password123",
             "name": "Thầy Trộm Bản Quyền",
             "role": "teacher",
+            "consent_accepted": True,
         },
     )
     token_b = res_reg_b.json()["access_token"]

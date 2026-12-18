@@ -7,6 +7,7 @@ import { Game } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { playSynthSound } from './game-engines/soundUtils';
+import { summarizeLevelAccess } from '../lib/gameAccess';
 
 interface PurchaseModalProps {
   game: Game;
@@ -21,7 +22,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
   onSuccess,
   onNavigateToWallet,
 }) => {
-  const { user, wallet, addPurchase, updateUserWallet, refreshSession, openAuthModal, storeEnabled } = useAuth();
+  const { user, wallet, addPurchase, updateUserWallet, refreshSession, openAuthModal, storeEnabled, features } = useAuth();
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -38,6 +39,16 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
   const safeBalance = Number.isFinite(currentBalance) ? currentBalance : 0;
   const remainingBalance = safeBalance - game.price;
   const isBalanceEnough = remainingBalance >= 0;
+  const totalLevels = game.level_count ?? game.levels?.length ?? 0;
+  const access = summarizeLevelAccess(totalLevels, {
+    features,
+    levels: game.levels,
+    allLevelsFree: game.all_levels_free,
+    freeLevelCount: game.free_level_count,
+    lockedLevelCount: game.locked_level_count,
+  });
+  const lockedCount = access.lockedCount;
+  const freeCount = access.freeCount;
 
   const handleConfirmPurchase = async () => {
     if (!user) {
@@ -89,7 +100,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
         {!isPurchasedSuccess ? (
           <>
             <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
-              MỞ KHÓA 15 MÀN CÒN LẠI BẰNG VÍ
+              MỞ KHÓA {lockedCount > 0 ? `${lockedCount} MÀN CÒN LẠI` : 'TOÀN BỘ MÀN'} BẰNG VÍ
             </span>
 
             {/* Game Info Preview */}
@@ -99,7 +110,9 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
               </div>
               <div className="flex-1">
                 <h4 className="text-sm font-black text-slate-800 line-clamp-1">{game.title}</h4>
-                <span className="text-xs text-slate-500 block">5 màn đầu miễn phí · mở khóa phần còn lại</span>
+                <span className="text-xs text-slate-500 block">
+                  {freeCount} màn miễn phí{lockedCount > 0 ? ` · mở khóa ${lockedCount} màn còn lại` : ''}
+                </span>
                 <span className="text-xs font-mono font-black text-pink-600">
                   {game.price.toLocaleString('vi-VN')} Sao IQ
                 </span>
@@ -114,7 +127,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
               </div>
 
               <div className="flex items-center justify-between text-slate-600">
-                <span>Giá mở khóa màn còn lại:</span>
+                <span>Giá mở khóa {lockedCount > 0 ? `${lockedCount} màn còn lại` : 'toàn bộ màn'}:</span>
                 <span className="font-mono font-bold text-pink-600">-{game.price.toLocaleString('vi-VN')} Sao IQ</span>
               </div>
 
@@ -179,7 +192,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
                 Đã mở khóa toàn bộ màn chơi!
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                "{game.title}" — bạn có thể chơi tiếp các màn sau màn free.
+                "{game.title}" — bạn có thể chơi tiếp tất cả các màn đã khóa.
               </p>
             </div>
 

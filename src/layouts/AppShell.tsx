@@ -111,8 +111,8 @@ export function AppShell() {
   );
 
   const goWallet = useCallback(() => {
-    if (paymentsEnabled && (user?.role === 'student' || user?.role === 'parent')) navigate(paths.wallet);
-  }, [navigate, paymentsEnabled, user?.role]);
+    if (storeEnabled && (user?.role === 'student' || user?.role === 'parent')) navigate(paths.wallet);
+  }, [navigate, storeEnabled, user?.role]);
 
   const value = useMemo(
     () => ({

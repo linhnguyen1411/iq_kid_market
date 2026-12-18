@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Brain, BookOpen, Sparkles, TrendingUp, Code,
+  Brain, BookOpen, Sparkles, TrendingUp, Code, Languages,
   Trophy, ChevronRight, ChevronLeft, ArrowRight,
   CheckCircle2, Pause, Play, Gamepad2, Layers,
 } from 'lucide-react';
@@ -40,6 +40,11 @@ const CATEGORY_META: Record<string, { label: string; color: string; icon: React.
     label: 'Tiếng Việt & Ngôn Ngữ',
     color: 'from-emerald-400 to-green-500',
     icon: <BookOpen className="w-6 h-6" />,
+  },
+  english: {
+    label: 'Tiếng Anh Tiểu Học',
+    color: 'from-sky-400 to-indigo-500',
+    icon: <Languages className="w-6 h-6" />,
   },
 };
 

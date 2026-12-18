@@ -163,6 +163,8 @@ export interface Level {
   title: string;
   xp_reward: number;
   coin_reward: number;
+  is_free?: boolean;
+  isFree?: boolean;
   questions: Question[];
 }
 
@@ -190,6 +192,8 @@ export interface Game {
   level_count?: number;
   total_xp?: number;
   all_levels_free?: boolean;
+  free_level_count?: number;
+  locked_level_count?: number;
   levels: Level[];
 }
 

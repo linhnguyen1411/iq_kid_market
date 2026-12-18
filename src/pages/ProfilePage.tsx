@@ -42,7 +42,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const {
     user, authToken, refreshSession, openAuthModal, completeAccount,
     children, isActiveChild, activeChildName, enterChild, exitChild,
-    paymentsEnabled, logout, purchases,
+    storeEnabled, logout, purchases,
   } = useAuth();
 
   const [name, setName] = useState(user?.name || '');
@@ -198,7 +198,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
   const strength = getPasswordStrength();
 
-  const myPurchasedGames = paymentsEnabled ? games.filter((g) => purchases.includes(g.id)) : [];
+  const myPurchasedGames = storeEnabled ? games.filter((g) => purchases.includes(g.id)) : [];
   const currentXp = user.xp || 0;
   const currentLevel = user.level || 1;
   const xpInLevel = currentXp % XP_PER_LEVEL;

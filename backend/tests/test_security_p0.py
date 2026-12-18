@@ -113,7 +113,7 @@ def test_p0_2_xss_sanitization_in_game_creation_and_import(client, teacher_auth)
 # ============================================================================
 # P0-3: PAYLOAD SIZE & RECURSION LIMITS (DoS PROTECTION)
 # ============================================================================
-def test_p0_3_payload_size_and_depth_limits(client, teacher_auth):
+def test_p0_3_payload_size_and_depth_limits(client, admin_auth):
     """
     Chặn payload > 2MB và payload có cấu trúc lồng nhau quá sâu (> 10 cấp).
     """
@@ -138,7 +138,7 @@ def test_p0_3_payload_size_and_depth_limits(client, teacher_auth):
     # 3. Payload upload_games trả về lỗi HTTP thích hợp
     res = client.post(
         "/api/admin/games/upload",
-        headers=teacher_auth["headers"],
+        headers=admin_auth["headers"],
         json={"gameObject": deep_dict},
     )
     assert res.status_code == 400
@@ -396,6 +396,7 @@ def test_p0_7_cross_user_idor_and_role_boundaries(client, student_auth, teacher_
         "password": "password123",
         "name": "Thầy Nam 👨‍🏫",
         "role": "teacher",
+        "consent_accepted": True,
     })
     teacher2_headers = {"Authorization": f"Bearer {res2.json()['access_token']}"}
 

@@ -20,26 +20,119 @@ export const TEXT_PACK_TEMPLATES = [
   { code: 'coding', label: 'Lập trình chữ (Coding)' },
 ] as const;
 
-export function isLevelFree(levelNum: number, features?: SessionFeatures | null): boolean {
-  if (!isPaymentsEnabled(features) || isUnlockAllEnabled(features)) return levelNum >= 1;
-  return levelNum >= 1 && levelNum <= FREE_LEVEL_COUNT;
+export interface LevelAccessLike {
+  level_num?: number;
+  is_free?: boolean | number | string | null;
+  isFree?: boolean | number | string | null;
+}
+
+export interface AccessOptions {
+  features?: SessionFeatures | null;
+  levels?: LevelAccessLike[] | null;
+  allLevelsFree?: boolean | null;
+}
+
+function parseLevelFreeFlag(level?: LevelAccessLike | null): boolean | null {
+  if (!level) return null;
+  const raw = level.is_free ?? level.isFree;
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'boolean') return raw;
+  if (typeof raw === 'number') return raw !== 0;
+  if (typeof raw === 'string') {
+    const val = raw.trim().toLowerCase();
+    if (['1', 'true', 'yes', 'on'].includes(val)) return true;
+    if (['0', 'false', 'no', 'off'].includes(val)) return false;
+  }
+  return null;
+}
+
+function findLevel(levels: LevelAccessLike[] | null | undefined, levelNum: number): LevelAccessLike | undefined {
+  if (!Array.isArray(levels) || levels.length === 0) return undefined;
+  const byNum = levels.find((l) => Number(l.level_num) === levelNum);
+  if (byNum) return byNum;
+  const candidate = levels[levelNum - 1];
+  return candidate && (candidate.level_num === undefined || Number(candidate.level_num) === levelNum)
+    ? candidate
+    : undefined;
+}
+
+function allLevelsOpen(options?: AccessOptions): boolean {
+  if (!isPaymentsEnabled(options?.features) || isUnlockAllEnabled(options?.features)) return true;
+  if (options?.allLevelsFree) return true;
+  return false;
+}
+
+export function isLevelFree(
+  levelNum: number,
+  features?: SessionFeatures | null,
+  options?: AccessOptions,
+): boolean {
+  const opts: AccessOptions = { ...options, features: features ?? options?.features };
+  if (levelNum < 1) return false;
+  if (allLevelsOpen(opts)) return true;
+  const flag = parseLevelFreeFlag(findLevel(opts.levels, levelNum));
+  if (flag !== null) return flag;
+  return levelNum <= FREE_LEVEL_COUNT;
 }
 
 /**
  * Giai đoạn miễn phí hoặc beta mở khóa toàn bộ: mọi màn đều mở.
- * Khi bật thanh toán (và tắt beta unlock-all): màn 1–5 luôn chơi được; màn 6+ cần đã mua.
+ * Khi bật thanh toán: màn có is_free=true (hoặc 1–5 mặc định) mở miễn phí; màn khóa cần đã mua.
  */
 export function canAccessLevel(
   levelNum: number,
   isPurchased: boolean,
-  options?: { isAdminPreview?: boolean; isCreator?: boolean; features?: SessionFeatures | null },
+  options?: AccessOptions & { isAdminPreview?: boolean; isCreator?: boolean },
 ): boolean {
-  if (!isPaymentsEnabled(options?.features) || isUnlockAllEnabled(options?.features)) return levelNum >= 1;
-  if (options?.isAdminPreview || options?.isCreator) return levelNum >= 1;
-  return isLevelFree(levelNum, options?.features) || isPurchased;
+  if (levelNum < 1) return false;
+  if (allLevelsOpen(options)) return true;
+  if (options?.isAdminPreview || options?.isCreator) return true;
+  return isLevelFree(levelNum, options?.features, options) || isPurchased;
 }
 
-export function paidLevelCount(totalLevels = DEFAULT_LEVEL_COUNT, features?: SessionFeatures | null): number {
-  if (!isPaymentsEnabled(features) || isUnlockAllEnabled(features)) return 0;
-  return Math.max(0, totalLevels - FREE_LEVEL_COUNT);
+export interface LevelAccessSummary {
+  totalLevels: number;
+  freeCount: number;
+  lockedCount: number;
+}
+
+export function summarizeLevelAccess(
+  totalLevels = 0,
+  options?: AccessOptions & { freeLevelCount?: number | null; lockedLevelCount?: number | null },
+): LevelAccessSummary {
+  const total = Math.max(0, Number(totalLevels) || 0);
+  if (total === 0) return { totalLevels: 0, freeCount: 0, lockedCount: 0 };
+  if (allLevelsOpen(options)) return { totalLevels: total, freeCount: total, lockedCount: 0 };
+
+  const serverFree = options?.freeLevelCount;
+  const serverLocked = options?.lockedLevelCount;
+  if (typeof serverFree === 'number' && typeof serverLocked === 'number') {
+    const lockedCount = Math.min(total, Math.max(0, serverLocked));
+    return { totalLevels: total, freeCount: total - lockedCount, lockedCount };
+  }
+
+  const levels = options?.levels;
+  if (Array.isArray(levels) && levels.length > 0) {
+    let freeCount = 0;
+    const limit = Math.min(total, levels.length);
+    for (let i = 0; i < limit; i += 1) {
+      const lv = levels[i];
+      const num = Number(lv.level_num) || i + 1;
+      const flag = parseLevelFreeFlag(lv);
+      const free = flag !== null ? flag : num <= FREE_LEVEL_COUNT;
+      if (free && num >= 1) freeCount += 1;
+    }
+    return { totalLevels: total, freeCount, lockedCount: total - freeCount };
+  }
+
+  const freeCount = Math.min(total, FREE_LEVEL_COUNT);
+  return { totalLevels: total, freeCount, lockedCount: total - freeCount };
+}
+
+export function paidLevelCount(
+  totalLevels = DEFAULT_LEVEL_COUNT,
+  features?: SessionFeatures | null,
+  options?: AccessOptions & { freeLevelCount?: number | null; lockedLevelCount?: number | null },
+): number {
+  return summarizeLevelAccess(totalLevels, { ...options, features: features ?? options?.features }).lockedCount;
 }

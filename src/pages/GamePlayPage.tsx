@@ -9,7 +9,7 @@ import { PlayModeShell, PlayFullscreenButton } from '../components/play/PlayMode
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { trackEvent } from '../services/analytics';
-import { canAccessLevel, FREE_LEVEL_COUNT, LEVEL_XP_REWARD } from '../lib/gameAccess';
+import { canAccessLevel, isLevelFree, LEVEL_XP_REWARD } from '../lib/gameAccess';
 
 interface GamePlayPageProps {
   game: Game;
@@ -30,6 +30,7 @@ interface LevelResultState {
   guest: boolean;
   requiresAccount: boolean;
   isLast: boolean;
+  explanation?: string;
 }
 
 export const GamePlayPage: React.FC<GamePlayPageProps> = ({
@@ -45,14 +46,24 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     user, wallet, purchases, features, paymentsEnabled, storeEnabled,
     updateUserStats, updateUserWallet, openAuthModal,
   } = useAuth();
+  const levels: Level[] = game.levels || [];
   const isAdminPreview = user?.role === 'admin';
   const isCreator = Boolean(user && game.creator_id && user.id === game.creator_id);
   const isPurchased = isAdminPreview || isCreator || Boolean(activityId) || purchases.includes(game.id);
-  const accessOpts = { isAdminPreview, isCreator, features };
+  const accessOpts = {
+    isAdminPreview,
+    isCreator,
+    features,
+    levels,
+    allLevelsFree: game.all_levels_free,
+  };
 
   const safeInitial = canAccessLevel(initialLevelNum, isPurchased, accessOpts) ? initialLevelNum : 1;
   const [currentLevelNum, setCurrentLevelNum] = useState(safeInitial);
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const questionScoresRef = useRef<Record<number, number>>({});
   const [lockNotice, setLockNotice] = useState<string | null>(null);
+  const [pendingAdvance, setPendingAdvance] = useState<{ nextIndex: number; explanation: string } | null>(null);
   const [levelResult, setLevelResult] = useState<LevelResultState | null>(null);
   const [gameClearResult, setGameClearResult] = useState<{
     xpAwarded: number;
@@ -65,9 +76,17 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
 
   const startedAtRef = useRef<number>(Date.now());
 
-  const levels: Level[] = game.levels || [];
   const currentLevel = levels.find((l) => l.level_num === currentLevelNum) || levels[0];
+  const levelQuestions = currentLevel?.questions || [];
+  const totalQuestions = Math.max(1, levelQuestions.length);
+  const activeQuestionIndex = currentQuestionIndex < levelQuestions.length ? currentQuestionIndex : 0;
   const hasNextLevel = (fromLevelNum: number) => levels.some((l) => l.level_num === fromLevelNum + 1);
+
+  const resetQuestionProgress = () => {
+    questionScoresRef.current = {};
+    setPendingAdvance(null);
+    setCurrentQuestionIndex(0);
+  };
 
   useEffect(() => {
     startedAtRef.current = Date.now();
@@ -88,13 +107,14 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     }
     if (!canAccessLevel(nextNum, isPurchased, accessOpts)) {
       setLockNotice(
-        `Màn ${nextNum} cần mở khóa. ${FREE_LEVEL_COUNT} màn đầu miễn phí.`,
+        `Màn ${nextNum} cần mở khóa để tiếp tục.`,
       );
       onRequestUnlock?.(game);
       return;
     }
     setLockNotice(null);
     setLevelResult(null);
+    resetQuestionProgress();
     setCurrentLevelNum(nextNum);
   };
 
@@ -102,6 +122,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     setLevelResult(null);
     setGameClearResult(null);
     setLockNotice(null);
+    resetQuestionProgress();
   };
 
   const replayFromStart = () => {
@@ -116,11 +137,13 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
     setGameClearResult(null);
     setLevelResult(null);
     setLockNotice(null);
+    resetQuestionProgress();
     setCurrentLevelNum(levels[0]?.level_num || 1);
   };
 
   const handleLevelComplete = async (score: number, submittedAnswer?: any): Promise<AttemptOutcome> => {
     const levelJustFinished = currentLevelNum;
+    const qi = activeQuestionIndex;
     const isAnonymous = !user;
 
     try {
@@ -128,6 +151,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         ...(user ? { userId: user.id } : {}),
         gameId: game.id,
         levelNum: levelJustFinished,
+        questionIndex: qi,
         activityId,
         liveSessionId,
         score,
@@ -150,7 +174,30 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         throw new Error(res?.feedback || 'Máy chủ chưa xác nhận kết quả. Con hãy thử gửi lại nhé!');
       }
 
-      onLevelCompleteNotify?.(levelJustFinished, score);
+      const serverScore = Number((res as { score?: number }).score);
+      const recorded = Number.isFinite(serverScore) ? serverScore : score;
+      const mergedScores: Record<number, number> = { ...questionScoresRef.current, [qi]: recorded };
+      questionScoresRef.current = mergedScores;
+      const totalScore = Object.values(mergedScores).reduce((acc: number, val: number) => acc + val, 0);
+
+      const serverTotal = Number((res as { totalQuestions?: number }).totalQuestions);
+      const resolvedTotal = Number.isFinite(serverTotal) && serverTotal > 0 ? serverTotal : totalQuestions;
+      const levelCompleted = (res as { levelCompleted?: boolean }).levelCompleted !== false;
+      const currentExplanationRaw = (levelQuestions[qi] as { data?: Record<string, unknown> } | undefined)?.data?.explanation;
+      const currentExplanation = typeof currentExplanationRaw === 'string' ? currentExplanationRaw.trim() : '';
+
+      if (!levelCompleted) {
+        const nextIdx = Math.min(qi + 1, resolvedTotal - 1);
+        if (currentExplanation) {
+          setPendingAdvance({ nextIndex: nextIdx, explanation: currentExplanation });
+        } else {
+          setCurrentQuestionIndex(nextIdx);
+        }
+        return { ...res, isCorrect: true };
+      }
+
+      setCurrentQuestionIndex(qi);
+      onLevelCompleteNotify?.(levelJustFinished, totalScore);
 
       const starBonus = Number((res as { starBonus?: number }).starBonus) || 0;
 
@@ -195,19 +242,20 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
 
       setLevelResult({
         levelNum: levelJustFinished,
-        score,
+        score: totalScore,
         xpAwarded: res.xpAwarded ?? 0,
         starBonus,
         newStreak: res.newStreak ?? user?.streak ?? 0,
         guest: isAnonymous,
         requiresAccount: guestLike,
         isLast,
+        explanation: currentExplanation || undefined,
       });
       if (!isAdminPreview) {
         trackEvent('level_complete', {
           screen: 'game_result',
           page: `/choi/${game.id}`,
-          metadata: { gameId: game.id, levelNum: levelJustFinished, score },
+          metadata: { gameId: game.id, levelNum: levelJustFinished, score: totalScore },
         });
       }
       return { ...res, isCorrect: true };
@@ -229,19 +277,19 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
         </div>
         <div className="min-w-0">
           <p className="text-xs sm:text-sm font-black text-indigo-900">
-            {guestAccount ? 'Lưu kết quả lâu dài bằng tài khoản miễn phí' : 'Bố mẹ muốn lưu tiến trình cho con?'}
+            {guestAccount ? 'Lưu kết quả lâu dài bằng tài khoản miễn phí' : 'Muốn lưu tiến trình học tập?'}
           </p>
           <p className="mt-1 text-[11px] sm:text-xs text-indigo-800/80 leading-relaxed">
             {guestAccount
-              ? 'Con đang dùng tài khoản khách. Nhờ bố mẹ tạo tài khoản phụ huynh miễn phí để lưu tiến trình học tập lâu dài nhé.'
-              : 'Con vẫn chơi tiếp và chơi lại bình thường, không cần tài khoản. Nếu bố mẹ muốn lưu tiến trình học tập cho con, hãy tạo tài khoản phụ huynh miễn phí.'}
+              ? 'Con đang dùng tài khoản khách. Hãy tạo tài khoản học sinh miễn phí (có xác nhận của bố mẹ hoặc người giám hộ) để lưu tiến trình học tập lâu dài nhé.'
+              : 'Con vẫn chơi tiếp và chơi lại bình thường, không cần tài khoản. Nếu muốn lưu tiến trình học tập, hãy tạo tài khoản học sinh miễn phí (có xác nhận của bố mẹ hoặc người giám hộ).'}
           </p>
           <button
             type="button"
             onClick={() => openAuthModal('register')}
             className="mt-2.5 min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <span>Tạo tài khoản phụ huynh</span>
+            <span>Tạo tài khoản học sinh</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -281,13 +329,12 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
             <h2 className="text-xs sm:text-sm font-black text-slate-800 truncate">{game.title}</h2>
             <span className="block text-[10px] font-mono font-bold text-indigo-600 truncate">
               Màn {currentLevelNum} / {levels.length || 1} • {currentLevel?.title || 'Màn chơi'}
+              {totalQuestions > 1 ? ` • Câu ${activeQuestionIndex + 1}/${totalQuestions}` : ''}
               {isAdminPreview
                 ? ' • Chơi thử Admin'
-                : !storeEnabled
+                : !storeEnabled || isLevelFree(currentLevelNum, features, accessOpts)
                   ? ' • Miễn phí'
-                  : currentLevelNum <= FREE_LEVEL_COUNT
-                    ? ' • Miễn phí'
-                    : ''}
+                  : ''}
             </span>
           </div>
 
@@ -427,6 +474,17 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                     : 'Con đã vượt qua màn chơi này. Sẵn sàng khám phá màn tiếp theo chưa?'}
               </p>
 
+              {levelResult.explanation && (
+                <div className="w-full max-w-lg mb-5 rounded-2xl border-2 border-emerald-100 bg-emerald-50/70 p-3.5 sm:p-4 text-left">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-emerald-700 mb-1">
+                    Giải thích đáp án
+                  </p>
+                  <p className="text-xs sm:text-sm text-emerald-950 leading-relaxed break-words">
+                    {levelResult.explanation}
+                  </p>
+                </div>
+              )}
+
               <div className={`grid ${levelGridClass} gap-2 sm:gap-3 w-full mb-6`}>
                 <div className="p-2.5 sm:p-3 bg-blue-50 rounded-2xl border border-blue-100">
                   <span className="text-[10px] font-bold text-slate-500 uppercase block">Điểm số</span>
@@ -499,14 +557,38 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
               )}
             </div>
           </div>
+        ) : pendingAdvance ? (
+          <div className="bg-white rounded-3xl p-4 sm:p-6 md:p-8 shadow-xl border-4 border-emerald-100 max-w-4xl mx-auto kids-card-bouncy">
+            <div className="text-center py-4 flex flex-col items-center">
+              <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mb-3">
+                <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+              </div>
+              <h3 className="font-display text-xl sm:text-2xl text-emerald-600 mb-3">Chính xác! Con giỏi lắm!</h3>
+              <div className="w-full max-w-lg rounded-2xl border-2 border-emerald-100 bg-emerald-50/70 p-3.5 sm:p-4 text-left mb-5">
+                <p className="text-[11px] font-black uppercase tracking-wider text-emerald-700 mb-1">Giải thích đáp án</p>
+                <p className="text-xs sm:text-sm text-emerald-950 leading-relaxed break-words">{pendingAdvance.explanation}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentQuestionIndex(pendingAdvance.nextIndex);
+                  setPendingAdvance(null);
+                }}
+                className="min-h-[48px] px-6 py-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl font-black text-sm shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
+              >
+                <span>Tiếp tục</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         ) : (
           <div className="bg-white rounded-3xl p-3 sm:p-6 md:p-8 border border-slate-200/80 shadow-md overscroll-y-contain">
-            {currentLevel?.questions?.[0] ? (
+            {levelQuestions.length > 0 ? (
               <QuestionRenderer
-                key={`${game.id}-${currentLevelNum}`}
+                key={`${game.id}-${currentLevelNum}-${activeQuestionIndex}`}
                 question={{
-                  ...currentLevel.questions[0],
-                  points: currentLevel.questions[0].points ?? 25,
+                  ...levelQuestions[activeQuestionIndex],
+                  points: levelQuestions[activeQuestionIndex].points ?? 25,
                 } as any}
                 levelNum={currentLevelNum}
                 xpReward={LEVEL_XP_REWARD}

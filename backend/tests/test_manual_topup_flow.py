@@ -530,7 +530,7 @@ def test_deleting_child_or_user_cleans_topup_orders_and_events(
 
     # Xóa tài khoản qua admin cũng dọn đơn + sự kiện
     student = client.post("/api/auth/register", json={
-        "username": "student_topup_delete", "password": "password123", "name": "HS Xóa", "role": "student",
+        "username": "student_topup_delete", "password": "password123", "name": "HS Xóa", "role": "student", "consent_accepted": True, "guardian_consent_accepted": True,
     }).json()
     student_id = student["user"]["id"]
     admin_created = client.post(

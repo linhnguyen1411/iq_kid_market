@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
-from .. import models, schemas, financial_service
+from .. import models, schemas, financial_service, game_config
 from ..database import get_db
 from ..auth_utils import require_roles, get_current_user_optional, get_current_user_required, hash_password
 from ..default_templates import build_default_level, default_thumbnail
@@ -31,12 +31,12 @@ from ..game_config import (
     BETA_UNLOCK_ALL_KEY,
     BETA_UNLOCK_ALL_DEFAULT,
     is_text_pack_template,
-    is_level_free,
 )
 from ..sanitizer import sanitize_text, sanitize_content_payload, validate_import_payload_limits
 from ..content_hasher import compute_dual_hashes
 from ..content_quality_gate import score_game_content
 from ..duplicate_detector import find_cross_game_duplicates, classify_risk_level
+from .notifications import create_notification
 
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -44,19 +44,51 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 CATEGORY_CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,48}$")
 
 
+CATEGORY_ALIASES = {
+    "language": "vietnamese",
+    "tiếng việt": "vietnamese",
+    "tieng viet": "vietnamese",
+    "tieng_viet": "vietnamese",
+    "ngôn ngữ": "vietnamese",
+    "ngon ngu": "vietnamese",
+    "ngon_ngu": "vietnamese",
+    "english": "english",
+    "tiếng anh": "english",
+    "tieng anh": "english",
+    "tieng_anh": "english",
+    "tieng-anh": "english",
+    "anh văn": "english",
+    "anh van": "english",
+    "toán": "math",
+    "toan": "math",
+    "lập trình": "scratch",
+    "lap trinh": "scratch",
+    "tin học": "scratch",
+    "tin hoc": "scratch",
+}
+
+
 def resolve_game_category(
     category: str | None = None,
     template_code: str | None = None,
     title: str | None = None,
 ) -> str:
-    """Tự động chuẩn hóa và suy luận category chuẩn (iq, math, vietnamese, scratch)."""
+    """Chuẩn hóa category: giữ nguyên mã hợp lệ (kể cả english/custom), chỉ suy luận khi trống."""
     raw = (category or "").strip().lower()
-    if raw in {"iq", "math", "scratch", "vietnamese"}:
-        return raw
-    if raw in {"language", "tiếng việt", "tieng viet", "tieng_viet", "ngôn ngữ", "ngon ngu"}:
+    if raw:
+        mapped = CATEGORY_ALIASES.get(raw, raw)
+        if mapped in {"iq", "math", "scratch", "vietnamese", "english"} or CATEGORY_CODE_RE.match(mapped):
+            return mapped
+
+    t = (title or "").lower()
+    if any(w in t for w in ["tiếng anh", "tieng anh", "english"]):
+        return "english"
+    if any(w in t for w in ["tiếng việt", "tieng viet", "ghép vần", "chính tả", "ghép chữ", "tập đọc"]):
         return "vietnamese"
-    if raw in {"toán", "toan"}:
+    if any(w in t for w in ["toán", "phép tính", "tính nhanh", "tính nhẩm", "cửu chương", "cộng có nhớ"]):
         return "math"
+    if "scratch" in t or "robot" in t:
+        return "scratch"
 
     tpl = (template_code or "").strip().lower()
     if tpl == "language":
@@ -64,14 +96,6 @@ def resolve_game_category(
     if tpl == "math":
         return "math"
     if tpl in {"scratch", "robot"}:
-        return "scratch"
-
-    t = (title or "").lower()
-    if any(w in t for w in ["tiếng việt", "tiếng anh", "ghép vần", "chính tả", "ghép chữ", "tập đọc"]):
-        return "vietnamese"
-    if any(w in t for w in ["toán", "phép tính", "tính nhanh", "tính nhẩm", "cửu chương", "cộng có nhớ"]):
-        return "math"
-    if "scratch" in t or "robot" in t:
         return "scratch"
 
     return "iq"
@@ -161,18 +185,18 @@ def create_game(
         if q_data:
             schemas.AddLevelQuestionIn.validate_game_data(body.template_code, q_data)
         seed_levels = [{**clean_first_level, "id": f"{game_id}_l1", "level_num": 1}]
+        levels = ensure_level_count(
+            seed_levels,
+            topic=clean_title,
+            template=body.template_code,
+            base_id=game_id,
+            count=DEFAULT_LEVEL_COUNT,
+            pad_to_count=False,
+        )
     else:
-        seed_levels = [build_default_level(body.template_code)]
-
-    levels = ensure_level_count(
-        seed_levels,
-        topic=clean_title,
-        template=body.template_code,
-        base_id=game_id,
-        count=DEFAULT_LEVEL_COUNT,
-        pad_to_count=False,
-    )
-    unlock_price = body.price if body.price and body.price > 0 else DEFAULT_UNLOCK_PRICE
+        # Tạo game thủ công chưa có nội dung -> lưu nháp, không tự sinh màn giả
+        levels = []
+    unlock_price = max(0, int(body.price or 0))
 
     game = models.Game(
         id=game_id,
@@ -186,9 +210,9 @@ def create_game(
         template_code=body.template_code,
         creator_id=creator_id,
         creator_name=creator_name,
-        review_status="pending_review",
+        review_status="draft",
         is_published=False,
-        rating_avg=5.0,
+        rating_avg=0.0,
         plays_count=0,
         category=resolve_game_category(body.category, body.template_code, clean_title),
         is_seed=False,
@@ -202,8 +226,8 @@ def create_game(
         id=f"gv_{uuid.uuid4().hex[:12]}",
         game_id=game_id,
         version_num=1,
-        status="pending_review" if current_user.role != "admin" else "draft",
-        changelog="Khởi tạo giáo án ban đầu",
+        status="draft",
+        changelog="Khởi tạo giáo án ban đầu (bản nháp)",
         levels=levels,
         title=clean_title,
         description=clean_description,
@@ -215,9 +239,14 @@ def create_game(
     db.add(initial_version)
     db.commit()
     db.refresh(game)
+    draft_note = (
+        f' với {len(levels)} màn'
+        if levels
+        else ". Hãy thêm màn chơi và câu hỏi trước khi gửi duyệt"
+    )
     return {
         "success": True,
-        "message": f'Tạo game "{game.title}" với {len(levels)} màn ({FREE_LEVEL_COUNT} free + {len(levels) - FREE_LEVEL_COUNT} mở khóa ví).',
+        "message": f'Tạo game "{game.title}" ở trạng thái bản nháp{draft_note}. Tất cả màn miễn phí.',
         "game": schemas.GameOut.model_validate(game).model_dump(),
     }
 
@@ -275,6 +304,12 @@ def get_stats(
         calculated_revenue = 0
 
         if my_game_ids:
+            attempt_counts_by_game = dict(
+                db.query(models.Attempt.game_id, func.count(models.Attempt.id))
+                .filter(models.Attempt.game_id.in_(my_game_ids))
+                .group_by(models.Attempt.game_id)
+                .all()
+            )
             attempt_user_ids = {
                 r[0]
                 for r in db.query(models.Attempt.user_id)
@@ -307,8 +342,8 @@ def get_stats(
                     "price": g.price or 0,
                     "salesCount": p_count,
                     "creatorEarnings": g_rev,
-                    "playsCount": g.plays_count or 0,
-                    "reviewStatus": g.review_status or "approved",
+                    "playsCount": int(attempt_counts_by_game.get(g.id, 0)),
+                    "reviewStatus": g.review_status or "draft",
                 })
 
         total_users = len(student_ids)
@@ -381,7 +416,7 @@ def add_level(
     current_user: models.User = Depends(require_roles(["admin", "teacher", "creator"])),
     db: Session = Depends(get_db),
 ):
-    if not body.gameId or not body.title or not body.question:
+    if not body.gameId or not body.title or (not body.question and not body.questions):
         raise HTTPException(status_code=400, detail="Thiếu thông tin trò chơi, tiêu đề màn hoặc câu hỏi chính!")
 
     game = db.get(models.Game, body.gameId)
@@ -396,21 +431,28 @@ def add_level(
             detail="Lỗi phân quyền: Bạn chỉ có thể bổ sung màn chơi mới cho trò chơi do chính mình thiết kế!",
         )
 
-    q_type = body.question.question_type or game.template_code
-
-    # Validate cấu trúc dữ liệu câu hỏi theo quy tắc chuẩn EdTech
-    try:
-        schemas.AddLevelQuestionIn.validate_game_data(q_type, body.question.data)
-    except ValueError as val_err:
-        raise HTTPException(status_code=400, detail=str(val_err))
+    raw_questions = body.questions if body.questions else ([body.question] if body.question else [])
+    if not raw_questions:
+        raise HTTPException(status_code=400, detail="Màn chơi cần ít nhất 1 câu hỏi!")
 
     clean_title = sanitize_text(body.title)
-    clean_prompt = sanitize_text(body.question.prompt)
-    clean_data = sanitize_content_payload(body.question.data)
-
     levels = list(game.levels or [])
     lvl_num = body.level_num or (len(levels) + 1)
     ts = int(time.time() * 1000)
+    prepared_questions = []
+    for idx, q_in in enumerate(raw_questions):
+        q_type = q_in.question_type or game.template_code
+        try:
+            schemas.AddLevelQuestionIn.validate_game_data(q_type, q_in.data)
+        except ValueError as val_err:
+            raise HTTPException(status_code=400, detail=str(val_err))
+        prepared_questions.append({
+            "id": f"q_{body.gameId}_{ts}_{idx + 1}",
+            "question_type": q_type,
+            "prompt": sanitize_text(q_in.prompt),
+            "points": q_in.points or 25,
+            "data": sanitize_content_payload(q_in.data),
+        })
 
     new_level = {
         "id": f"level_{body.gameId}_{ts}",
@@ -418,13 +460,7 @@ def add_level(
         "title": clean_title,
         "xp_reward": body.xp_reward or 80,
         "coin_reward": body.coin_reward or 20,
-        "questions": [{
-            "id": f"q_{body.gameId}_{ts}",
-            "question_type": q_type,
-            "prompt": clean_prompt,
-            "points": body.question.points or 25,
-            "data": clean_data,
-        }],
+        "questions": prepared_questions,
     }
 
     existing_idx = next((i for i, l in enumerate(levels) if l.get("level_num") == lvl_num), None)
@@ -441,8 +477,8 @@ def add_level(
     game.levels = levels
     flag_modified(game, "levels")
     if current_user.role != "admin":
-        draft.status = "pending_review"
-        game.review_status = "pending_review"
+        draft.status = "draft"
+        game.review_status = "draft"
         game.is_published = False
         game.review_feedback = None
     db.commit()
@@ -482,20 +518,48 @@ def update_level(
     if body.coin_reward is not None:
         level_obj["coin_reward"] = body.coin_reward
 
-    if body.question:
+    if body.questions is not None:
+        if not body.questions:
+            raise HTTPException(status_code=400, detail="Màn chơi cần ít nhất 1 câu hỏi!")
+        prepared_questions = []
+        ts_q = int(time.time() * 1000)
+        for idx, q_in in enumerate(body.questions):
+            q_type = q_in.question_type or game.template_code
+            try:
+                schemas.AddLevelQuestionIn.validate_game_data(q_type, q_in.data)
+            except ValueError as val_err:
+                raise HTTPException(status_code=400, detail=str(val_err))
+            prepared_questions.append({
+                "id": f"q_{game_id}_{ts_q}_{idx + 1}",
+                "question_type": q_type,
+                "prompt": sanitize_text(q_in.prompt),
+                "points": q_in.points or 25,
+                "data": sanitize_content_payload(q_in.data),
+            })
+        level_obj["questions"] = prepared_questions
+    elif body.question:
         q_type = body.question.question_type or game.template_code
         try:
             schemas.AddLevelQuestionIn.validate_game_data(q_type, body.question.data)
         except ValueError as val_err:
             raise HTTPException(status_code=400, detail=str(val_err))
 
-        level_obj["questions"] = [{
+        existing_questions = list(level_obj.get("questions") or [])
+        q_idx = body.questionIndex if body.questionIndex is not None else 0
+        updated_question = {
             "id": f"q_{game_id}_{int(time.time()*1000)}",
             "question_type": q_type,
-            "prompt": body.question.prompt,
+            "prompt": sanitize_text(body.question.prompt),
             "points": body.question.points or 25,
-            "data": body.question.data,
-        }]
+            "data": sanitize_content_payload(body.question.data),
+        }
+        if 0 <= q_idx < len(existing_questions):
+            existing_questions[q_idx] = updated_question
+        elif q_idx == len(existing_questions) or not existing_questions:
+            existing_questions.append(updated_question)
+        else:
+            raise HTTPException(status_code=400, detail=f"Vị trí câu hỏi {q_idx} không hợp lệ trong màn {level_num}!")
+        level_obj["questions"] = existing_questions
 
     levels[target_idx] = level_obj
     draft = _get_or_create_active_draft(game, db, user_id=current_user.id, changelog=f"Cập nhật màn {level_num}")
@@ -505,8 +569,8 @@ def update_level(
     game.levels = levels
     flag_modified(game, "levels")
     if current_user.role != "admin":
-        draft.status = "pending_review"
-        game.review_status = "pending_review"
+        draft.status = "draft"
+        game.review_status = "draft"
         game.is_published = False
         game.review_feedback = None
     db.commit()
@@ -547,8 +611,7 @@ def update_game(
         game.detailed_description = clean_detailed or game.description
 
     if body.price is not None:
-        unlock_price = int(body.price)
-        game.price = unlock_price if unlock_price > 0 else DEFAULT_UNLOCK_PRICE
+        game.price = max(0, int(body.price))
 
     if body.grade_from is not None:
         game.grade_from = int(body.grade_from)
@@ -557,6 +620,17 @@ def update_game(
     if body.category is not None:
         cat_sanitized = sanitize_text(body.category)
         game.category = resolve_game_category(cat_sanitized, game.template_code, game.title)
+        active_version = (
+            db.query(models.GameVersion)
+            .filter(
+                models.GameVersion.game_id == game.id,
+                models.GameVersion.status.in_(["draft", "pending_review", "rejected", "published"]),
+            )
+            .order_by(models.GameVersion.version_num.desc())
+            .first()
+        )
+        if active_version:
+            active_version.category = game.category
     if body.thumbnail is not None:
         game.thumbnail = body.thumbnail.strip() or game.thumbnail
 
@@ -583,11 +657,20 @@ def update_game(
         game.levels = levels
         flag_modified(game, "levels")
 
-    # Giáo viên / creator sửa game → gửi lại kiểm duyệt; admin giữ trạng thái publish nếu đã duyệt
+    # Giáo viên / creator sửa game → lưu bản nháp; chỉ gửi duyệt khi bấm Gửi kiểm duyệt
     if current_user.role != "admin":
         draft = _get_or_create_active_draft(game, db, user_id=current_user.id, changelog="Cập nhật thông tin game")
-        draft.status = "pending_review"
-        game.review_status = "pending_review"
+        draft.status = "draft"
+        if body.title is not None:
+            draft.title = game.title
+        if body.description is not None:
+            draft.description = game.description
+        if body.detailed_description is not None:
+            draft.detailed_description = game.detailed_description
+        if body.price is not None:
+            draft.price = game.price
+        draft.category = game.category
+        game.review_status = "draft"
         game.is_published = False
         game.review_feedback = None
 
@@ -595,13 +678,94 @@ def update_game(
     db.refresh(game)
 
     resubmit_note = (
-        " Game đã được gửi lại hàng đợi kiểm duyệt."
+        " Game đã được lưu ở bản nháp — hãy xem trước và gửi kiểm duyệt khi sẵn sàng."
         if current_user.role != "admin"
         else ""
     )
     return {
         "success": True,
         "message": f'Đã cập nhật trò chơi "{game.title}" thành công!{resubmit_note}',
+        "game": schemas.GameOut.model_validate(game).model_dump(),
+    }
+
+
+@router.post("/games/{game_id}/submit-review")
+def submit_game_for_review(
+    game_id: str,
+    current_user: models.User = Depends(require_roles(["admin", "teacher", "creator"])),
+    db: Session = Depends(get_db),
+):
+    """Gửi bản nháp đi kiểm duyệt sau khi xác nhận đã có màn chơi và câu hỏi hợp lệ."""
+    game = db.get(models.Game, game_id)
+    if not game:
+        raise HTTPException(status_code=404, detail="Không tìm thấy trò chơi để gửi duyệt!")
+    _assert_can_edit_game(game, current_user)
+
+    existing_draft = (
+        db.query(models.GameVersion)
+        .filter(
+            models.GameVersion.game_id == game.id,
+            models.GameVersion.status.in_(["draft", "pending_review", "rejected"]),
+        )
+        .order_by(models.GameVersion.version_num.desc())
+        .first()
+    )
+    levels = existing_draft.levels if (existing_draft and existing_draft.levels) else (game.levels or [])
+    if not isinstance(levels, list) or len(levels) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Trò chơi chưa có màn chơi nào. Hãy thêm ít nhất 1 màn có câu hỏi trước khi gửi duyệt!",
+        )
+
+    total_questions = 0
+    for lv in levels:
+        if not isinstance(lv, dict):
+            raise HTTPException(status_code=400, detail="Dữ liệu màn chơi không hợp lệ!")
+        lv_num = lv.get("level_num") or "?"
+        questions = lv.get("questions") or []
+        if not questions:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Màn {lv_num} chưa có câu hỏi nào. Hãy thêm câu hỏi trước khi gửi duyệt!",
+            )
+        for q in questions:
+            prompt = (q.get("prompt") or "").strip()
+            if not prompt:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Màn {lv_num} có câu hỏi chưa nhập đề bài!",
+                )
+            q_type = (q.get("question_type") or game.template_code or "quiz").strip().lower()
+            try:
+                schemas.AddLevelQuestionIn.validate_game_data(q_type, q.get("data"))
+            except ValueError as val_err:
+                raise HTTPException(status_code=400, detail=f"Màn {lv_num}: {val_err}") from val_err
+            total_questions += 1
+
+    draft = _get_or_create_active_draft(
+        game, db, user_id=current_user.id, changelog="Gửi kiểm duyệt giáo án"
+    )
+    draft.levels = deepcopy(levels)
+    flag_modified(draft, "levels")
+    draft.title = game.title
+    draft.description = game.description
+    draft.detailed_description = game.detailed_description
+    draft.price = game.price or 0
+    draft.template_code = game.template_code
+    draft.category = game.category
+    draft.status = "pending_review"
+
+    game.levels = deepcopy(levels)
+    flag_modified(game, "levels")
+    game.review_status = "pending_review"
+    game.is_published = False
+    game.review_feedback = None
+    db.commit()
+    db.refresh(game)
+
+    return {
+        "success": True,
+        "message": f'Đã gửi "{game.title}" ({len(levels)} màn, {total_questions} câu hỏi) vào hàng đợi kiểm duyệt!',
         "game": schemas.GameOut.model_validate(game).model_dump(),
     }
 
@@ -628,7 +792,7 @@ def delete_game(
     return {"success": True, "message": f'Đã xóa trò chơi "{game.title}" thành công!'}
 
 
-# ---------- 6. Export mẫu JSON gọn (1 câu) — import sẽ nhân 20 màn ----------
+# ---------- 6. Export mẫu JSON gọn (1 câu) — chỉ Admin ----------
 @router.get("/games/sample-export")
 def export_sample_game_pack(
     template_code: str = Query(default="quiz"),
@@ -636,11 +800,11 @@ def export_sample_game_pack(
     grade_from: int = Query(default=1, ge=1, le=9),
     grade_to: int = Query(default=3, ge=1, le=9),
     category: str = Query(default="iq"),
-    current_user: models.User = Depends(require_roles(["admin", "teacher", "creator"])),
+    current_user: models.User = Depends(require_roles(["admin"])),
 ):
     """
     Tải mẫu JSON gọn: chỉ 1 câu hỏi (level_template).
-    Khi POST /games/upload, hệ thống nhân bản đủ 20 màn cùng schema.
+    Khi POST /games/upload, hệ thống giữ đúng số màn tác giả gửi và tất cả màn đều miễn phí.
     """
     code = (template_code or "quiz").strip().lower()
     if not is_text_pack_template(code):
@@ -663,13 +827,12 @@ def export_sample_game_pack(
     )
     sample["_meta"] = {
         "sample_levels": 1,
-        "expand_on_import_to": DEFAULT_LEVEL_COUNT,
-        "free_levels": FREE_LEVEL_COUNT,
-        "paid_levels": DEFAULT_LEVEL_COUNT - FREE_LEVEL_COUNT,
+        "pad_to_count": False,
+        "all_levels_free": True,
         "text_pack_only": True,
         "instruction": (
-            "Chỉ cần chỉnh 1 câu trong level_template (hoặc levels[0]). "
-            f"Khi import, hệ thống nhân bản đủ {DEFAULT_LEVEL_COUNT} màn cùng cấu trúc."
+            "Chỉnh nội dung câu hỏi trong levels (hoặc level_template). "
+            "Khi import, hệ thống giữ đúng số màn bạn gửi (không tự nhân bản) và tất cả màn đều miễn phí."
         ),
     }
     return sample
@@ -679,7 +842,7 @@ def export_sample_game_pack(
 # ---------- 6a. Canonical JSON Import Templates & External AI System Prompts ----------
 @router.get("/games/import-templates")
 def get_import_templates(
-    current_user: models.User = Depends(require_roles(["admin", "teacher", "creator"])),
+    current_user: models.User = Depends(require_roles(["admin"])),
 ):
     """
     Cung cấp cấu trúc JSON chuẩn và system prompt cho AI bên ngoài (ChatGPT / Claude / Gemini)
@@ -1063,7 +1226,7 @@ def build_game_from_bank(
             "title": f"Màn {level_num}: {q.topic or q.skill or clean_title}",
             "xp_reward": 80,
             "coin_reward": 20,
-            "is_free": is_level_free(level_num, db),
+            "is_free": level_num <= FREE_LEVEL_COUNT,
             "questions": [
                 {
                     "id": f"{game_id}_l{level_num}_q1",
@@ -1079,7 +1242,7 @@ def build_game_from_bank(
         q.usage_count = (q.usage_count or 0) + 1
         q.updated_at = datetime.utcnow()
 
-    unlock_price = body.price if body.price and body.price > 0 else DEFAULT_UNLOCK_PRICE
+    unlock_price = max(0, int(body.price or 0))
 
     game = models.Game(
         id=game_id,
@@ -1091,12 +1254,12 @@ def build_game_from_bank(
         grade_from=body.grade_from or 1,
         grade_to=body.grade_to or 9,
         template_code=template_code,
-        category=body.category or "iq",
+        category=resolve_game_category(body.category, template_code, clean_title),
         creator_id=current_user.id,
         creator_name=current_user.name,
         review_status="pending_review",
         is_published=False,
-        rating_avg=5.0,
+        rating_avg=0.0,
         plays_count=0,
         levels=levels,
         current_version_num=1,
@@ -1189,7 +1352,7 @@ def add_questions_from_bank(
             "title": f"Màn {level_num}: {q.topic or q.skill or game.title}",
             "xp_reward": 80,
             "coin_reward": 20,
-            "is_free": is_level_free(level_num, db),
+            "is_free": level_num <= FREE_LEVEL_COUNT,
             "questions": [
                 {
                     "id": f"{game_id}_l{level_num}_q1",
@@ -1210,6 +1373,11 @@ def add_questions_from_bank(
     flag_modified(draft, "levels")
     game.levels = current_levels
     flag_modified(game, "levels")
+    if current_user.role != "admin":
+        draft.status = "draft"
+        game.review_status = "draft"
+        game.is_published = False
+        game.review_feedback = None
     db.commit()
 
     return {
@@ -1314,7 +1482,7 @@ def extract_questions_to_bank(
 @router.post("/games/import-preview", response_model=schemas.ImportPreviewOut)
 def preview_import_game_pack(
     body: schemas.ImportPreviewIn,
-    current_user: models.User = Depends(require_roles(["admin", "teacher", "creator"])),
+    current_user: models.User = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
     """
@@ -1471,7 +1639,7 @@ def preview_import_game_pack(
         "description": g.get("description") or f"Bộ bài học {title}",
         "detailed_description": g.get("detailed_description") or g.get("description"),
         "template_code": template_code,
-        "category": g.get("category") or "iq",
+        "category": resolve_game_category(g.get("category"), template_code, title),
         "grade_from": int(g.get("grade_from") or 1),
         "grade_to": int(g.get("grade_to") or 9),
         "price": int(g.get("price") or 0),
@@ -1495,11 +1663,11 @@ def preview_import_game_pack(
     )
 
 
-# ---------- 6b. Upload text-pack (1 câu mẫu hoặc đủ màn — thiếu thì nhân bản) ----------
+# ---------- 6b. Upload text-pack (1 câu mẫu hoặc đủ màn — chỉ Admin) ----------
 @router.post("/games/upload")
 def upload_games(
     body: schemas.UploadGamesIn,
-    current_user: models.User = Depends(require_roles(["admin", "teacher", "creator"])),
+    current_user: models.User = Depends(require_roles(["admin"])),
     db: Session = Depends(get_db),
 ):
     if not body.gameObject:
@@ -1586,20 +1754,15 @@ def upload_games(
                                 detail=f"Màn {lv.get('level_num')}: {val_err}",
                             ) from val_err
 
-            unlock_price = int(g.get("price") or 0)
-            if unlock_price <= 0:
-                unlock_price = DEFAULT_UNLOCK_PRICE
+            unlock_price = max(0, int(g.get("price") or 0))
 
             values = dict(
                 title=title,
-                description=g.get("description") or f"Pack {DEFAULT_LEVEL_COUNT} màn — {title}",
+                description=g.get("description") or f"Bộ bài học {title}",
                 detailed_description=(
                     g.get("detailed_description")
                     or g.get("description")
-                    or (
-                        f"{FREE_LEVEL_COUNT} màn free + "
-                        f"{DEFAULT_LEVEL_COUNT - FREE_LEVEL_COUNT} màn mở khóa ví."
-                    )
+                    or f"{len(levels)} màn học tập miễn phí."
                 ),
                 thumbnail=g.get("thumbnail") or "📦",
                 price=unlock_price,
@@ -1612,8 +1775,7 @@ def upload_games(
                 review_status="pending_review",
                 review_feedback=None,
                 is_published=False,
-                rating_avg=float(g.get("rating_avg") or 5.0),
-                plays_count=int(g.get("plays_count") or 0),
+                rating_avg=0.0,
                 levels=levels,
                 is_seed=False,
             )
@@ -1623,6 +1785,12 @@ def upload_games(
                     setattr(existing, k, v)
                 draft = _get_or_create_active_draft(existing, db, user_id=current_user.id, changelog="Import JSON text pack")
                 draft.levels = levels
+                draft.title = values["title"]
+                draft.description = values["description"]
+                draft.detailed_description = values["detailed_description"]
+                draft.price = values["price"]
+                draft.template_code = values["template_code"]
+                draft.category = values["category"]
                 draft.status = "pending_review"
                 flag_modified(draft, "levels")
                 imported.append(existing.id)
@@ -1651,7 +1819,7 @@ def upload_games(
             "success": True,
             "count": len(imported),
             "gameIds": imported,
-            "message": f"Đã import {len(imported)} game thành công vào hàng đợi kiểm duyệt.",
+            "message": f"Đã import {len(imported)} game thành công vào hàng đợi kiểm duyệt (giữ cấu hình is_free từng màn).",
         }
     except HTTPException:
         raise
@@ -1676,7 +1844,7 @@ def ai_generate_game(
         raise HTTPException(status_code=400, detail=msg)
 
     category = resolve_game_category(body.category, body.template_code, body.topic)
-    price = body.price if body.price and body.price > 0 else DEFAULT_UNLOCK_PRICE
+    price = max(0, int(body.price or 0))
     grade_from = body.grade_from or 1
     grade_to = body.grade_to or 5
 
@@ -1700,9 +1868,7 @@ def ai_generate_game(
             base_id=game_id,
             count=DEFAULT_LEVEL_COUNT,
         )
-        unlock_price = int(generated.get("price") or price or DEFAULT_UNLOCK_PRICE)
-        if unlock_price <= 0:
-            unlock_price = DEFAULT_UNLOCK_PRICE
+        unlock_price = price
 
         game = models.Game(
             id=game_id,
@@ -1719,7 +1885,7 @@ def ai_generate_game(
             creator_name=creator_name,
             review_status="pending_review",
             is_published=False,
-            rating_avg=5.0,
+            rating_avg=0.0,
             plays_count=0,
             levels=levels,
             is_seed=False,
@@ -1748,8 +1914,7 @@ def ai_generate_game(
         return {
             "success": True,
             "message": (
-                f'Trò chơi AI "{game.title}" đã tạo {len(levels)} màn '
-                f'({FREE_LEVEL_COUNT} free + {len(levels) - FREE_LEVEL_COUNT} mở khóa ví) '
+                f'Trò chơi AI "{game.title}" đã tạo {len(levels)} màn miễn phí '
                 f'và đưa vào hàng đợi kiểm duyệt!'
             ),
             "game": schemas.GameOut.model_validate(game).model_dump(),
@@ -2122,6 +2287,8 @@ def decide_review(
             draft_version.status = "published"
             draft_version.published_at = datetime.utcnow()
             draft_version.quality_score = quality_score
+            if game.category:
+                draft_version.category = game.category
             game.current_version_num = draft_version.version_num
             if draft_version.levels:
                 game.levels = deepcopy(draft_version.levels)
@@ -2163,6 +2330,30 @@ def decide_review(
             draft_version.quality_score = quality_score
     else:
         raise HTTPException(status_code=400, detail="Thao tác phê duyệt bất hợp lệ!")
+
+    if game.creator_id:
+        if body.action == "approve":
+            create_notification(
+                db,
+                user_id=game.creator_id,
+                notif_type="game_review",
+                title="Trò chơi đã được duyệt",
+                message=f'Trò chơi "{game.title}" đã được duyệt và xuất bản lên Kho Game.',
+                link="/studio",
+                reference_type="game",
+                reference_id=game.id,
+            )
+        else:
+            create_notification(
+                db,
+                user_id=game.creator_id,
+                notif_type="game_review",
+                title="Trò chơi cần chỉnh sửa",
+                message=f'Trò chơi "{game.title}" chưa được duyệt. Lý do: {game.review_feedback}',
+                link="/studio",
+                reference_type="game",
+                reference_id=game.id,
+            )
 
     db.commit()
     db.refresh(game)
@@ -2396,7 +2587,16 @@ def list_game_inventory(
     if status and status != "all":
         q = q.filter(models.Game.review_status == status)
     games = q.order_by(models.Game.id.asc()).all()
-    return [schemas.GameOut.model_validate(g).model_dump() for g in games]
+    result = []
+    for g in games:
+        d = schemas.GameOut.model_validate(g).model_dump()
+        access_counts = game_config.summarize_level_access(
+            g.levels, all_levels_free=game_config.all_content_unlocked(db)
+        )
+        d["free_level_count"] = access_counts["free_level_count"]
+        d["locked_level_count"] = access_counts["locked_level_count"]
+        result.append(d)
+    return result
 
 
 # ---------- 11. Admin CMS: Quản lý thể loại game ----------

@@ -72,8 +72,10 @@ export const Footer: React.FC = () => {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8 pt-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
         <p>© 2026 IQ Kids · House &amp; Life. Bản quyền được bảo lưu.</p>
-        <p className="flex items-center gap-1">
-          Thiết kế với <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" /> dành cho học sinh Việt Nam.
+        <p className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5">
+          <span>Thiết kế với</span>
+          <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500 shrink-0" />
+          <span>dành cho học sinh Việt Nam.</span>
         </p>
       </div>
     </footer>

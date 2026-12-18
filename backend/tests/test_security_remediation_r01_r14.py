@@ -43,6 +43,8 @@ def test_r01_registration_cannot_escalate_to_admin(client):
         "password": "password123",
         "name": "Hacker",
         "role": "admin",
+        "consent_accepted": True,
+        "guardian_consent_accepted": True,
     })
     assert res.status_code == 200
     user_data = res.json()["user"]
@@ -582,7 +584,8 @@ def test_r12_memory_engine_matched_pairs_validation(client, student_auth, db_ses
     assert res_honest.status_code == 200
     data_honest = res_honest.json()
     assert data_honest["isCorrect"] is True
-    assert data_honest["score"] == 25
+    # Sai trước rồi mới đúng: chấm tối đa 50% điểm câu (25 // 2)
+    assert data_honest["score"] == 12
 
 
 def test_r12_flashcard_engine_zero_score(client, student_auth, db_session):
