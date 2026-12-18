@@ -74,6 +74,16 @@
   }
 }
 
+/* iOS Safari auto-zooms on focus when form controls use font-size < 16px, leaving the
+   page zoomed after the login modal closes until reload/pinch. Keep them at 16px on touch. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 @layer utilities {
   .no-scrollbar::-webkit-scrollbar {
     display: none;

@@ -1092,6 +1092,17 @@ test('[public] content truth, search, SEO, legal, 404, footer, mobile layout', a
   await mpage.locator('header').getByRole('button', { name: /Đăng ký/ }).click();
   await expect(mpage.getByRole('dialog')).toBeVisible();
   await expect(mpage.getByRole('heading', { name: /TẠO TÀI KHOẢN PHỤ HUYNH/ })).toBeVisible();
+  const inputFontSizes = await mpage.evaluate(() => {
+    const selectors = ['#auth-name', '#auth-email', '#auth-phone', '#auth-username', '#auth-password', '#child-nickname', '#child-grade'];
+    return selectors.flatMap((sel) => {
+      const el = document.querySelector(sel);
+      return el ? [{ sel, size: parseFloat(getComputedStyle(el).fontSize) }] : [];
+    });
+  });
+  expect(inputFontSizes.length).toBeGreaterThan(0);
+  for (const { sel, size } of inputFontSizes) {
+    expect(size, `${sel} font-size >= 16px to prevent iOS Safari focus zoom`).toBeGreaterThanOrEqual(16);
+  }
   await shot(mpage, 'mobile-register-parent.png');
   await mpage.getByRole('button', { name: 'Đóng' }).click();
 
