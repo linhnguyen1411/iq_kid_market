@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Users, Gamepad2, Tags, BookOpen, Code,
+  LayoutDashboard, Users, Gamepad2, Tags, BookOpen, Code, CreditCard,
   ArrowLeft, CheckCircle2, XCircle, RefreshCw, Search, Eye, X, Pencil, Plus, Trash2, ExternalLink,
   Filter, GraduationCap, SlidersHorizontal
 } from 'lucide-react';
@@ -14,9 +14,10 @@ import { FREE_LEVEL_COUNT } from '../../lib/gameAccess';
 import { useAppData } from '../../layouts/AppShell';
 import { AdminLevelBuilderTab } from './AdminLevelBuilderTab';
 import { AdminScratchTab } from './AdminScratchTab';
+import { AdminTopupsTab } from './AdminTopupsTab';
 import { SeoHead } from '../../components/common/SeoHead';
 
-type CmsTab = 'dashboard' | 'users' | 'games' | 'builder' | 'scratch' | 'categories';
+type CmsTab = 'dashboard' | 'users' | 'games' | 'builder' | 'scratch' | 'categories' | 'topups';
 
 const ROLE_OPTIONS = ['admin', 'teacher', 'creator', 'student', 'member'] as const;
 
@@ -65,6 +66,7 @@ function tabFromPath(pathname: string): CmsTab {
   if (pathname.startsWith(paths.admin.builder)) return 'builder';
   if (pathname.startsWith(paths.admin.scratch)) return 'scratch';
   if (pathname.startsWith(paths.admin.categories)) return 'categories';
+  if (pathname.startsWith(paths.admin.topups)) return 'topups';
   return 'dashboard';
 }
 
@@ -276,6 +278,7 @@ export default function AdminCmsPage() {
     { to: paths.admin.builder, id: 'builder', label: 'Thiết kế màn chơi', icon: <BookOpen className="w-4 h-4" /> },
     { to: paths.admin.scratch, id: 'scratch', label: 'Lập trình Scratch', icon: <Code className="w-4 h-4" /> },
     { to: paths.admin.categories, id: 'categories', label: 'Thể loại game', icon: <Tags className="w-4 h-4" /> },
+    { to: paths.admin.topups, id: 'topups', label: 'Duyệt nạp ví', icon: <CreditCard className="w-4 h-4" /> },
   ];
 
   if (!authToken) {
@@ -1511,6 +1514,10 @@ export default function AdminCmsPage() {
 
       {tab === 'scratch' && (
         <AdminScratchTab />
+      )}
+
+      {tab === 'topups' && (
+        <AdminTopupsTab />
       )}
 
       {tab === 'categories' && (

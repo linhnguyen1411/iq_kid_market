@@ -13,7 +13,7 @@ def test_scratch_submit_requires_authentication(client):
     assert "Phiên đăng nhập" in res.json().get("detail", "") or "Not authenticated" in str(res.json())
 
 
-def test_scratch_submit_and_prevent_duplicate_rewards(client, student_auth, db_session):
+def test_scratch_submit_and_prevent_duplicate_rewards(client, student_auth, db_session, payments_enabled):
     """
     Kiểm tra:
     1. Submit lần đầu -> Thưởng XP và xu đầy đủ.
@@ -173,7 +173,7 @@ def test_scratch_submit_unified_exercise_types(client, student_auth):
     assert res_debug.json()["success"] is True
 
 
-def test_scratch_studio_semantic_submission(client, student_auth, db_session):
+def test_scratch_studio_semantic_submission(client, student_auth, db_session, payments_enabled):
     """Kiểm tra quy trình nộp bài Scratch Studio với payload AST & Telemetry phong phú."""
     headers = student_auth["headers"]
 

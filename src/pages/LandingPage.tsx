@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Brain, BookOpen, Sparkles, TrendingUp, Code, 
-  Trophy, ChevronRight, ChevronLeft, Gamepad2, ArrowRight,
-  Star, Zap, Flame, CheckCircle2
+import {
+  Brain, BookOpen, Sparkles, TrendingUp, Code,
+  Trophy, ChevronRight, ChevronLeft, ArrowRight,
+  CheckCircle2, Pause, Play, Gamepad2, Layers,
 } from 'lucide-react';
 import { Game, LeaderboardItem } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +20,31 @@ interface LandingPageProps {
   onViewLeaderboard: () => void;
 }
 
+const CATEGORY_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
+  iq: {
+    label: 'Tư Duy IQ',
+    color: 'from-sky-400 to-blue-500',
+    icon: <Brain className="w-6 h-6" />,
+  },
+  math: {
+    label: 'Toán Học Logic',
+    color: 'from-amber-400 to-orange-500',
+    icon: <TrendingUp className="w-6 h-6" />,
+  },
+  scratch: {
+    label: 'Lập Trình & Thuật Toán',
+    color: 'from-purple-400 to-indigo-500',
+    icon: <Code className="w-6 h-6" />,
+  },
+  vietnamese: {
+    label: 'Tiếng Việt & Ngôn Ngữ',
+    color: 'from-emerald-400 to-green-500',
+    icon: <BookOpen className="w-6 h-6" />,
+  },
+};
+
+const levelCountOf = (game: Game) => game.level_count ?? (game.levels?.length || 0);
+
 export const LandingPage: React.FC<LandingPageProps> = ({
   games,
   leaderboard,
@@ -28,213 +53,268 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onSelectGame,
   onViewLeaderboard,
 }) => {
-  const { purchases, user } = useAuth();
+  const { paymentsEnabled } = useAuth();
   const navigate = useNavigate();
 
   const [activeSlide, setActiveSlide] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
-  const categories = [
-    { code: 'iq', label: 'PHÁT TRIỂN IQ COGNITIVE', count: '40 Màn Chơi', color: 'from-sky-400 to-blue-500', icon: <Brain className="w-6 h-6" /> },
-    { code: 'math', label: 'TOÁN HỌC LOGIC STEM', count: '30 Màn Chơi', color: 'from-amber-400 to-orange-500', icon: <TrendingUp className="w-6 h-6" /> },
-    { code: 'scratch', label: 'LẬP TRÌNH ROBOT SCRATCH', count: '2 Khóa học • 9 Bài', color: 'from-purple-400 to-indigo-500', icon: <Code className="w-6 h-6" /> },
-    { code: 'vietnamese', label: 'TIẾNG VIỆT & NGÔN NGỮ', count: '4 Loại Game', color: 'from-emerald-400 to-green-500', icon: <BookOpen className="w-6 h-6" /> },
-  ];
+  const totalGames = games.length;
+  const totalLevels = useMemo(
+    () => games.reduce((sum, g) => sum + levelCountOf(g), 0),
+    [games],
+  );
 
-  const slides = [
-    {
-      id: 'overview',
-      tabLabel: 'Đa Trí Tuệ',
-      tabIcon: '🚀',
-      badge: 'HỆ THỐNG EDTECH THÔNG THÁI 2026',
-      subBadge: 'HỌC NHƯ CHƠI · PHÁT TRIỂN TOÀN DIỆN',
-      title: (
-        <>
-          Chinh Phục Thử Thách Trí Tuệ <br className="hidden sm:inline" /> Nhận Vương Miện Tinh Anh!
-        </>
-      ),
-      description: 'Hệ sinh thái học tập tương tác thế hệ mới: Đập tan áp lực sách vở, biến mỗi giờ học thành cuộc phiêu lưu hấp dẫn kết hợp Toán Logic, Tiếng Việt, Tiếng Anh & Lập trình Scratch. Giúp trẻ tự giác ngồi vào bàn học với niềm say mê bất tận!',
-      highlights: [
-        '90+ Màn chơi trực quan hóa kiến thức, học mà không áp lực',
-        'Kích thích phản xạ tư duy nhạy bén & phát triển toàn diện não bộ',
-        'Đồng hành cùng phụ huynh: Con học tự giác, tiến bộ vượt bậc mỗi ngày',
-      ],
-      ctaLabel: 'Khám Phá Sàn Game Trí Tuệ',
-      ctaAction: onExplore,
-      bgGradient: 'from-indigo-600 via-purple-600 to-pink-500',
-      heroEmoji: '🎮',
-      floatingBadge1: 'Lớp 1-9 🎒',
-      floatingBadge2: '⭐ Trực Quan 100%',
-    },
-    {
-      id: 'math',
-      tabLabel: 'Toán Logic',
-      tabIcon: '🔢',
-      badge: 'HỆ THỐNG EDTECH THÔNG THÁI 2026',
-      subBadge: 'TOÁN HỌC LOGIC STEM · TƯ DUY ĐỘT PHÁ',
-      title: (
-        <>
-          Những Con Số Biết Nhảy Múa <br className="hidden sm:inline" /> Đập Tan Nỗi Sợ Môn Toán!
-        </>
-      ),
-      description: 'Không còn học vẹt công thức khô khan! Bé thấu hiểu bản chất toán học từ gốc qua chuỗi quy luật số học, mê cung logic và phân số hình học trực quan đa giác quan. Rèn luyện tư duy phân tích nhạy bén và khơi dậy đam mê toán học tự nhiên.',
-      highlights: [
-        'Truy tìm quy luật số học bí ẩn & ma trận tư duy logic',
-        'Hình học không gian sinh động, biến trừu tượng thành trực quan',
-        'Rèn luyện siêu phản xạ tính nhẩm và giải quyết vấn đề chuẩn STEM',
-      ],
-      ctaLabel: 'Thử Sức Toán Logic Ngay',
-      ctaAction: () => onSelectCategory('math'),
-      bgGradient: 'from-blue-700 via-indigo-800 to-cyan-600',
-      heroEmoji: '📐',
-      floatingBadge1: 'Toán Tư Duy 🧮',
-      floatingBadge2: '💡 +100 IQ Não Trái',
-    },
-    {
-      id: 'language',
-      tabLabel: 'Việt - Anh',
-      tabIcon: '📚',
-      badge: 'HỆ THỐNG EDTECH THÔNG THÁI 2026',
-      subBadge: 'TIẾNG VIỆT GIÀU ĐẸP · TIẾNG ANH TOÀN CẦU',
-      title: (
-        <>
-          Ghép Chữ Kỳ Diệu <br className="hidden sm:inline" /> Đánh Thức Phản Xạ Ngôn Ngữ Song Ngữ!
-        </>
-      ),
-      description: 'Phương pháp thẩm thấu ngôn ngữ qua âm thanh và hình ảnh sống động: Vừa cảm thụ nét đẹp tinh tế của Tiếng Việt qua đố vui ca dao, thành ngữ; vừa hấp thu vốn từ vựng Tiếng Anh quốc tế chuẩn bản ngữ tự nhiên như hơi thở.',
-      highlights: [
-        'Đố vui ca dao ngữ nghĩa & ghép từ sáng tạo rèn sự mạch lạc',
-        'Kho từ vựng Tiếng Anh tương tác trực quan, nhớ lâu gấp 3 lần',
-        'Tự tin biểu đạt suy nghĩ, bồi đắp tư duy ngôn từ phong phú từ nhỏ',
-      ],
-      ctaLabel: 'Khám Phá Game Ngôn Ngữ',
-      ctaAction: () => onSelectCategory('vietnamese'),
-      bgGradient: 'from-rose-600 via-pink-600 to-amber-600',
-      heroEmoji: '📚',
-      floatingBadge1: 'Song Ngữ A+ 🌏',
-      floatingBadge2: '✨ Nhớ Sâu Gấp 3',
-    },
-    {
-      id: 'scratch',
-      tabLabel: 'Lập Trình Scratch',
-      tabIcon: '🤖',
-      badge: 'HỆ THỐNG EDTECH THÔNG THÁI 2026',
-      subBadge: 'LẬP TRÌNH ROBOT SCRATCH · KỶ NGUYÊN AI',
-      title: (
-        <>
-          Kéo Thả Khối Lệnh Diệu Kỳ <br className="hidden sm:inline" /> Bé Tự Tay Làm Game & Điều Khiển Robot!
-        </>
-      ),
-      description: 'Chuyển hóa con từ người tiêu thụ trò chơi thụ động thành nhà sáng tạo công nghệ tương lai! Giáo trình lập trình khối Scratch chuẩn MIT giúp trẻ làm chủ tư duy thuật toán, vòng lặp, biến số và điều kiện cực kỳ trực quan và dễ hiểu.',
-      highlights: [
-        'Lắp ghép khối lệnh màu sắc trực quan, học bản chất lập trình thật',
-        'Rèn luyện tính kiên nhẫn, tư duy chia nhỏ vấn đề và tư duy phản biện',
-        'Tự hào xuất bản những game, phim hoạt hình và dự án AI đầu đời',
-      ],
-      ctaLabel: 'Vào Học Lập Trình Scratch',
-      ctaAction: () => navigate(paths.scratch),
-      bgGradient: 'from-teal-700 via-emerald-600 to-cyan-700',
-      heroEmoji: '🤖',
-      floatingBadge1: 'Kỹ Sư Nhí 🚀',
-      floatingBadge2: '💻 Chuẩn MIT AI',
-    },
-    {
-      id: 'gamification',
-      tabLabel: 'Động Lực Sao IQ',
-      tabIcon: '⭐',
-      badge: 'HỆ THỐNG EDTECH THÔNG THÁI 2026',
-      subBadge: 'ĐỘNG LỰC SAO IQ ⭐ · BA MẸ YÊN TÂM ĐỒNG HÀNH',
-      title: (
-        <>
-          Chơi Có Thưởng, Học Say Mê <br className="hidden sm:inline" /> Tích Lũy Sao IQ & Leo Bảng Vàng!
-        </>
-      ),
-      description: 'Ứng dụng tâm lý học tích cực: Mỗi thử thách vượt qua là một lần nhận thưởng Sao IQ ⭐, duy trì chuỗi ngày học tập rực lửa Streak và thăng hạng trên Bảng Vàng. Cha mẹ an tâm dõi theo tiến độ học tập thực tế và sự tự tin lớn lên mỗi ngày!',
-      highlights: [
-        'Thưởng Sao IQ ⭐ mở khóa trò chơi yêu thích, nuôi dưỡng động lực tự thân',
-        'Chuỗi ngày học tập rực lửa 🔥 rèn luyện thói quen kiên trì bền bỉ',
-        'Bảng Vàng vinh danh nỗ lực xứng đáng, xây dựng lòng tự tin vững chắc',
-      ],
-      ctaLabel: 'Xem Bảng Vàng Vinh Danh',
-      ctaAction: onViewLeaderboard,
-      bgGradient: 'from-amber-600 via-orange-600 to-rose-600',
-      heroEmoji: '🏆',
-      floatingBadge1: 'Thủ Khoa Tuần 👑',
-      floatingBadge2: '⭐ Sao IQ Rực Rỡ',
-    },
-  ];
+  const gradeRange = useMemo(() => {
+    if (games.length === 0) return 'Tiểu học';
+    const min = Math.min(...games.map((g) => g.grade_from || 1));
+    const max = Math.max(...games.map((g) => g.grade_to || g.grade_from || min));
+    return min === max ? `Lớp ${min}` : `Lớp ${min}-${max}`;
+  }, [games]);
 
-  // Auto-play interval
   useEffect(() => {
-    if (isHovered) return;
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setPrefersReducedMotion(mq.matches);
+    update();
+    if (mq.addEventListener) mq.addEventListener('change', update);
+    else (mq as any).addListener(update);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', update);
+      else (mq as any).removeListener(update);
+    };
+  }, []);
+
+  const categoryCards = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const g of games) {
+      const code = g.category || 'iq';
+      counts[code] = (counts[code] || 0) + 1;
+    }
+    const cards = Object.entries(counts)
+      .map(([code, count]) => {
+        const meta = CATEGORY_META[code] || {
+          label: code,
+          color: 'from-slate-400 to-slate-500',
+          icon: <Gamepad2 className="w-6 h-6" />,
+        };
+        return {
+          key: code,
+          label: meta.label,
+          color: meta.color,
+          icon: meta.icon,
+          count: `${count} trò chơi`,
+          onClick: () => onSelectCategory(code),
+        };
+      });
+    cards.push({
+      key: '__scratch_learning__',
+      label: 'Luyện Lập Trình',
+      color: 'from-teal-400 to-emerald-600',
+      icon: <Layers className="w-6 h-6" />,
+      count: 'Mê cung & khối lệnh',
+      onClick: () => navigate(paths.scratch),
+    });
+    return cards;
+  }, [games, navigate, onSelectCategory]);
+
+  const slides = useMemo(
+    () => [
+      {
+        id: 'overview',
+        tabLabel: 'Tổng quan',
+        tabIcon: '🎮',
+        badge: 'HỌC VUI MỖI NGÀY',
+        subBadge: totalGames > 0 ? `MIỄN PHÍ · ${totalGames} TRÒ CHƠI` : 'MIỄN PHÍ TRONG GIAI ĐOẠN HỌC THỬ',
+        title: (
+          <>
+            Học Vui Qua Trò Chơi Trí Tuệ <br className="hidden sm:inline" /> Cùng IQ Kids!
+          </>
+        ),
+        description:
+          'IQ Kids biến mỗi giờ học thành trò chơi trực quan: tư duy logic, toán học, ngôn ngữ và lập trình. Trong giai đoạn học thử, toàn bộ trò chơi và bài học đang được mở miễn phí.',
+        highlights: [
+          totalGames > 0
+            ? `${totalGames} trò chơi với ${totalLevels} màn chơi trực quan`
+            : 'Trò chơi trí tuệ trực quan đang được cập nhật',
+          'Phụ huynh tạo tài khoản và quản lý hồ sơ của bé bằng biệt danh an toàn',
+          'Tiến độ học tập được lưu theo tài khoản gia đình',
+        ],
+        ctaLabel: 'Khám Phá Kho Game',
+        ctaAction: onExplore,
+        bgGradient: 'from-indigo-600 via-purple-600 to-pink-500',
+        heroEmoji: '🎮',
+        floatingBadge1: 'Miễn phí',
+        floatingBadge2: gradeRange,
+      },
+      {
+        id: 'math',
+        tabLabel: 'Toán Logic',
+        tabIcon: '🔢',
+        badge: 'TOÁN HỌC LOGIC',
+        subBadge: 'RÈN TƯ DUY TÍNH TOÁN',
+        title: (
+          <>
+            Khám Phá Quy Luật Toán Học <br className="hidden sm:inline" /> Qua Từng Màn Chơi!
+          </>
+        ),
+        description:
+          'Bé làm quen với quy luật số học, phép tính và tư duy logic qua các màn chơi tương tác. Mỗi câu trả lời đều có phản hồi dễ hiểu để bé biết mình đúng hay sai và cách sửa.',
+        highlights: [
+          'Rèn phản xạ tính nhẩm và tư duy logic qua từng màn chơi',
+          'Mỗi câu trả lời đều có giải thích và gợi ý khi làm sai',
+          'Bé được thử lại ngay mà không bị ngắt mạch học tập',
+        ],
+        ctaLabel: 'Chơi Game Toán Học',
+        ctaAction: () => onSelectCategory('math'),
+        bgGradient: 'from-blue-700 via-indigo-800 to-cyan-600',
+        heroEmoji: '📐',
+        floatingBadge1: 'Học qua chơi',
+        floatingBadge2: 'Có gợi ý khi sai',
+      },
+      {
+        id: 'language',
+        tabLabel: 'Tiếng Việt & Anh',
+        tabIcon: '📚',
+        badge: 'NGÔN NGỮ & TỪ VỰNG',
+        subBadge: 'TIẾNG VIỆT · TIẾNG ANH',
+        title: (
+          <>
+            Ghép Chữ, Mở Rộng Vốn Từ <br className="hidden sm:inline" /> Mỗi Ngày!
+          </>
+        ),
+        description:
+          'Bé làm quen tiếng Việt và tiếng Anh qua trò chơi ghép cặp, nhận biết từ vựng và luyện nghe phát âm. Nội dung có hỗ trợ đọc to và nút dừng đọc để bé chủ động học theo tốc độ của mình.',
+        highlights: [
+          'Nghe phát âm và nhận biết từ vựng qua hình ảnh trực quan',
+          'Luyện ghép cặp và phản xạ ngôn ngữ mỗi ngày',
+          'Có nút dừng đọc để bé chủ động luyện nghe',
+        ],
+        ctaLabel: 'Khám Phá Game Ngôn Ngữ',
+        ctaAction: () => onSelectCategory('vietnamese'),
+        bgGradient: 'from-rose-600 via-pink-600 to-amber-600',
+        heroEmoji: '📚',
+        floatingBadge1: 'Tiếng Việt & Anh',
+        floatingBadge2: 'Hỗ trợ đọc to',
+      },
+      {
+        id: 'scratch',
+        tabLabel: 'Lập trình',
+        tabIcon: '🧩',
+        badge: 'LẬP TRÌNH & THUẬT TOÁN',
+        subBadge: 'MÊ CUNG · KHỐI LỆNH',
+        title: (
+          <>
+            Rèn Tư Duy Thuật Toán <br className="hidden sm:inline" /> Qua Mê Cung &amp; Khối Lệnh!
+          </>
+        ),
+        description:
+          'Lộ trình mê cung thuật toán và thử thách khối lệnh giúp bé làm quen tư duy lập trình từng bước: quan sát, sắp xếp các bước đi và sửa lỗi để hoàn thành nhiệm vụ.',
+        highlights: [
+          'Sắp xếp bước đi để dẫn nhân vật tới đích',
+          'Nhận gợi ý khi làm sai để bé tự sửa và thử lại',
+          'Tiến độ được lưu theo tài khoản gia đình khi bé đăng nhập',
+        ],
+        ctaLabel: 'Vào Học Lập Trình',
+        ctaAction: () => navigate(paths.scratch),
+        bgGradient: 'from-teal-700 via-emerald-600 to-cyan-700',
+        heroEmoji: '🧩',
+        floatingBadge1: 'Mê cung thuật toán',
+        floatingBadge2: 'Khối lệnh trực quan',
+      },
+    ],
+    [gradeRange, navigate, onExplore, onSelectCategory, totalGames, totalLevels],
+  );
+
+  useEffect(() => {
+    if (isPaused || isHovered || isFocused || prefersReducedMotion) return;
     const timer = setInterval(() => {
       setActiveSlide((prev) => (prev + 1) % slides.length);
-    }, 5500);
+    }, 7000);
     return () => clearInterval(timer);
-  }, [isHovered, slides.length]);
+  }, [isPaused, isHovered, isFocused, prefersReducedMotion, slides.length]);
 
-  const handlePrev = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handlePrev = () => {
     setActiveSlide((prev) => (prev - 1 + slides.length) % slides.length);
   };
 
-  const handleNext = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleNext = () => {
     setActiveSlide((prev) => (prev + 1) % slides.length);
   };
 
   const curSlide = slides[activeSlide];
 
   const categoryToVietnamese = (cat: string) => {
-    switch (cat) {
-      case 'math': return 'Toán Học Logic';
-      case 'iq': return 'Tư Duy IQ';
-      case 'scratch': return 'Lập Trình Robot';
-      case 'vietnamese': return 'Tiếng Việt';
-      default: return 'Trí Tuệ';
-    }
+    return CATEGORY_META[cat]?.label || 'Trò chơi trí tuệ';
   };
 
   return (
     <div className="flex flex-col gap-10">
       <SeoHead
-        title="IQ Kids Market — Chợ Game Trí Tuệ & Học Lập Trình Cho Trẻ Em"
-        description="Nền tảng học tập thông minh kết hợp trò chơi trí tuệ, phát triển tư duy logic, toán học và lập trình robot Scratch kéo thả trực quan cho học sinh mầm non và tiểu học."
+        title="IQ Kids — Học vui qua trò chơi trí tuệ & lập trình cho trẻ em"
+        description={
+          totalGames > 0
+            ? `IQ Kids có ${totalGames} trò chơi giáo dục với ${totalLevels} màn chơi tư duy, toán học, ngôn ngữ và lập trình miễn phí cho học sinh tiểu học. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.`
+            : 'IQ Kids mang đến trò chơi giáo dục tư duy, toán học, ngôn ngữ và lập trình trực quan cho học sinh tiểu học. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.'
+        }
         ogType="website"
       />
-      {/* Interactive EdTech 2026 Hero Slider Section */}
-      <div 
+
+      {/* Hero Slider Section */}
+      <section
+        aria-roledescription="carousel"
+        aria-label="Giới thiệu IQ Kids"
         className="relative group flex flex-col gap-3"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        onFocus={() => setIsFocused(true)}
+        onBlur={() => setIsFocused(false)}
       >
-        {/* Quick Curriculum Switcher Tabs */}
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1">
-          {slides.map((s, idx) => {
-            const isActive = idx === activeSlide;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setActiveSlide(idx)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                  isActive
-                    ? 'bg-slate-900 text-white shadow-sm ring-2 ring-indigo-500/50 scale-102'
-                    : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80 shadow-2xs'
-                }`}
-              >
-                <span>{s.tabIcon}</span>
-                <span>{s.tabLabel}</span>
-              </button>
-            );
-          })}
+        {/* Quick Curriculum Switcher Tabs + Pause control */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1">
+            {slides.map((s, idx) => {
+              const isActive = idx === activeSlide;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setActiveSlide(idx)}
+                  aria-pressed={isActive}
+                  className={`flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full text-xs font-bold transition-colors shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'bg-slate-900 text-white shadow-sm ring-2 ring-indigo-500/50'
+                      : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80 shadow-2xs'
+                  }`}
+                >
+                  <span>{s.tabIcon}</span>
+                  <span>{s.tabLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsPaused((p) => !p)}
+            aria-label={isPaused ? 'Tiếp tục tự động chuyển slide' : 'Tạm dừng tự động chuyển slide'}
+            title={isPaused ? 'Tiếp tục tự động chuyển slide' : 'Tạm dừng tự động chuyển slide'}
+            className="min-w-[44px] min-h-[44px] rounded-full bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+          >
+            {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+          </button>
         </div>
 
         {/* Slide Card */}
-        <div className={`bg-gradient-to-r ${curSlide.bgGradient} rounded-3xl p-5 sm:p-7 md:p-10 flex flex-col md:flex-row items-center gap-6 shadow-xl relative overflow-hidden text-white transition-all duration-500`}>
-          {/* Content Left */}
-          <div className="flex-1 text-center md:text-left z-10 w-full animate-in fade-in slide-in-from-bottom-2 duration-300">
-            {/* Badges */}
+        <div
+          role="group"
+          aria-roledescription="slide"
+          aria-label={`Slide ${activeSlide + 1} / ${slides.length}: ${curSlide.tabLabel}`}
+          className={`bg-gradient-to-r ${curSlide.bgGradient} rounded-3xl p-5 sm:p-7 md:p-10 flex flex-col md:flex-row items-center gap-6 shadow-xl relative overflow-hidden text-white`}
+        >
+          <div className="flex-1 text-center md:text-left z-10 w-full">
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-3">
               <span className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-md font-black text-[11px] sm:text-xs px-3.5 py-1 rounded-full tracking-wide shadow-xs border border-white/25">
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
@@ -245,66 +325,56 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </span>
             </div>
 
-            {/* Title */}
-            <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black tracking-tight leading-tight mb-3 uppercase">
+            <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black tracking-tight leading-tight mb-3">
               {curSlide.title}
             </h1>
 
-            {/* Description */}
             <p className="text-white/95 text-xs sm:text-sm max-w-xl mb-4 font-medium leading-relaxed">
               {curSlide.description}
             </p>
 
-            {/* Highlights List */}
-            <div className="space-y-1.5 mb-6 text-left max-w-lg mx-auto md:mx-0">
+            <ul className="space-y-1.5 mb-6 text-left max-w-lg mx-auto md:mx-0">
               {curSlide.highlights.map((point, pIdx) => (
-                <div key={pIdx} className="flex items-start gap-2 text-xs text-white/90">
+                <li key={pIdx} className="flex items-start gap-2 text-xs text-white/90">
                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
                   <span className="font-semibold leading-snug">{point}</span>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
 
-            {/* CTA & Controls Row */}
             <div className="flex flex-col sm:flex-row items-center gap-3 justify-center md:justify-start">
               <button
                 type="button"
                 onClick={curSlide.ctaAction}
-                className="w-full sm:w-auto px-8 py-3.5 min-h-[48px] bg-white text-slate-900 hover:bg-slate-50 font-black text-sm rounded-2xl shadow-lg hover:shadow-xl transition-all transform hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-8 py-3.5 min-h-[48px] bg-white text-slate-900 hover:bg-slate-50 font-black text-sm rounded-2xl shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
               >
                 <span>{curSlide.ctaLabel}</span>
                 <ArrowRight className="w-4 h-4 text-indigo-600" />
               </button>
-
-              <span className="text-[11px] font-bold text-white/70 hidden sm:inline">
-                Học như chơi · Trực quan 100%
+              <span className="text-[11px] font-bold text-white/80 hidden sm:inline">
+                Học miễn phí trong giai đoạn học thử
               </span>
             </div>
           </div>
 
-          {/* Right Visual 3D Graphics */}
-          <div className="w-48 sm:w-56 h-44 sm:h-52 md:h-60 shrink-0 relative flex items-center justify-center select-none animate-in zoom-in-95 duration-300">
-            <div className="text-7xl sm:text-8xl filter drop-shadow-2xl hover:scale-110 transition-transform cursor-pointer">
+          <div className="w-40 sm:w-56 h-36 sm:h-52 md:h-60 shrink-0 relative flex items-center justify-center select-none">
+            <div className="text-6xl sm:text-7xl md:text-8xl filter drop-shadow-2xl">
               {curSlide.heroEmoji}
             </div>
-
-            {/* Floating Badges */}
-            <div className="absolute top-2 right-1 sm:right-2 bg-white/20 backdrop-blur-md text-white rounded-full px-3 py-1.5 text-xs font-black shadow-lg border border-white/30 animate-bounce">
+            <div className="absolute top-2 right-1 sm:right-2 bg-white/20 backdrop-blur-md text-white rounded-full px-3 py-1.5 text-xs font-black shadow-lg border border-white/30 motion-safe:animate-bounce">
               {curSlide.floatingBadge2}
             </div>
-
-            <div className="absolute bottom-2 left-1 sm:left-2 bg-white/20 backdrop-blur-md text-white rounded-xl px-3 py-1 text-xs font-extrabold border border-white/20 transform -rotate-6 shadow-md">
+            <div className="absolute bottom-2 left-1 sm:left-2 bg-white/20 backdrop-blur-md text-white rounded-xl px-3 py-1 text-xs font-extrabold border border-white/20 transform -rotate-3 shadow-md">
               {curSlide.floatingBadge1}
             </div>
           </div>
 
-          {/* Navigation Arrows */}
           <button
             type="button"
             onClick={handlePrev}
             title="Slide trước"
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/20 hover:bg-black/40 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-all opacity-80 hover:opacity-100 cursor-pointer shadow-md"
-            aria-label="Previous Slide"
+            className="absolute left-2 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-full bg-black/25 hover:bg-black/45 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-colors cursor-pointer shadow-md"
+            aria-label="Slide trước"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -313,186 +383,204 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             type="button"
             onClick={handleNext}
             title="Slide kế tiếp"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/20 hover:bg-black/40 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-all opacity-80 hover:opacity-100 cursor-pointer shadow-md"
-            aria-label="Next Slide"
+            className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-full bg-black/25 hover:bg-black/45 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-colors cursor-pointer shadow-md"
+            aria-label="Slide kế tiếp"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
 
-          {/* Bottom Indicators & Slide Index */}
-          <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
+          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 flex items-center z-20">
             {slides.map((_, dotIdx) => (
               <button
                 key={dotIdx}
                 type="button"
                 onClick={() => setActiveSlide(dotIdx)}
                 title={`Chuyển đến slide ${dotIdx + 1}`}
-                className={`transition-all rounded-full cursor-pointer ${
-                  dotIdx === activeSlide
-                    ? 'w-7 h-2 bg-white shadow-xs'
-                    : 'w-2 h-2 bg-white/40 hover:bg-white/70'
-                }`}
-                aria-label={`Go to slide ${dotIdx + 1}`}
-              />
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
+                aria-label={`Chuyển đến slide ${dotIdx + 1}`}
+                aria-current={dotIdx === activeSlide ? 'true' : undefined}
+              >
+                <span
+                  className={`block transition-all rounded-full ${
+                    dotIdx === activeSlide
+                      ? 'w-6 h-2 bg-white shadow-xs'
+                      : 'w-2 h-2 bg-white/50 hover:bg-white/80'
+                  }`}
+                />
+              </button>
             ))}
           </div>
 
-          {/* Slide counter indicator */}
-          <div className="absolute bottom-2.5 right-4 hidden md:block text-[10px] font-mono font-bold tracking-widest text-white/60">
-            0{activeSlide + 1} / 0{slides.length}
+          <div className="absolute bottom-2.5 right-4 hidden md:block text-[10px] font-mono font-bold tracking-widest text-white/70">
+            {String(activeSlide + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Categories Grid */}
       <div>
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg md:text-xl text-slate-800 font-black flex items-center gap-2">
-            <span>🏛️</span>
-            <span>DANH MỤC TRÒ CHƠI NỔI BẬT</span>
-          </h3>
+          <h2 className="text-lg md:text-xl text-slate-800 font-black flex items-center gap-2">
+            <span aria-hidden="true">🏛️</span>
+            <span>DANH MỤC HỌC TẬP</span>
+          </h2>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {categories.map((cat) => (
-            <div
-              key={cat.code}
-              onClick={() => onSelectCategory(cat.code)}
-              className="bg-white hover:bg-slate-50 rounded-2xl p-4.5 border border-slate-200/80 hover:border-indigo-300 shadow-xs hover:shadow-md cursor-pointer transition-all flex flex-col items-center text-center group"
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+          {categoryCards.map((cat) => (
+            <button
+              type="button"
+              key={cat.key}
+              onClick={cat.onClick}
+              className="bg-white hover:bg-slate-50 rounded-2xl p-4 border border-slate-200/80 hover:border-indigo-300 shadow-xs hover:shadow-md cursor-pointer transition-all flex flex-col items-center text-center group min-h-[44px]"
             >
-              <div className={`w-12 h-12 rounded-xl bg-gradient-to-tr ${cat.color} text-white flex items-center justify-center mb-3 shadow-xs group-hover:scale-110 transition-transform`}>
+              <div className={`w-12 h-12 rounded-xl bg-gradient-to-tr ${cat.color} text-white flex items-center justify-center mb-3 shadow-xs group-hover:scale-105 transition-transform`}>
                 {cat.icon}
               </div>
               <span className="text-xs text-slate-700 font-extrabold block group-hover:text-indigo-600 transition-colors uppercase tracking-wide leading-tight">
                 {cat.label}
               </span>
-              <span className="text-[10px] font-mono text-slate-400 font-bold block mt-1">
+              <span className="text-[10px] font-mono text-slate-500 font-bold block mt-1">
                 {cat.count}
               </span>
-            </div>
+            </button>
           ))}
         </div>
       </div>
 
       {/* Featured Games & Quick Leaderboard */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Top Games (8 Cols) */}
         <div className="lg:col-span-8">
-          <div className="flex justify-between items-center mb-4">
-            <h3 className="text-lg md:text-xl text-slate-800 font-black flex items-center gap-2">
-              <span>⭐</span>
-              <span>THƯ VIỆN GAME KIỂU MẪU</span>
-            </h3>
+          <div className="flex justify-between items-center mb-4 gap-2">
+            <h2 className="text-lg md:text-xl text-slate-800 font-black flex items-center gap-2">
+              <span aria-hidden="true">⭐</span>
+              <span>TRÒ CHƠI NỔI BẬT</span>
+            </h2>
             <button
+              type="button"
               onClick={onExplore}
-              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-1 cursor-pointer min-h-[44px] px-1"
             >
               <span>Xem tất cả ({games.length})</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {games.slice(0, 4).map((game) => {
-              const isBought = user?.role === 'admin' || purchases.includes(game.id);
+          {games.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-xs text-slate-500 font-medium">
+              Trò chơi mới đang được cập nhật. Bé hãy ghé lại sớm nhé!
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {games.slice(0, 4).map((game) => {
+                const levels = levelCountOf(game);
+                const gradeLabel =
+                  game.grade_from === game.grade_to
+                    ? `Lớp ${game.grade_from}`
+                    : `Lớp ${game.grade_from}-${game.grade_to}`;
 
-              return (
-                <div
-                  key={game.id}
-                  onClick={() => onSelectGame(game)}
-                  className="bg-white rounded-2xl border border-slate-200/80 hover:border-indigo-300 p-4 shadow-xs hover:shadow-md cursor-pointer transform hover:-translate-y-0.5 transition-all flex gap-4 text-left"
-                >
-                  <div className="w-16 h-16 shrink-0 rounded-xl bg-gradient-to-tr from-slate-50 to-indigo-50/30 flex items-center justify-center text-3xl border border-slate-100 shadow-2xs">
-                    {game.thumbnail || '🎮'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-pink-600 block mb-0.5">
-                      {categoryToVietnamese(game.category)}
-                    </span>
-                    <h4 className="text-sm text-slate-800 font-black truncate">{game.title}</h4>
-                    <p className="text-xs text-slate-500 line-clamp-2 mt-1 mb-2 leading-relaxed">
-                      {game.description}
-                    </p>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono text-[10px] font-bold text-slate-400">
-                        🔥 Lớp {game.grade_from}-{game.grade_to}
-                      </span>
-                      <span className="font-bold">
-                        {isBought ? (
-                          <span className="text-indigo-600 text-[10px] bg-indigo-50 px-2 py-0.5 rounded-md font-bold border border-indigo-100">
-                            ĐÃ MỞ KHÓA
-                          </span>
-                        ) : (
-                          <span className="text-emerald-600 text-[10px] font-extrabold">
-                            5 màn free
-                            {game.price > 0 ? ` · ${game.price.toLocaleString('vi-VN')} Sao IQ` : ''}
-                          </span>
-                        )}
-                      </span>
+                return (
+                  <button
+                    type="button"
+                    key={game.id}
+                    onClick={() => onSelectGame(game)}
+                    className="bg-white rounded-2xl border border-slate-200/80 hover:border-indigo-300 p-4 shadow-xs hover:shadow-md cursor-pointer transition-all flex gap-4 text-left w-full"
+                  >
+                    <div className="w-16 h-16 shrink-0 rounded-xl bg-gradient-to-tr from-slate-50 to-indigo-50/30 flex items-center justify-center text-3xl border border-slate-100 shadow-2xs">
+                      {game.thumbnail || '🎮'}
                     </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-pink-600 block mb-0.5">
+                        {categoryToVietnamese(game.category)}
+                      </span>
+                      <h3 className="text-sm text-slate-800 font-black truncate">{game.title}</h3>
+                      <p className="text-xs text-slate-500 line-clamp-2 mt-1 mb-2 leading-relaxed">
+                        {game.description}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-mono text-[10px] font-bold text-slate-500">
+                          {gradeLabel} · {levels} màn
+                        </span>
+                        <span
+                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
+                            paymentsEnabled && game.price > 0
+                              ? 'text-amber-700 bg-amber-50 border-amber-200'
+                              : 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                          }`}
+                        >
+                          {paymentsEnabled && game.price > 0
+                            ? `${game.price.toLocaleString('vi-VN')} Sao IQ`
+                            : 'Miễn phí'}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Quick Leaderboard Preview (4 Cols) */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-4.5 shadow-xs text-left">
-          <div className="flex justify-between items-center pb-2 border-b border-slate-100 mb-3.5">
-            <h4 className="text-sm text-slate-800 font-extrabold flex items-center gap-1.5">
+        {/* Quick Leaderboard Preview */}
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs text-left">
+          <div className="flex justify-between items-center pb-2 border-b border-slate-100 mb-3">
+            <h2 className="text-sm text-slate-800 font-extrabold flex items-center gap-1.5">
               <Trophy className="w-4 h-4 text-amber-500" />
-              <span>BẢNG VÀNG TUẦN NÀY</span>
-            </h4>
+              <span>BẢNG VÀNG</span>
+            </h2>
             <button
+              type="button"
               onClick={onViewLeaderboard}
-              className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+              className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer min-h-[44px] px-1"
             >
               Xem tất cả
             </button>
           </div>
 
-          <div className="flex flex-col gap-2.5">
-            {leaderboard.slice(0, 5).map((item, idx) => (
-              <div
-                key={item.id || idx}
-                className="flex items-center justify-between p-2 hover:bg-slate-50 rounded-xl transition-colors"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-6 h-6 font-mono text-xs font-black rounded-full flex items-center justify-center ${
-                      idx === 0
-                        ? 'bg-amber-400 text-slate-900 shadow-2xs'
-                        : idx === 1
-                        ? 'bg-slate-300 text-slate-800'
-                        : idx === 2
-                        ? 'bg-amber-600 text-white'
-                        : 'text-slate-400 bg-slate-100'
-                    }`}
-                  >
-                    {idx + 1}
-                  </span>
-                  <div className="truncate">
-                    <span className="text-xs text-slate-800 font-bold block truncate">
-                      {item.name || item.username}
+          {leaderboard.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              {leaderboard.slice(0, 5).map((item, idx) => (
+                <div
+                  key={item.userId || item.id || idx}
+                  className="flex items-center justify-between p-2 hover:bg-slate-50 rounded-xl transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-6 h-6 font-mono text-xs font-black rounded-full flex items-center justify-center shrink-0 ${
+                        idx === 0
+                          ? 'bg-amber-400 text-slate-900 shadow-2xs'
+                          : idx === 1
+                          ? 'bg-slate-300 text-slate-800'
+                          : idx === 2
+                          ? 'bg-amber-600 text-white'
+                          : 'text-slate-500 bg-slate-100'
+                      }`}
+                    >
+                      {idx + 1}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono block">
-                      Cấp {item.level || 1} • {item.streak || 0} ngày 🔥
-                    </span>
+                    <div className="truncate">
+                      <span className="text-xs text-slate-800 font-bold block truncate">
+                        {item.name || item.username}
+                      </span>
+                      <span className="text-[10px] text-slate-500 font-mono block">
+                        Cấp {item.level || 1} · {item.streak || 0} ngày liên tiếp
+                      </span>
+                    </div>
                   </div>
+                  <span className="font-mono text-xs font-black text-rose-500 shrink-0">
+                    {(item.score || 0).toLocaleString('vi-VN')} XP
+                  </span>
                 </div>
-                <span className="font-mono text-xs font-black text-rose-500">
-                  {item.xp || 0} XP
-                </span>
-              </div>
-            ))}
-
-            {leaderboard.length === 0 && (
-              <div className="text-center py-8 text-slate-400 text-xs font-medium">
-                Chưa có dữ liệu bảng vàng!
-              </div>
-            )}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-6 px-2 text-slate-500 text-xs font-medium leading-relaxed">
+              Chưa có bạn nhỏ nào bật hiển thị. Phụ huynh có thể bật bảng vàng bằng biệt danh trong Hồ sơ cho bé.
+            </div>
+          )}
+          <p className="mt-3 pt-3 border-t border-slate-100 text-[10px] text-slate-500 leading-relaxed">
+            Bảng vàng chỉ hiển thị biệt danh khi phụ huynh đồng ý. Phụ huynh có thể tắt hiển thị bất cứ lúc nào.
+          </p>
         </div>
       </div>
 

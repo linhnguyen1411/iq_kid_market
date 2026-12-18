@@ -3,7 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { useLocation } from 'react-router-dom';
 
 export interface SeoHeadProps {
-  /** Tiêu đề trang (sẽ được tự động nối đuôi '| IQ Kids Market' nếu chưa có) */
+  /** Tiêu đề trang (sẽ được tự động nối đuôi '| IQ Kids' nếu chưa có) */
   title?: string;
   /** Thẻ mô tả description cho Google và mạng xã hội */
   description?: string;
@@ -18,9 +18,9 @@ export interface SeoHeadProps {
 }
 
 const SITE_ORIGIN = 'https://iqkids.houseandlife.vn';
-const DEFAULT_TITLE = 'IQ Kids Market — Chợ Game Trí Tuệ & Học Lập Trình Cho Trẻ Em';
+const DEFAULT_TITLE = 'IQ Kids — Học vui qua trò chơi trí tuệ & lập trình cho trẻ em';
 const DEFAULT_DESCRIPTION =
-  'Nền tảng học tập thông minh kết hợp trò chơi trí tuệ, phát triển tư duy logic, toán học và lập trình kéo thả Scratch trực quan cho trẻ em Việt Nam.';
+  'IQ Kids mang đến trò chơi tư duy, toán học, tiếng Việt và bài học lập trình trực quan cho học sinh tiểu học. Giai đoạn học miễn phí, phụ huynh quản lý hồ sơ và tiến độ của bé.';
 const DEFAULT_IMAGE = `${SITE_ORIGIN}/favicon.svg`;
 
 export const SeoHead: React.FC<SeoHeadProps> = ({
@@ -36,10 +36,13 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
   const formattedTitle = title
     ? title.includes('IQ Kids')
       ? title
-      : `${title} | IQ Kids Market`
+      : `${title} | IQ Kids`
     : DEFAULT_TITLE;
 
-  const canonicalUrl = canonical || `${SITE_ORIGIN}${location.pathname}`;
+  const canonicalPath = canonical || location.pathname;
+  const canonicalUrl = canonicalPath.startsWith('http')
+    ? canonicalPath
+    : `${SITE_ORIGIN}${canonicalPath === '/' ? '/' : canonicalPath.replace(/\/+$/, '')}`;
   const fullImageUrl = ogImage.startsWith('http')
     ? ogImage
     : `${SITE_ORIGIN}${ogImage.startsWith('/') ? '' : '/'}${ogImage}`;
@@ -48,21 +51,19 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
 
   return (
     <Helmet>
-      {/* 1. Thẻ tiêu đề & mô tả chuẩn SEO */}
       <title>{formattedTitle}</title>
       <meta name="description" content={description} />
       <meta name="robots" content={robotsDirective} />
       <link rel="canonical" href={canonicalUrl} />
 
-      {/* 2. Open Graph Tags (Facebook, Zalo, LinkedIn) */}
-      <meta property="og:site_name" content="IQ Kids Market" />
+      <meta property="og:site_name" content="IQ Kids" />
+      <meta property="og:locale" content="vi_VN" />
       <meta property="og:title" content={formattedTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:type" content={ogType} />
       <meta property="og:url" content={canonicalUrl} />
       <meta property="og:image" content={fullImageUrl} />
 
-      {/* 3. Twitter Card Tags */}
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={formattedTitle} />
       <meta name="twitter:description" content={description} />

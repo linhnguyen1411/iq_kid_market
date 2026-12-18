@@ -13,11 +13,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import Base, engine, SessionLocal
-from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints, classrooms, join, live, satellite
+from .routers import session, games, wallet, attempts, admin, misc, auth, scratch, quests, projects, questions, blueprints, classrooms, join, live, satellite, parent
 from . import seed as seed_module
 from .migrate_currency import run_currency_migration
 
-app = FastAPI(title="IQ Kids Market API", version="1.0.0")
+app = FastAPI(title="IQ Kids API", version="1.0.0")
 
 # CORS: cho phép frontend Vite (dev) gọi thẳng /api/* khi không dùng proxy
 origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:5173").split(",")
@@ -30,6 +30,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(parent.router)
 app.include_router(session.router)
 app.include_router(games.router)
 app.include_router(wallet.router)
@@ -56,6 +57,23 @@ def ensure_scratch_columns(target_engine):
         insp = inspect(target_engine)
         tables = insp.get_table_names()
         with target_engine.connect() as conn:
+            if "users" in tables:
+                user_cols = [c["name"] for c in insp.get_columns("users")]
+                is_pg = target_engine.dialect.name == "postgresql"
+                bool_false = "FALSE" if is_pg else "0"
+                user_additions = [
+                    ("email", "VARCHAR(200)"),
+                    ("phone", "VARCHAR(30)"),
+                    ("parent_id", "VARCHAR(50)"),
+                    ("consent_accepted_at", "TIMESTAMP WITHOUT TIME ZONE" if is_pg else "DATETIME"),
+                    ("consent_version", "VARCHAR(30)"),
+                    ("leaderboard_opt_in", f"BOOLEAN DEFAULT {bool_false} NOT NULL"),
+                    ("leaderboard_nickname", "VARCHAR(50)"),
+                ]
+                for col_name, col_def in user_additions:
+                    if col_name not in user_cols:
+                        conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}"))
+                        conn.commit()
             if "scratch_courses" in tables:
                 course_cols = [c["name"] for c in insp.get_columns("scratch_courses")]
                 if "course_type" not in course_cols:
@@ -94,6 +112,20 @@ def ensure_scratch_columns(target_engine):
                     conn.commit()
                 except Exception as ex_idx:
                     pass
+            if "topup_intents" in tables:
+                topup_cols = [c["name"] for c in insp.get_columns("topup_intents")]
+                is_pg = target_engine.dialect.name == "postgresql"
+                ts_type = "TIMESTAMP WITHOUT TIME ZONE" if is_pg else "DATETIME"
+                topup_additions = [
+                    ("created_by", "VARCHAR(50)"),
+                    ("reviewed_by", "VARCHAR(50)"),
+                    ("reviewed_at", ts_type),
+                    ("review_note", "VARCHAR(255)"),
+                ]
+                for col_name, col_def in topup_additions:
+                    if col_name not in topup_cols:
+                        conn.execute(text(f"ALTER TABLE topup_intents ADD COLUMN {col_name} {col_def}"))
+                        conn.commit()
     except Exception as e:
         print(f"[db_compat] Notice: {e}")
 
@@ -111,4 +143,5 @@ def on_startup():
         seed_module.ensure_game_categories(db)
         seed_module.ensure_game_blueprints(db)
         seed_module.ensure_scratch_catalog(db)
+        seed_module.cleanup_demo_metrics(db)
         run_currency_migration(db)

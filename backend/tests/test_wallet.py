@@ -81,27 +81,28 @@ def test_prevent_duplicate_purchase(client, student_auth, db_session):
     assert res2.status_code == 400
 
 
-def test_create_and_confirm_topup(client, student_auth, admin_auth, db_session):
-    # Sinh mã nạp tiền VietQR 50.000 VND
+def test_create_and_confirm_topup(client, parent_auth, admin_auth, db_session):
+    child_id = parent_auth["child_id"]
+    # Phụ huynh tạo đơn nạp tiền VietQR 50.000 VND cho ví con
     res_intent = client.post("/api/wallet/create-topup-intent", json={
-        "userId": student_auth["user_id"],
+        "userId": child_id,
         "amount": 50000,
-    }, headers=student_auth["headers"])
+    }, headers=parent_auth["headers"])
     assert res_intent.status_code == 200
     tx_id = res_intent.json()["tx_id"]
     assert "vietqr.io" in res_intent.json()["qr_url"]
 
     # 1. Học sinh / User tự xác nhận nạp tiền -> Bị chặn 403 Forbidden (P0 Fix)
     res_student_confirm = client.post("/api/wallet/confirm-topup", json={
-        "userId": student_auth["user_id"],
+        "userId": child_id,
         "amount": 50000,
         "tx_id": tx_id,
-    }, headers=student_auth["headers"])
+    }, headers=parent_auth["headers"])
     assert res_student_confirm.status_code == 403
 
     # 2. Quản trị viên (Admin) xác nhận nạp tiền hợp lệ -> 200 OK
     res_admin_confirm = client.post("/api/wallet/confirm-topup", json={
-        "userId": student_auth["user_id"],
+        "userId": child_id,
         "amount": 50000,
         "tx_id": tx_id,
     }, headers=admin_auth["headers"])
@@ -110,7 +111,7 @@ def test_create_and_confirm_topup(client, student_auth, admin_auth, db_session):
 
     # 3. Xác nhận trùng lặp -> Chặn 400
     res_duplicate = client.post("/api/wallet/confirm-topup", json={
-        "userId": student_auth["user_id"],
+        "userId": child_id,
         "amount": 50000,
         "tx_id": tx_id,
     }, headers=admin_auth["headers"])
@@ -125,3 +126,9 @@ def test_creator_earnings_dashboard(client, teacher_auth):
     assert "availableBalance" in data
     assert "totalSalesCount" in data
 
+
+
+@pytest.fixture(autouse=True)
+def _enable_payments_for_legacy_tests(payments_enabled):
+    """Các test cũ kiểm tra hành vi khi monetization được bật (mặc định đang tắt)."""
+    yield

@@ -11,6 +11,7 @@ export default function SequenceEngine({ question, onComplete }: GameEngineProps
   const [isSeqFailed, setIsSeqFailed] = useState(false);
   const [solved, setSolved] = useState(false);
   const [showExplanation, setShowExplanation] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     const qData = question.data;
@@ -36,6 +37,7 @@ export default function SequenceEngine({ question, onComplete }: GameEngineProps
     setIsSeqFailed(false);
     setSolved(false);
     setShowExplanation(false);
+    setFeedback(null);
   }, [question]);
 
   const handleChoice = (val: string) => {
@@ -48,12 +50,15 @@ export default function SequenceEngine({ question, onComplete }: GameEngineProps
       if (val.trim() !== correctAnswer) {
         playSynthSound('incorrect');
         setIsSeqFailed(true);
+        setFeedback('Chưa đúng rồi! Con hãy xem cách giải gợi ý và thử lại nhé.');
+        setShowExplanation(true);
         setTimeout(() => setIsSeqFailed(false), 800);
         return;
       }
     }
 
     playSynthSound('correct');
+    setFeedback(null);
     setSolved(true);
     playSynthSound('victory');
     onComplete(question.points, { answer: val });
@@ -105,6 +110,15 @@ export default function SequenceEngine({ question, onComplete }: GameEngineProps
       </div>
 
       <h4 className="text-slate-500 font-display text-sm mb-4">CHỌN SỐ ĐÚNG CHO DẤU ?</h4>
+      {feedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full mb-4 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 text-left break-words"
+        >
+          {feedback}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 w-full">
         {seqOptions.map((choice) => {
           const isSelected = selectedSeqVal === choice;
@@ -145,7 +159,7 @@ export default function SequenceEngine({ question, onComplete }: GameEngineProps
           animate={{ opacity: 1, y: 0 }}
           className="bg-purple-50 border border-purple-100 text-purple-900 rounded-xl p-4 mt-4 text-xs md:text-sm text-left leading-relaxed w-full"
         >
-          💡 <strong>Cách giải: </strong> {question.data?.explanation || "Chưa có lời giải chi tiết."}
+          💡 <strong>Cách giải: </strong> {question.data?.explanation || question.data?.hint || 'Con hãy quan sát quy luật của dãy số để tìm số còn thiếu.'}
         </motion.div>
       )}
     </div>

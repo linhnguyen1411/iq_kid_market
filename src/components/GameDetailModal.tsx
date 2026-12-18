@@ -6,7 +6,8 @@ import {
 import { Game } from '../types';
 import { api } from '../services/api';
 import { playSynthSound } from './game-engines/soundUtils';
-import { FREE_LEVEL_COUNT, canAccessLevel, paidLevelCount } from '../lib/gameAccess';
+import { FREE_LEVEL_COUNT, LEVEL_XP_REWARD, canAccessLevel, paidLevelCount } from '../lib/gameAccess';
+import { useAuth } from '../context/AuthContext';
 
 interface GameDetailModalProps {
   game: Game;
@@ -23,22 +24,26 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   onPlayGame,
   onInitiatePurchase,
 }) => {
+  const { paymentsEnabled, features } = useAuth();
   const [activeGame, setActiveGame] = useState<Game>(game);
 
   useEffect(() => {
     setActiveGame(game);
-    if (!game.levels || game.levels.length === 0) {
-      api.games.getGameById(game.id)
-        .then((g) => {
-          if (g?.levels?.length) setActiveGame(g);
-        })
-        .catch(() => {});
-    }
+    api.games.getGameById(game.id)
+      .then((g) => {
+        if (g && ((g.levels && g.levels.length > 0) || g.level_count)) {
+          setActiveGame((prev) => ({ ...prev, ...g }));
+        }
+      })
+      .catch(() => {});
   }, [game]);
 
-  const totalLevels = activeGame.levels?.length || 0;
-  const paidCount = paidLevelCount(totalLevels || FREE_LEVEL_COUNT + 15);
-  const needsUnlock = !isPurchased && activeGame.price > 0 && paidCount > 0;
+  const levels = activeGame.levels || [];
+  const totalLevels = activeGame.level_count ?? (levels.length || 0);
+  const paidCount = paidLevelCount(totalLevels, features);
+  const needsUnlock = paymentsEnabled && !isPurchased && activeGame.price > 0 && paidCount > 0;
+  const hasRating = typeof activeGame.rating_avg === 'number' && activeGame.rating_avg > 0;
+  const playsCount = activeGame.plays_count || 0;
 
   const categoryName = (cat: string) => {
     switch (cat) {
@@ -51,11 +56,18 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chi tiết trò chơi ${activeGame.title}`}
+      className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
+    >
       <div className="bg-white rounded-3xl max-w-xl w-full p-6 md:p-8 shadow-2xl border border-slate-100 relative text-left my-8 overflow-hidden">
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors z-10"
+          aria-label="Đóng"
+          className="absolute top-3 right-3 min-h-[44px] min-w-[44px] p-2 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors z-10 flex items-center justify-center"
         >
           <X className="w-5 h-5" />
         </button>
@@ -65,7 +77,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             {game.thumbnail || '🎮'}
           </div>
 
-          <div className="flex-1 pr-6">
+          <div className="flex-1 pr-8 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-pink-600 bg-pink-50 px-2.5 py-0.5 rounded-full border border-pink-100">
                 {categoryName(game.category)}
@@ -74,7 +86,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                 Khối Lớp {game.grade_from}-{game.grade_to}
               </span>
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
-                {FREE_LEVEL_COUNT} màn free
+                {paymentsEnabled ? `${FREE_LEVEL_COUNT} màn free` : 'Miễn phí toàn bộ'}
               </span>
             </div>
 
@@ -83,7 +95,8 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             </h3>
 
             <p className="text-xs text-slate-400 font-mono">
-              Tác giả: <strong className="text-slate-600">{game.creator_name || 'IQ Kids Studio'}</strong> • {game.plays_count || 0} lượt hoàn thành
+              Tác giả: <strong className="text-slate-600">{game.creator_name || 'IQ Kids'}</strong>
+              {playsCount > 0 && <> • {playsCount} lượt chơi</>}
             </p>
           </div>
         </div>
@@ -93,22 +106,34 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Số Màn Chơi</span>
             <span className="text-sm font-black text-slate-800 flex items-center justify-center gap-1">
               <Trophy className="w-3.5 h-3.5 text-amber-500" />
-              <span>{totalLevels || 1} Màn</span>
+              <span>{totalLevels > 0 ? `${totalLevels} Màn` : 'Đang cập nhật'}</span>
             </span>
           </div>
 
           <div>
-            <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Đánh Giá</span>
-            <span className="text-sm font-black text-amber-500 flex items-center justify-center gap-1">
-              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-              <span>{game.rating_avg ? game.rating_avg.toFixed(1) : '5.0'} / 5.0</span>
+            <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">
+              {hasRating ? 'Đánh Giá' : 'Điểm Mỗi Màn'}
             </span>
+            {hasRating ? (
+              <span className="text-sm font-black text-amber-500 flex items-center justify-center gap-1">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                <span>{activeGame.rating_avg!.toFixed(1)} / 5.0</span>
+              </span>
+            ) : (
+              <span className="text-sm font-black text-indigo-600">+{LEVEL_XP_REWARD} XP</span>
+            )}
           </div>
 
           <div>
-            <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Mở khóa</span>
+            <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">Học Phí</span>
             <span className={`text-sm font-black ${needsUnlock ? 'text-pink-600 font-mono' : 'text-emerald-600'}`}>
-              {isPurchased ? 'Đã mở' : needsUnlock ? `${game.price.toLocaleString('vi-VN')} Sao IQ` : 'Miễn phí'}
+              {!paymentsEnabled
+                ? 'Miễn phí'
+                : isPurchased
+                ? 'Đã mở'
+                : needsUnlock
+                ? `${game.price.toLocaleString('vi-VN')} Sao IQ`
+                : 'Miễn phí'}
             </span>
           </div>
         </div>
@@ -128,17 +153,19 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
               <span>
-                LỘ TRÌNH ({totalLevels || 1} MÀN · {FREE_LEVEL_COUNT} FREE + {Math.max(0, (totalLevels || 0) - FREE_LEVEL_COUNT)} LOCK)
+                {paymentsEnabled
+                  ? `LỘ TRÌNH (${totalLevels || 1} MÀN · ${FREE_LEVEL_COUNT} FREE + ${Math.max(0, (totalLevels || 0) - FREE_LEVEL_COUNT)} LOCK)`
+                  : `LỘ TRÌNH (${totalLevels || 1} MÀN · MIỄN PHÍ)`}
               </span>
             </h4>
 
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-              {(activeGame.levels && activeGame.levels.length > 0
-                ? activeGame.levels
-                : [{ level_num: 1, title: 'Màn 1: Khởi động trí tuệ', xp_reward: 80, coin_reward: 20 }]
+              {(levels.length > 0
+                ? levels
+                : [{ level_num: 1, title: 'Màn 1: Khởi động trí tuệ', xp_reward: LEVEL_XP_REWARD, coin_reward: 0 }]
               ).map((lvl, idx) => {
                 const levelNum = lvl.level_num || idx + 1;
-                const unlocked = canAccessLevel(levelNum, isPurchased);
+                const unlocked = canAccessLevel(levelNum, isPurchased, { features });
                 return (
                   <div
                     key={idx}
@@ -147,12 +174,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                         onClose();
                         playSynthSound('click');
                         onPlayGame(activeGame, levelNum);
-                      } else {
+                      } else if (paymentsEnabled) {
                         playSynthSound('click');
                         onInitiatePurchase(activeGame);
                       }
                     }}
-                    className={`p-3 rounded-xl border flex items-center justify-between transition-all cursor-pointer ${
+                    className={`p-3 rounded-xl border flex items-center justify-between gap-2 transition-all cursor-pointer ${
                       unlocked
                         ? 'bg-slate-50 hover:bg-indigo-50/80 border-slate-100 hover:border-indigo-200'
                         : 'bg-slate-100/70 border-slate-200 opacity-80 hover:opacity-100'
@@ -171,10 +198,10 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                       {unlocked ? (
                         <>
                           <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                            {levelNum <= FREE_LEVEL_COUNT ? 'Free' : 'Mở'}
+                            {!paymentsEnabled || levelNum <= FREE_LEVEL_COUNT ? 'Miễn phí' : 'Đã mở'}
                           </span>
-                          <span className="text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                            +{lvl.xp_reward || 80} XP
+                          <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                            +{LEVEL_XP_REWARD} XP
                           </span>
                         </>
                       ) : (
@@ -192,26 +219,32 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
 
         <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-stretch gap-3">
           <button
+            type="button"
             onClick={() => {
               onClose();
               playSynthSound('click');
               onPlayGame(activeGame, 1);
             }}
-            className="flex-1 py-3.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
+            className="flex-1 min-h-[48px] py-3.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
           >
             <Play className="w-4 h-4 fill-white" />
             <span>
-              {isPurchased ? 'CHƠI TẤT CẢ MÀN 🚀' : `CHƠI ${FREE_LEVEL_COUNT} MÀN FREE 🚀`}
+              {paymentsEnabled
+                ? isPurchased
+                  ? 'CHƠI TẤT CẢ MÀN 🚀'
+                  : `CHƠI ${FREE_LEVEL_COUNT} MÀN FREE 🚀`
+                : 'CHƠI NGAY 🚀'}
             </span>
           </button>
 
           {needsUnlock && (
             <button
+              type="button"
               onClick={() => {
                 playSynthSound('click');
                 onInitiatePurchase(activeGame);
               }}
-              className="flex-1 py-3.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
+              className="flex-1 min-h-[48px] py-3.5 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all active:scale-98"
             >
               <Unlock className="w-4 h-4 text-amber-200" />
               <span>MỞ {paidCount} MÀN · {game.price.toLocaleString('vi-VN')} XU</span>
@@ -219,6 +252,12 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
             </button>
           )}
         </div>
+
+        {!paymentsEnabled && (
+          <p className="mt-3 text-center text-[11px] text-slate-500 font-semibold">
+            Giai đoạn học miễn phí: mọi màn chơi đều mở, không cần nạp ví hay mua xu.
+          </p>
+        )}
       </div>
     </div>
   );

@@ -2,7 +2,8 @@ import React from 'react';
 import { Star, Play, Coins, CheckCircle2, Unlock } from 'lucide-react';
 import { Game } from '../types';
 import { playSynthSound } from './game-engines/soundUtils';
-import { FREE_LEVEL_COUNT, paidLevelCount } from '../lib/gameAccess';
+import { FREE_LEVEL_COUNT, LEVEL_XP_REWARD, paidLevelCount } from '../lib/gameAccess';
+import { useAuth } from '../context/AuthContext';
 
 interface GameCardProps {
   game: Game;
@@ -19,9 +20,12 @@ export const GameCard: React.FC<GameCardProps> = ({
   onPlayDirect,
   onBuyDirect,
 }) => {
-  const totalLevels = game.levels?.length || 0;
-  const paidCount = paidLevelCount(totalLevels || FREE_LEVEL_COUNT + 15);
-  const needsUnlock = !isPurchased && game.price > 0 && paidCount > 0;
+  const { paymentsEnabled } = useAuth();
+  const totalLevels = game.level_count ?? game.levels?.length ?? 0;
+  const paidCount = paidLevelCount(totalLevels, { paymentsEnabled });
+  const needsUnlock = paymentsEnabled && !isPurchased && game.price > 0 && paidCount > 0;
+  const hasRating = typeof game.rating_avg === 'number' && game.rating_avg > 0;
+  const playsCount = game.plays_count || 0;
 
   const getCategoryMeta = (cat: string) => {
     switch (cat) {
@@ -72,22 +76,39 @@ export const GameCard: React.FC<GameCardProps> = ({
       </div>
 
       <div className="pt-3 border-t border-slate-100 flex flex-col gap-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-xs text-amber-500 font-bold">
-            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-            <span>{game.rating_avg ? game.rating_avg.toFixed(1) : '5.0'}</span>
-            <span className="text-[10px] sm:text-[11px] text-slate-400 font-normal">({game.plays_count || 0} lượt)</span>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-semibold min-w-0">
+            {hasRating ? (
+              <>
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400 shrink-0" />
+                <span className="text-amber-600 font-bold">{game.rating_avg!.toFixed(1)}</span>
+              </>
+            ) : null}
+            {playsCount > 0 && (
+              <span className="truncate">({playsCount} lượt chơi)</span>
+            )}
+            {!hasRating && playsCount === 0 && (
+              <span className="truncate">
+                {totalLevels > 0 ? `${totalLevels} màn chơi` : 'Trò chơi mới'}
+              </span>
+            )}
           </div>
 
-          <div>
-            {isPurchased ? (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-200">
-                <CheckCircle2 className="w-3 h-3 text-indigo-600" />
-                <span>ĐÃ MỞ KHÓA</span>
-              </span>
+          <div className="shrink-0">
+            {paymentsEnabled ? (
+              isPurchased ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-200">
+                  <CheckCircle2 className="w-3 h-3 text-indigo-600" />
+                  <span>ĐÃ MỞ KHÓA</span>
+                </span>
+              ) : (
+                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                  {FREE_LEVEL_COUNT} màn free
+                </span>
+              )
             ) : (
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                {FREE_LEVEL_COUNT} màn free
+                Miễn phí
               </span>
             )}
           </div>
@@ -103,11 +124,7 @@ export const GameCard: React.FC<GameCardProps> = ({
           className="w-full py-2.5 min-h-[44px] bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-xl font-black text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-98"
         >
           <Play className="w-3.5 h-3.5 fill-white" />
-          <span>
-            {isPurchased
-              ? 'CHƠI NGAY (TẤT CẢ MÀN) 🚀'
-              : `CHƠI THỬ (${FREE_LEVEL_COUNT} MÀN FREE) 🚀`}
-          </span>
+          <span>{paymentsEnabled && !isPurchased ? `CHƠI THỬ (${FREE_LEVEL_COUNT} MÀN FREE) 🚀` : 'CHƠI NGAY 🚀'}</span>
         </button>
 
         {needsUnlock && (
@@ -126,6 +143,12 @@ export const GameCard: React.FC<GameCardProps> = ({
             </span>
             <Coins className="w-3.5 h-3.5 text-amber-300" />
           </button>
+        )}
+
+        {!paymentsEnabled && (
+          <p className="text-[10px] text-slate-500 text-center font-semibold">
+            +{LEVEL_XP_REWARD} XP mỗi màn hoàn thành
+          </p>
         )}
       </div>
     </div>

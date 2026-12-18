@@ -389,3 +389,9 @@ def test_18_cannot_create_topup_intent_for_treasury(client, student_auth, admin_
     assert res_admin.status_code == 400
     assert "Kho Bạc Nền Tảng" in res_admin.json()["detail"]
 
+
+
+@pytest.fixture(autouse=True)
+def _enable_payments_for_legacy_tests(payments_enabled):
+    """Các test cũ kiểm tra hành vi khi monetization được bật (mặc định đang tắt)."""
+    yield

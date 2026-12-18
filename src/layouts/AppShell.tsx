@@ -37,7 +37,7 @@ export function useAppData() {
 }
 
 export function AppShell() {
-  const { isAuthModalOpen, authModalMode, closeAuthModal, login, user } = useAuth();
+  const { isAuthModalOpen, authModalMode, closeAuthModal, login, user, paymentsEnabled } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
@@ -111,8 +111,8 @@ export function AppShell() {
   );
 
   const goWallet = useCallback(() => {
-    if (user?.role === 'student') navigate(paths.wallet);
-  }, [navigate, user?.role]);
+    if (paymentsEnabled && (user?.role === 'student' || user?.role === 'parent')) navigate(paths.wallet);
+  }, [navigate, paymentsEnabled, user?.role]);
 
   const value = useMemo(
     () => ({
@@ -179,7 +179,7 @@ export function AppShell() {
           />
         )}
 
-        {unlockGame && (
+        {paymentsEnabled && unlockGame && (
           <PurchaseModal
             game={unlockGame}
             onClose={() => setUnlockGame(null)}

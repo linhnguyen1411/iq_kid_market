@@ -1,7 +1,7 @@
 import pytest
 from app import models
 
-def test_scratch_course_purchase_and_admin_bypass(client, student_auth, teacher_auth, admin_auth, db_session):
+def test_scratch_course_purchase_and_admin_bypass(client, student_auth, teacher_auth, admin_auth, db_session, payments_enabled):
     """
     Kiểm tra:
     1. Học sinh: Lesson 1 mở (trial), Lesson 2 bị khóa (need_purchase).

@@ -11,7 +11,7 @@ import { useSound } from '../context/SoundContext';
 import { paths } from '../routes/paths';
 
 export const Header: React.FC = () => {
-  const { user, wallet, authToken, logout, openAuthModal } = useAuth();
+  const { user, wallet, authToken, logout, openAuthModal, paymentsEnabled, isActiveChild, activeChildName, exitChild } = useAuth();
   const { isSoundEnabled, toggleSound } = useSound();
   const navigate = useNavigate();
   const location = useLocation();
@@ -21,6 +21,7 @@ export const Header: React.FC = () => {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const isLoggedIn = Boolean(authToken && user);
   const isStudent = user?.role === 'student';
+  const isParent = user?.role === 'parent';
   const isAdmin = user?.role === 'admin';
 
   useEffect(() => {
@@ -34,9 +35,11 @@ export const Header: React.FC = () => {
   }, []);
 
   const roleLabel =
+    isActiveChild ? 'Hồ sơ bé' :
+    user?.role === 'parent' ? 'Phụ huynh' :
     user?.role === 'student' ? 'Học sinh' :
     user?.role === 'teacher' ? 'Giáo viên' :
-    user?.role === 'creator' ? 'Creator' :
+    user?.role === 'creator' ? 'Giáo viên sáng tạo' :
     user?.role === 'admin' ? 'Quản trị' :
     'Thành viên';
 
@@ -52,12 +55,9 @@ export const Header: React.FC = () => {
               <span className="font-extrabold text-base sm:text-xl bg-gradient-to-r from-indigo-700 via-purple-700 to-pink-600 bg-clip-text text-transparent tracking-tight">
                 IQ Kids
               </span>
-              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 uppercase tracking-wider border border-amber-200">
-                AI 2.0
-              </span>
             </div>
             <p className="text-[10px] sm:text-xs text-slate-500 font-medium hidden sm:block">
-              Sàn Đổi Game Trí Tuệ & Lập Trình Nhí
+              Học vui qua trò chơi trí tuệ & lập trình
             </p>
           </div>
         </Link>
@@ -87,18 +87,31 @@ export const Header: React.FC = () => {
                 </>
               )}
 
-              {isStudent && (
+              {(isStudent || (isParent && !isActiveChild)) && paymentsEnabled && (
                 <Link
                   to={paths.wallet}
-                  title="Ví Sao IQ của bạn - Bấm để nạp thêm"
+                  title={isParent ? 'Ví Sao IQ gia đình' : 'Ví Sao IQ của bạn'}
                   className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-extrabold shadow-xs hover:bg-amber-100 transition-colors cursor-pointer"
                 >
-                  <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 animate-bounce" />
+                  <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600" />
                   <span>{(wallet?.balance || 0).toLocaleString('vi-VN')}<span className="hidden xs:inline"> Sao IQ</span></span>
-                  <span className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-amber-500 text-white flex items-center justify-center text-[10px] sm:text-[11px] font-black">
-                    +
-                  </span>
                 </Link>
+              )}
+
+              {isActiveChild && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void exitChild();
+                    navigate(paths.profile);
+                  }}
+                  title="Quay lại tài khoản phụ huynh"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] sm:text-xs font-bold hover:bg-indigo-100 transition-colors cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Thoát hồ sơ bé</span>
+                  <span className="sm:hidden">Thoát</span>
+                </button>
               )}
             </>
           )}
@@ -156,8 +169,8 @@ export const Header: React.FC = () => {
               {isProfileDropdownOpen && (
                 <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                   <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/50">
-                    <p className="text-sm font-bold text-slate-800">{user!.name}</p>
-                    <p className="text-xs text-slate-500 font-mono">@{user!.username}</p>
+                    <p className="text-sm font-bold text-slate-800">{activeChildName || user!.name}</p>
+                    <p className="text-xs text-slate-500 font-mono">{isActiveChild ? `Hồ sơ bé · Phụ huynh: ${localStorage.getItem('iqkids_parent_name') || ''}` : `@${user!.username}`}</p>
                     {user?.is_guest && (
                       <Link
                         to={paths.profile}
@@ -176,7 +189,7 @@ export const Header: React.FC = () => {
                       className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
                     >
                       <UserIcon className="w-4 h-4 text-slate-400" />
-                      <span>Hồ sơ cá nhân & Đổi mật khẩu</span>
+                      <span>{user?.role === 'parent' ? 'Hồ sơ phụ huynh & Quản lý bé' : 'Hồ sơ cá nhân & Đổi mật khẩu'}</span>
                     </Link>
 
                     {user?.role === 'teacher' && (
@@ -212,14 +225,14 @@ export const Header: React.FC = () => {
                       </Link>
                     )}
 
-                    {isStudent && (
+                    {(isStudent || isParent) && paymentsEnabled && (
                       <Link
                         to={paths.wallet}
                         onClick={() => setIsProfileDropdownOpen(false)}
                         className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
                       >
                         <CreditCard className="w-4 h-4 text-slate-400" />
-                        <span>Ví Sao IQ & Lịch sử giao dịch</span>
+                        <span>{isParent ? 'Ví gia đình & Nạp Sao IQ' : 'Ví Sao IQ & Lịch sử giao dịch'}</span>
                       </Link>
                     )}
 

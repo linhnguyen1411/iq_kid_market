@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { User, Wallet, UserSession } from '../types';
+import { ChildProfile, SessionFeatures, User, Wallet, UserSession } from '../types';
 import { api } from '../services/api';
+import { isPaymentsEnabled } from '../lib/features';
+
+const PARENT_TOKEN_KEY = 'iqkids_parent_token';
+const PARENT_NAME_KEY = 'iqkids_parent_name';
+const ACTIVE_CHILD_KEY = 'iqkids_active_child';
 
 interface AuthContextType {
   authToken: string | null;
@@ -9,6 +14,11 @@ interface AuthContextType {
   user: User | null;
   wallet: Wallet | null;
   purchases: string[];
+  children: ChildProfile[];
+  features: SessionFeatures;
+  paymentsEnabled: boolean;
+  isActiveChild: boolean;
+  activeChildName: string | null;
   loadingSession: boolean;
   isAuthModalOpen: boolean;
   authModalMode: 'login' | 'register';
@@ -18,6 +28,8 @@ interface AuthContextType {
   register: (token: string, user: User) => Promise<void>;
   loginAsGuest: (displayName: string) => Promise<any>;
   completeAccount: (data: { username: string; password?: string; name: string }) => Promise<any>;
+  enterChild: (childId: string) => Promise<void>;
+  exitChild: () => Promise<void>;
   logout: () => void;
   refreshSession: () => Promise<void>;
   updateUserWallet: (newBalance: number) => void;
@@ -33,6 +45,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [loadingSession, setLoadingSession] = useState(!!localStorage.getItem('iqkids_auth_token'));
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [isActiveChild, setIsActiveChild] = useState(
+    () => Boolean(localStorage.getItem(PARENT_TOKEN_KEY) && localStorage.getItem(ACTIVE_CHILD_KEY)),
+  );
+  const [activeChildName, setActiveChildName] = useState<string | null>(
+    () => localStorage.getItem(ACTIVE_CHILD_KEY),
+  );
 
   const openAuthModal = useCallback((mode: 'login' | 'register' = 'login') => {
     setAuthModalMode(mode);
@@ -43,6 +61,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setIsAuthModalOpen(false);
   }, []);
 
+  const clearChildSwitch = useCallback(() => {
+    localStorage.removeItem(PARENT_TOKEN_KEY);
+    localStorage.removeItem(PARENT_NAME_KEY);
+    localStorage.removeItem(ACTIVE_CHILD_KEY);
+    setIsActiveChild(false);
+    setActiveChildName(null);
+  }, []);
+
   const clearAuth = useCallback(() => {
     setAuthToken(null);
     setSession(null);
@@ -50,7 +76,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     localStorage.removeItem('iqkids_current_user_id');
   }, []);
 
-  const fetchSession = useCallback(async () => {
+  const fetchSession = useCallback(async (showLoading = true) => {
     const token = localStorage.getItem('iqkids_auth_token');
     if (!token) {
       setSession(null);
@@ -58,22 +84,24 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return;
     }
 
-    setLoadingSession(true);
+    if (showLoading) setLoadingSession(true);
     try {
       const data = await api.auth.getMe();
       setSession({
         user: data.user,
         wallet: data.wallet,
         purchases: data.purchases || [],
+        children: data.children || [],
+        features: data.features,
       });
       if (data.user?.id) {
         localStorage.setItem('iqkids_current_user_id', data.user.id);
       }
     } catch (err) {
-      console.warn('Phiên JWT không hợp lệ, yêu cầu đăng nhập lại:', err);
+      console.warn('Phiên đăng nhập không hợp lệ, yêu cầu đăng nhập lại:', err);
       clearAuth();
     } finally {
-      setLoadingSession(false);
+      if (showLoading) setLoadingSession(false);
     }
   }, [clearAuth]);
 
@@ -84,13 +112,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     const handleUnauthorized = () => {
       clearAuth();
+      clearChildSwitch();
       openAuthModal('login');
     };
     window.addEventListener('iqkids_auth_unauthorized', handleUnauthorized);
     return () => window.removeEventListener('iqkids_auth_unauthorized', handleUnauthorized);
-  }, [clearAuth, openAuthModal]);
+  }, [clearAuth, clearChildSwitch, openAuthModal]);
 
   const login = async (token: string, loggedUser: User) => {
+    clearChildSwitch();
     localStorage.setItem('iqkids_auth_token', token);
     localStorage.setItem('iqkids_current_user_id', loggedUser.id);
     setAuthToken(token);
@@ -114,13 +144,50 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return res;
   };
 
+  const enterChild = async (childId: string) => {
+    const currentParentToken = localStorage.getItem('iqkids_auth_token');
+    const parentName = session?.user?.name || '';
+    const res = await api.parent.enterChild(childId);
+    if (currentParentToken) {
+      localStorage.setItem(PARENT_TOKEN_KEY, currentParentToken);
+      localStorage.setItem(PARENT_NAME_KEY, parentName);
+    }
+    const childName = res.entered_child?.nickname || res.user?.name || 'Con';
+    localStorage.setItem(ACTIVE_CHILD_KEY, childName);
+    localStorage.setItem('iqkids_auth_token', res.access_token);
+    localStorage.setItem('iqkids_current_user_id', res.user.id);
+    setIsActiveChild(true);
+    setActiveChildName(childName);
+    setAuthToken(res.access_token);
+    setSession({
+      user: res.user,
+      wallet: res.wallet,
+      purchases: res.purchases || [],
+      children: [],
+      features: res.features,
+    });
+  };
+
+  const exitChild = async () => {
+    const parentToken = localStorage.getItem(PARENT_TOKEN_KEY);
+    if (!parentToken) {
+      clearChildSwitch();
+      return;
+    }
+    clearChildSwitch();
+    localStorage.setItem('iqkids_auth_token', parentToken);
+    setAuthToken(parentToken);
+    await fetchSession();
+  };
+
   const logout = () => {
     clearAuth();
+    clearChildSwitch();
     setLoadingSession(false);
   };
 
   const refreshSession = async () => {
-    await fetchSession();
+    await fetchSession(false);
   };
 
   const updateUserWallet = (newBalance: number) => {
@@ -170,6 +237,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const user = session?.user || null;
   const wallet = session?.wallet || null;
   const purchases = session?.purchases || [];
+  const childProfiles = session?.children || [];
+  const features: SessionFeatures = session?.features || {};
+  const paymentsEnabled = isPaymentsEnabled(features);
   const currentUserId = user?.id || '';
 
   return (
@@ -181,6 +251,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         user,
         wallet,
         purchases,
+        children: childProfiles,
+        features,
+        paymentsEnabled,
+        isActiveChild,
+        activeChildName,
         loadingSession,
         isAuthModalOpen,
         authModalMode,
@@ -190,6 +265,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         register,
         loginAsGuest,
         completeAccount,
+        enterChild,
+        exitChild,
         logout,
         refreshSession,
         updateUserWallet,

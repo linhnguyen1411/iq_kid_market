@@ -18,6 +18,9 @@ export const paths = {
   join: '/join',
   joinClass: (code: string) => `/join/class/${encodeURIComponent(code)}`,
   joinActivity: (code: string) => `/join/activity/${encodeURIComponent(code)}`,
+  terms: '/dieu-khoan',
+  privacy: '/quyen-rieng-tu',
+  refund: '/chinh-sach-hoan-tien',
   admin: {
     root: '/admin',
     users: '/admin/nguoi-dung',
@@ -25,30 +28,34 @@ export const paths = {
     builder: '/admin/thiet-ke-man',
     scratch: '/admin/scratch',
     categories: '/admin/the-loai',
+    topups: '/admin/nap-vi',
   },
 } as const;
 
-
 export const pageTitles: Record<string, string> = {
-  [paths.home]: 'Khám phá — IQ Kids Market',
-  [paths.marketplace]: 'Chợ Game Trí Tuệ — IQ Kids Market',
-  [paths.scratch]: 'Lập trình & Thuật toán — IQ Kids Market',
-  [paths.leaderboard]: 'Bảng Vàng — IQ Kids Market',
-  [paths.wallet]: 'Ví Xu — IQ Kids Market',
-  [paths.profile]: 'Hồ sơ — IQ Kids Market',
-  [paths.studio]: 'Studio Sáng Tạo — IQ Kids Market',
-  [paths.teacher]: 'Quản lý Lớp học & Giao bài — IQ Kids Market',
-  [paths.studentClasses]: 'Lớp học của em — IQ Kids Market',
-  [paths.join]: 'Tham gia Lớp học — IQ Kids Market',
-  [paths.admin.root]: 'CMS Dashboard — IQ Kids Market',
-  [paths.admin.users]: 'Quản trị người dùng — IQ Kids Market',
-  [paths.admin.games]: 'Kho game & kiểm duyệt — IQ Kids Market',
-  [paths.admin.builder]: 'Thiết kế màn chơi — IQ Kids Market',
-  [paths.admin.scratch]: 'Quản trị Lập Trình Scratch — IQ Kids Market',
-  [paths.admin.categories]: 'Quản lý thể loại game — IQ Kids Market',
+  [paths.home]: 'Học vui qua trò chơi trí tuệ — IQ Kids',
+  [paths.marketplace]: 'Kho Game Trí Tuệ — IQ Kids',
+  [paths.scratch]: 'Lập trình & Tư duy thuật toán — IQ Kids',
+  [paths.leaderboard]: 'Bảng Vàng — IQ Kids',
+  [paths.wallet]: 'Ví Sao IQ — IQ Kids',
+  [paths.profile]: 'Hồ sơ — IQ Kids',
+  [paths.studio]: 'Studio Sáng Tạo — IQ Kids',
+  [paths.teacher]: 'Quản lý Lớp học & Giao bài — IQ Kids',
+  [paths.studentClasses]: 'Lớp học của em — IQ Kids',
+  [paths.join]: 'Tham gia Lớp học — IQ Kids',
+  [paths.terms]: 'Điều khoản sử dụng — IQ Kids',
+  [paths.privacy]: 'Chính sách quyền riêng tư — IQ Kids',
+  [paths.refund]: 'Chính sách hoàn tiền — IQ Kids',
+  [paths.admin.root]: 'CMS Dashboard — IQ Kids',
+  [paths.admin.users]: 'Quản trị người dùng — IQ Kids',
+  [paths.admin.games]: 'Kho game & kiểm duyệt — IQ Kids',
+  [paths.admin.builder]: 'Thiết kế màn chơi — IQ Kids',
+  [paths.admin.scratch]: 'Quản trị Lập Trình Scratch — IQ Kids',
+  [paths.admin.categories]: 'Quản lý thể loại game — IQ Kids',
+  [paths.admin.topups]: 'Duyệt nạp ví thủ công — IQ Kids',
 };
 
 export function titleForPath(pathname: string): string {
-  if (pathname.startsWith('/choi/')) return 'Chơi game — IQ Kids Market';
-  return pageTitles[pathname] || 'IQ Kids Market — Sàn Đấu Trí Tuệ & Lập Trình Cho Bé';
+  if (pathname.startsWith('/choi/')) return 'Chơi game — IQ Kids';
+  return pageTitles[pathname] || 'IQ Kids — Học vui qua trò chơi trí tuệ & lập trình';
 }

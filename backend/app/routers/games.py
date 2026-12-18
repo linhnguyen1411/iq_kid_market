@@ -2,12 +2,13 @@ import time
 import uuid
 import math
 import re
+import unicodedata
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from sqlalchemy import or_, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from .. import models, schemas, financial_service, idempotency_service
+from .. import models, schemas, financial_service, idempotency_service, config, game_config
 from ..database import get_db
 from ..auth_utils import get_current_user_optional, get_current_user_required
 
@@ -16,16 +17,40 @@ router = APIRouter(tags=["games"])
 CATEGORY_CODE_RE = re.compile(r"^[a-z][a-z0-9_]{0,48}$")
 
 
+def _normalize_text(value: str | None) -> str:
+    """Chuẩn hóa tìm kiếm tiếng Việt: bỏ dấu, đ→d, chữ thường, gộp khoảng trắng."""
+    text = (value or "").replace("đ", "d").replace("Đ", "D")
+    text = unicodedata.normalize("NFD", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
+def _level_count(game: models.Game) -> int:
+    levels = game.levels
+    return len(levels) if isinstance(levels, list) else 0
+
+
 @router.get("/api/categories")
 def list_game_categories(db: Session = Depends(get_db)):
-    """Danh mục thể loại game (active) — dùng cho Chợ Game & form tạo game."""
+    """Danh mục thể loại game (active) kèm số trò chơi thật đã xuất bản."""
     cats = (
         db.query(models.GameCategory)
         .filter(models.GameCategory.is_active == True)  # noqa: E712
         .order_by(models.GameCategory.sort_order.asc(), models.GameCategory.code.asc())
         .all()
     )
-    return [schemas.GameCategoryOut.model_validate(c).model_dump() for c in cats]
+    counts = dict(
+        db.query(models.Game.category, func.count(models.Game.id))
+        .filter(models.Game.is_published == True)  # noqa: E712
+        .group_by(models.Game.category)
+        .all()
+    )
+    result = []
+    for c in cats:
+        data = schemas.GameCategoryOut.model_validate(c).model_dump()
+        data["game_count"] = int(counts.get(c.code, 0))
+        result.append(data)
+    return result
 
 
 @router.get("/api/games")
@@ -69,14 +94,8 @@ def list_games(
     elif type == "premium":
         q = q.filter(models.Game.price > 0)
 
-    # 4. Tìm kiếm từ khóa
-    if search:
-        term = f"%{search.lower().strip()}%"
-        q = q.filter(or_(
-            models.Game.title.ilike(term),
-            models.Game.description.ilike(term),
-            models.Game.detailed_description.ilike(term),
-        ))
+    # 4. Tìm kiếm từ khóa (bỏ dấu tiếng Việt, khớp cả tiêu đề đầy đủ)
+    search_term = _normalize_text(search) if search else ""
 
     # 5. Phân quyền hiển thị (Chợ Game vs Admin review)
     is_admin = bool(current_user and current_user.role == "admin")
@@ -88,26 +107,53 @@ def list_games(
     if creatorId:
         q = q.filter(models.Game.creator_id == creatorId)
 
-    # 6. Sắp xếp
+    # 6. Sắp xếp (rating/popular chỉ dựa trên số liệu thật, không dùng dữ liệu mẫu)
     if sortBy == "newest":
         q = q.order_by(models.Game.created_at.desc())
     elif sortBy == "rating":
-        q = q.order_by(models.Game.rating_avg.desc(), models.Game.plays_count.desc())
+        q = q.order_by(models.Game.rating_avg.desc(), models.Game.created_at.desc())
     elif sortBy == "price_asc":
         q = q.order_by(models.Game.price.asc())
     elif sortBy == "price_desc":
         q = q.order_by(models.Game.price.desc())
     else:  # "popular" mặc định
-        q = q.order_by(models.Game.plays_count.desc(), models.Game.rating_avg.desc())
-
-    total_count = q.count()
+        q = q.order_by(models.Game.plays_count.desc(), models.Game.rating_avg.desc(), models.Game.created_at.desc())
 
     def _sanitize_list_item(g: models.Game) -> dict:
         d = schemas.GameOut.model_validate(g).model_dump()
         d["levels"] = None  # Xóa bỏ hoàn toàn câu hỏi/đáp án khỏi danh sách Marketplace
+        lv_count = _level_count(g)
+        d["level_count"] = lv_count
+        d["total_xp"] = lv_count * game_config.LEVEL_XP_REWARD
+        d["all_levels_free"] = not game_config.monetization_enabled()
         return d
 
     # 7. Phân trang
+    if search_term:
+        candidates = q.all()
+        filtered = []
+        for g in candidates:
+            haystack = _normalize_text(
+                " ".join(filter(None, [g.title or "", g.description or "", g.detailed_description or ""]))
+            )
+            if search_term in haystack:
+                filtered.append(g)
+        total_count = len(filtered)
+        if paginated:
+            offset = (page - 1) * pageSize
+            games = filtered[offset:offset + pageSize]
+            items = [_sanitize_list_item(g) for g in games]
+            return {
+                "items": items,
+                "total": total_count,
+                "page": page,
+                "page_size": pageSize,
+                "total_pages": math.ceil(total_count / pageSize) if pageSize > 0 else 1,
+            }
+        return [_sanitize_list_item(g) for g in filtered]
+
+    total_count = q.count()
+
     if paginated:
         offset = (page - 1) * pageSize
         games = q.offset(offset).limit(pageSize).all()
@@ -180,6 +226,10 @@ def get_game_detail(
 
     data = schemas.GameOut.model_validate(game).model_dump()
     data["levels"] = levels
+    lv_count = len(levels) if isinstance(levels, list) else 0
+    data["level_count"] = lv_count
+    data["total_xp"] = lv_count * game_config.LEVEL_XP_REWARD
+    data["all_levels_free"] = not game_config.monetization_enabled()
     if resolved_gv:
         data["current_version_num"] = resolved_gv.version_num
 
@@ -209,7 +259,13 @@ def purchase_game(
     8. Tự động phân bổ doanh thu theo tỷ lệ cấu hình cho Creator & Platform Treasury.
     9. Tăng lượt chơi/tải game & bắt lỗi ràng buộc cơ sở dữ liệu phân loại chi tiết.
     """
+    _ = config  # giữ import cho các cờ tính năng sau này
     buyer_id = current_user.id
+    if not game_config.monetization_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="Tính năng mua game bằng xu đang tắt trong giai đoạn học miễn phí. Mọi trò chơi đều mở miễn phí.",
+        )
     if body.userId and body.userId != current_user.id and current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Bạn không thể dùng ví của người khác để mua game!")
 

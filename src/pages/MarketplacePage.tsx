@@ -1,8 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  Gamepad2, Search, Filter, Lock, Play, 
-  Sparkles, CheckCircle2, Star, Coins, ArrowRight, X, 
-  ArrowUpDown, RotateCcw, Flame, Trophy, Layers 
+import {
+  Gamepad2, Search, Filter, Play,
+  Sparkles, X, ArrowUpDown, RotateCcw, Trophy
 } from 'lucide-react';
 import { Game, GameCategory } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -11,6 +10,15 @@ import { GameDetailModal } from '../components/GameDetailModal';
 import { PurchaseModal } from '../components/PurchaseModal';
 import { playSynthSound } from '../components/game-engines/soundUtils';
 import { SeoHead } from '../components/common/SeoHead';
+
+const normalizeSearch = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
 
 // Debounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -48,14 +56,14 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   onPlayGame,
   onNavigateToWallet = () => {},
 }) => {
-  const { user, purchases } = useAuth();
+  const { user, purchases, paymentsEnabled } = useAuth();
 
   const [searchTerm, setSearchTerm] = useState('');
   const debouncedSearch = useDebounce(searchTerm, 250);
 
   const [selectedGrade, setSelectedGrade] = useState('all');
   const [selectedType, setSelectedType] = useState('all');
-  const [sortBy, setSortBy] = useState('popular');
+  const [sortBy, setSortBy] = useState(paymentsEnabled ? 'popular' : 'default');
 
   // Modals state
   const [detailGame, setDetailGame] = useState<Game | null>(null);
@@ -76,20 +84,21 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
     ];
   }, [gameCategories]);
 
-  // Featured Games for top carousel / banner
-  const featuredGames = useMemo(() => {
-    return games.filter((g) => g.rating_avg && g.rating_avg >= 4.8).slice(0, 3);
-  }, [games]);
+  const totalLevels = useMemo(
+    () => games.reduce((sum, g) => sum + (g.level_count ?? g.levels?.length ?? 0), 0),
+    [games],
+  );
 
   // Filter & Search & Sort logic
   const filteredAndSortedGames = useMemo(() => {
     const list = games.filter((game) => {
-      // 1. Search with debounce
+      // 1. Tìm kiếm không dấu trên toàn bộ tên trò chơi, mô tả
       if (debouncedSearch.trim()) {
-        const term = debouncedSearch.toLowerCase();
-        const matchTitle = game.title.toLowerCase().includes(term);
-        const matchDesc = game.description.toLowerCase().includes(term);
-        if (!matchTitle && !matchDesc) return false;
+        const term = normalizeSearch(debouncedSearch);
+        const haystack = normalizeSearch(
+          `${game.title || ''} ${game.description || ''} ${game.detailed_description || ''}`,
+        );
+        if (!haystack.includes(term)) return false;
       }
 
       // 2. Category
@@ -103,79 +112,87 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
         if (gNum < game.grade_from || gNum > game.grade_to) return false;
       }
 
-      // 4. Type (Free vs Paid)
-      if (selectedType === 'free' && game.price > 0) return false;
-      if (selectedType === 'paid' && game.price === 0) return false;
+      // 4. Loại phí (chỉ áp dụng khi bật thanh toán)
+      if (paymentsEnabled) {
+        if (selectedType === 'free' && game.price > 0) return false;
+        if (selectedType === 'paid' && game.price === 0) return false;
+      }
 
       return true;
     });
 
-    // Sort logic — popular: game mới (0 lượt, vừa duyệt) lên đầu để dễ thấy trên chợ
-    return list.sort((a, b) => {
+    const sorted = [...list];
+    if (!paymentsEnabled) {
+      if (sortBy === 'name') return sorted.sort((a, b) => (a.title || '').localeCompare(b.title || '', 'vi'));
+      if (sortBy === 'grade') return sorted.sort((a, b) => a.grade_from - b.grade_from);
+      return sorted;
+    }
+    return sorted.sort((a, b) => {
       if (sortBy === 'newest') return (b.id || '').localeCompare(a.id || '');
-      if (sortBy === 'rating') return (b.rating_avg || 5) - (a.rating_avg || 5);
+      if (sortBy === 'rating') return (b.rating_avg || 0) - (a.rating_avg || 0);
       if (sortBy === 'price_asc') return a.price - b.price;
       if (sortBy === 'price_desc') return b.price - a.price;
-      const aNew = (a.plays_count || 0) === 0 ? 1 : 0;
-      const bNew = (b.plays_count || 0) === 0 ? 1 : 0;
-      if (aNew !== bNew) return bNew - aNew;
       return (b.plays_count || 0) - (a.plays_count || 0);
     });
-  }, [games, debouncedSearch, selectedCategory, selectedGrade, selectedType, sortBy]);
+  }, [games, debouncedSearch, selectedCategory, selectedGrade, selectedType, sortBy, paymentsEnabled]);
 
   const handleResetFilters = () => {
     setSearchTerm('');
     setSelectedCategory('all');
     setSelectedGrade('all');
     setSelectedType('all');
-    setSortBy('popular');
+    setSortBy(paymentsEnabled ? 'popular' : 'default');
   };
 
   return (
     <div className="flex flex-col gap-6 text-left">
       <SeoHead
-        title="Chợ Game Giáo Dục & Trò Chơi Trí Tuệ"
-        description="Khám phá hơn 90+ trò chơi phát triển tư duy logic, toán học tương tác, bài học tiếng Việt và lập trình Scratch dành cho học sinh mầm non và tiểu học."
+        title="Kho Game Trí Tuệ Miễn Phí"
+        description={`Khám phá ${games.length} trò chơi giáo dục giúp phát triển tư duy logic, toán học, tiếng Việt và lập trình cho trẻ. Học miễn phí, không cần nạp tiền.`}
         ogType="website"
       />
-      {/* 1. Hero Featured Games Banner */}
-      {featuredGames.length > 0 && selectedCategory === 'all' && !searchTerm && (
-        <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 border border-purple-500/20">
-          <div className="z-10 max-w-xl">
-            <span className="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md text-[10px] font-bold px-3 py-1 rounded-full mb-2 uppercase tracking-wider text-yellow-300 border border-white/20">
-              <Sparkles className="w-3.5 h-3.5 animate-spin" />
-              BỘ TRÒ CHƠI TIÊU BIỂU TRONG TUẦN
+      {/* 1. Real Stats Banner */}
+      <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden border border-purple-500/20">
+        <div className="z-10 relative max-w-2xl">
+          <span className="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md text-[10px] font-bold px-3 py-1 rounded-full mb-2 uppercase tracking-wider text-yellow-300 border border-white/20">
+            <Sparkles className="w-3.5 h-3.5" />
+            Thư viện trò chơi IQ Kids
+          </span>
+          <h2 className="text-2xl md:text-3xl font-black mb-2 tracking-tight">
+            Kho Game Trí Tuệ Cho Bé 🚀
+          </h2>
+          <p className="text-xs md:text-sm text-purple-100 leading-relaxed">
+            {games.length > 0 ? (
+              <>
+                Hiện có <strong className="text-white">{games.length} trò chơi</strong>
+                {totalLevels > 0 && (
+                  <>
+                    {' '}với tổng cộng <strong className="text-white">{totalLevels} màn chơi</strong>
+                  </>
+                )}{' '}
+                thuộc các chủ đề Toán học, Tư duy IQ, Tiếng Việt và Lập trình.
+              </>
+            ) : (
+              'Thư viện trò chơi đang được cập nhật.'
+            )}{' '}
+            {paymentsEnabled
+              ? 'Mỗi trò chơi có 5 màn học thử miễn phí.'
+              : 'Tất cả trò chơi và màn chơi đang miễn phí trong giai đoạn học thử.'}
+          </p>
+          <div className="flex flex-wrap gap-2 mt-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1.5 text-[11px] font-bold">
+              <Gamepad2 className="w-3.5 h-3.5 text-emerald-300" />
+              {games.length} trò chơi
             </span>
-            <h2 className="text-2xl md:text-3xl font-black mb-2 tracking-tight">
-              Khám Phá Sàn Game Trí Tuệ IQ Kids 🚀
-            </h2>
-            <p className="text-xs md:text-sm text-purple-100 leading-relaxed">
-              Bộ sưu tập hơn 90+ màn chơi Toán học, Não bộ IQ, Lập trình Scratch và Tiếng Việt được thiết kế chuẩn sư phạm dành riêng cho học sinh Việt Nam.
-            </p>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1.5 text-[11px] font-bold">
+              <Trophy className="w-3.5 h-3.5 text-amber-300" />
+              {totalLevels} màn chơi
+            </span>
           </div>
-
-          <div className="flex items-center gap-3 z-10 overflow-x-auto max-w-full pb-2 md:pb-0">
-            {featuredGames.map((fg) => (
-              <div
-                key={fg.id}
-                onClick={() => setDetailGame(fg)}
-                className="bg-white/10 backdrop-blur-md hover:bg-white/20 p-3.5 rounded-2xl border border-white/20 cursor-pointer transition-all duration-300 hover:scale-105 min-w-[140px] text-center"
-              >
-                <div className="text-3xl mb-1">{fg.thumbnail || '🎮'}</div>
-                <h5 className="text-xs font-black text-white line-clamp-1">{fg.title}</h5>
-                <span className="text-[10px] text-amber-300 font-bold flex items-center justify-center gap-0.5 mt-0.5">
-                  <Star className="w-3 h-3 fill-amber-300" />
-                  {fg.rating_avg ? fg.rating_avg.toFixed(1) : '5.0'}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {/* Background Ornaments */}
-          <div className="absolute -right-12 -bottom-12 w-56 h-56 bg-pink-500/20 rounded-full blur-3xl" />
-          <div className="absolute -left-12 -top-12 w-56 h-56 bg-indigo-500/20 rounded-full blur-3xl" />
         </div>
-      )}
+        <div className="absolute -right-12 -bottom-12 w-56 h-56 bg-pink-500/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -left-12 -top-12 w-56 h-56 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
+      </div>
 
       {/* 2. Search & Toolbar Header */}
       <div className="flex flex-col gap-3 bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80">
@@ -216,14 +233,14 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               type="button"
               onClick={() => setShowMobileFilter((v) => !v)}
               className={`lg:hidden flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
-                showMobileFilter || selectedGrade !== 'all' || selectedType !== 'all'
+                showMobileFilter || selectedGrade !== 'all' || (paymentsEnabled && selectedType !== 'all')
                   ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
                   : 'bg-slate-50 border-slate-200 text-slate-700'
               }`}
             >
               <Filter className="w-3.5 h-3.5" />
               <span>Bộ lọc</span>
-              {(selectedGrade !== 'all' || selectedType !== 'all') && (
+              {(selectedGrade !== 'all' || (paymentsEnabled && selectedType !== 'all')) && (
                 <span className="w-2 h-2 rounded-full bg-indigo-600" />
               )}
             </button>
@@ -263,7 +280,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               <Filter className="w-4 h-4 text-indigo-600" />
               <span>BỘ LỌC ĐA CHIỀU</span>
             </div>
-            {(selectedCategory !== 'all' || selectedGrade !== 'all' || selectedType !== 'all' || searchTerm) && (
+            {(selectedCategory !== 'all' || selectedGrade !== 'all' || (paymentsEnabled && selectedType !== 'all') || searchTerm) && (
               <button
                 onClick={handleResetFilters}
                 className="text-[10px] text-slate-400 hover:text-indigo-600 font-bold flex items-center gap-1 cursor-pointer"
@@ -325,34 +342,36 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
             </div>
           </div>
 
-          {/* Filter 3: Loại Phí */}
-          <div>
-            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 font-mono">
-              LOẠI BẢN QUYỀN
-            </h4>
-            <div className="grid grid-cols-3 gap-1.5">
-              {[
-                { code: 'all', label: 'Tất cả' },
-                { code: 'free', label: 'Miễn phí' },
-                { code: 'paid', label: 'Có phí' },
-              ].map((typeItem) => (
-                <button
-                  key={typeItem.code}
-                  onClick={() => {
-                    setSelectedType(typeItem.code);
-                    playSynthSound('click');
-                  }}
-                  className={`py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                    selectedType === typeItem.code
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-2xs font-extrabold'
-                      : 'bg-slate-50 border-slate-200/60 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {typeItem.label}
-                </button>
-              ))}
+          {/* Filter 3: Loại Phí (chỉ khi bật thanh toán) */}
+          {paymentsEnabled && (
+            <div>
+              <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 font-mono">
+                LOẠI BẢN QUYỀN
+              </h4>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { code: 'all', label: 'Tất cả' },
+                  { code: 'free', label: 'Miễn phí' },
+                  { code: 'paid', label: 'Có phí' },
+                ].map((typeItem) => (
+                  <button
+                    key={typeItem.code}
+                    onClick={() => {
+                      setSelectedType(typeItem.code);
+                      playSynthSound('click');
+                    }}
+                    className={`py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                      selectedType === typeItem.code
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-2xs font-extrabold'
+                        : 'bg-slate-50 border-slate-200/60 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {typeItem.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Games Grid & Sort (9 Cols) */}
@@ -371,11 +390,21 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                 onChange={(e) => setSortBy(e.target.value)}
                 className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-700 outline-hidden cursor-pointer"
               >
-                <option value="popular">Phổ biến nhất 🔥</option>
-                <option value="rating">Đánh giá cao ⭐</option>
-                <option value="price_asc">Giá: Thấp đến Cao</option>
-                <option value="price_desc">Giá: Cao đến Thấp</option>
-                <option value="newest">Mới nhất</option>
+                {paymentsEnabled ? (
+                  <>
+                    <option value="popular">Phổ biến nhất</option>
+                    <option value="rating">Đánh giá cao</option>
+                    <option value="price_asc">Giá: Thấp đến Cao</option>
+                    <option value="price_desc">Giá: Cao đến Thấp</option>
+                    <option value="newest">Mới nhất</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="default">Mặc định</option>
+                    <option value="name">Tên A → Z</option>
+                    <option value="grade">Khối lớp thấp → cao</option>
+                  </>
+                )}
               </select>
             </div>
           </div>
@@ -413,7 +442,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                     isPurchased={isBought}
                     onSelectDetail={(g) => setDetailGame(g)}
                     onPlayDirect={(g) => onPlayGame(g, 1)}
-                    onBuyDirect={(g) => setPurchaseGame(g)}
+                    onBuyDirect={(g) => { if (paymentsEnabled) setPurchaseGame(g); }}
                   />
                 );
               })}
@@ -466,6 +495,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
             onPlayGame(g, lvl);
           }}
           onInitiatePurchase={(g) => {
+            if (!paymentsEnabled) return;
             if (user?.role === 'admin' || (g.creator_id && user?.id === g.creator_id)) return;
             setDetailGame(null);
             setPurchaseGame(g);
@@ -474,7 +504,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
       )}
 
       {/* 5. One-Click Purchase Checkout Modal */}
-      {purchaseGame && user?.role !== 'admin' && (
+      {paymentsEnabled && purchaseGame && user?.role !== 'admin' && (
         <PurchaseModal
           game={purchaseGame}
           onClose={() => setPurchaseGame(null)}

@@ -8,16 +8,17 @@ import { useAuth } from '../context/AuthContext';
 import { paths } from '../routes/paths';
 
 export const NavigationTabs: React.FC = () => {
-  const { user, authToken } = useAuth();
+  const { user, authToken, paymentsEnabled } = useAuth();
   const isLoggedIn = Boolean(authToken && user);
   const isTeacher = isLoggedIn && user!.role === 'teacher';
   const isStudioUser = isLoggedIn && ['admin', 'teacher', 'creator'].includes(user!.role);
   const isStudent = isLoggedIn && user!.role === 'student';
+  const isParent = isLoggedIn && user!.role === 'parent';
 
   const tabs: Array<{ to: string; label: string; icon: React.ReactNode; badge?: string; end?: boolean }> = [
     { to: paths.home, label: 'Khám Phá', icon: <Compass className="w-4 h-4" />, end: true },
-    { to: paths.marketplace, label: 'Chợ Game Trí Tuệ', icon: <Gamepad2 className="w-4 h-4" /> },
-    { to: paths.scratch, label: 'Lập Trình & Thuật Toán', icon: <Code className="w-4 h-4" />, badge: 'Hot' },
+    { to: paths.marketplace, label: 'Kho Game Trí Tuệ', icon: <Gamepad2 className="w-4 h-4" /> },
+    { to: paths.scratch, label: 'Lập Trình & Thuật Toán', icon: <Code className="w-4 h-4" /> },
     { to: paths.leaderboard, label: 'Bảng Vàng', icon: <Trophy className="w-4 h-4" /> },
   ];
 
@@ -28,7 +29,20 @@ export const NavigationTabs: React.FC = () => {
       icon: <GraduationCap className="w-4 h-4" />,
       badge: 'Lớp',
     });
-    tabs.push({ to: paths.wallet, label: 'Ví Sao IQ', icon: <CreditCard className="w-4 h-4" /> });
+    if (paymentsEnabled) {
+      tabs.push({ to: paths.wallet, label: 'Ví Sao IQ', icon: <CreditCard className="w-4 h-4" /> });
+    }
+  }
+
+  if (isParent) {
+    if (paymentsEnabled) {
+      tabs.push({ to: paths.wallet, label: 'Ví Gia Đình', icon: <CreditCard className="w-4 h-4" /> });
+    }
+    tabs.push({
+      to: paths.profile,
+      label: 'Quản Lý Bé',
+      icon: <GraduationCap className="w-4 h-4" />,
+    });
   }
 
   if (isTeacher) {

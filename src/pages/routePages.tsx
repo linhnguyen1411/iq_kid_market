@@ -92,7 +92,7 @@ export function WalletRoute() {
   if (loadingSession) {
     return <RouteLoading />;
   }
-  if (!authToken || user?.role !== 'student') {
+  if (!authToken || !user || !['student', 'parent'].includes(user.role)) {
     return <Navigate to={paths.home} replace />;
   }
   return (

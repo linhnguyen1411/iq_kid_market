@@ -29,6 +29,7 @@ SERVICE_EVENTS: dict[str, str] = {
     "content_view": "A learning content or article page was viewed.",
     "game_start": "A learning game or level session started.",
     "game_complete": "A learning game or level was completed.",
+    "level_complete": "A single level within a learning game was completed.",
     "game_replay": "A learning game was replayed.",
     "game_share": "A game result or learning content was shared.",
 }

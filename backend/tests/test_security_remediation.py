@@ -25,14 +25,21 @@ def test_score_spoofing_prevented_by_server_evaluator(client, student_auth):
     assert data["xpAwarded"] == 0
     assert data["coinReward"] == 0
 
-def test_unauthenticated_attempt_rejected(client, student_auth):
+def test_unauthenticated_attempt_rejected(client, student_auth, db_session):
+    # Khách chưa đăng nhập được chấm điểm để chơi thử (P0 guest flow), nhưng không ghi dữ liệu
     res = client.post("/api/attempts/submit", json={
         "userId": student_auth["user_id"],
         "gameId": "g1",
         "levelNum": 1,
         "submittedAnswer": {"pairs": []},
     })
-    assert res.status_code == 401
+    assert res.status_code == 200
+    data = res.json()
+    assert data["guest"] is True
+    assert data["requiresAccount"] is True
+    assert data["xpAwarded"] == 0
+    uid = student_auth["user_id"]
+    assert db_session.query(models.Attempt).filter_by(user_id=uid).count() == 0
 
 def test_attempt_history_idor_prevention(client, student_auth, teacher_auth):
     # Teacher cố xem lịch sử của student

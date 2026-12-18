@@ -34,6 +34,8 @@ const JoinCodeInputPage = lazy(() => import('./pages/join/JoinCodeInputPage'));
 const LiveTeacherRoomPage = lazy(() => import('./pages/teacher/LiveTeacherRoomPage'));
 const LiveStudentRoomPage = lazy(() => import('./pages/live/LiveStudentRoomPage'));
 const StudentClassesPage = lazy(() => import('./pages/student/StudentClassesPage'));
+const LegalPage = lazy(() => import('./pages/LegalPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 
 const JoinCodeResolver = () => {
@@ -98,6 +100,12 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="admin/thiet-ke-man" element={<AdminCmsPage />} />
                 <Route path="admin/scratch" element={<AdminCmsPage />} />
                 <Route path="admin/the-loai" element={<AdminCmsPage />} />
+                <Route path="admin/nap-vi" element={<AdminCmsPage />} />
+
+                {/* Legal pages */}
+                <Route path="dieu-khoan" element={<LegalPage kind="terms" />} />
+                <Route path="quyen-rieng-tu" element={<LegalPage kind="privacy" />} />
+                <Route path="chinh-sach-hoan-tien" element={<LegalPage kind="refund" />} />
 
                 {/* Legacy aliases */}
                 <Route path="my" element={<Navigate to={paths.profile} replace />} />
@@ -105,7 +113,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="leaderboard" element={<Navigate to={paths.leaderboard} replace />} />
                 <Route path="wallet" element={<Navigate to={paths.wallet} replace />} />
                 <Route path="profile" element={<Navigate to={paths.profile} replace />} />
-                <Route path="*" element={<Navigate to={paths.home} replace />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Routes>
           </Suspense>

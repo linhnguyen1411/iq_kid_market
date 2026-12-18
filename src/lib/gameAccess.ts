@@ -1,7 +1,10 @@
+import { isPaymentsEnabled, SessionFeatures } from './features';
+
 export const DEFAULT_LEVEL_COUNT = 20;
 export const FREE_LEVEL_COUNT = 5;
-/** Giá mở khóa 15 màn còn lại khi AI tạo game (xu). */
-export const DEFAULT_UNLOCK_PRICE = 15000;
+export const LEVEL_XP_REWARD = 20;
+/** Giá mở khóa mặc định (Sao IQ) — chỉ áp dụng khi bật thanh toán. */
+export const DEFAULT_UNLOCK_PRICE = 15;
 
 /** Thể loại text/emoji — giáo viên export/import pack, không cần media. */
 export const TEXT_PACK_TEMPLATES = [
@@ -17,23 +20,26 @@ export const TEXT_PACK_TEMPLATES = [
   { code: 'coding', label: 'Lập trình chữ (Coding)' },
 ] as const;
 
-export function isLevelFree(levelNum: number): boolean {
+export function isLevelFree(levelNum: number, features?: SessionFeatures | null): boolean {
+  if (!isPaymentsEnabled(features)) return levelNum >= 1;
   return levelNum >= 1 && levelNum <= FREE_LEVEL_COUNT;
 }
 
 /**
- * Màn 1–5 luôn chơi được; màn 6+ cần đã mua.
- * Admin chơi thử: mở toàn bộ màn, không cần nạp xu.
+ * Giai đoạn miễn phí: mọi màn đều mở.
+ * Khi bật thanh toán: màn 1–5 luôn chơi được; màn 6+ cần đã mua.
  */
 export function canAccessLevel(
   levelNum: number,
   isPurchased: boolean,
-  options?: { isAdminPreview?: boolean; isCreator?: boolean },
+  options?: { isAdminPreview?: boolean; isCreator?: boolean; features?: SessionFeatures | null },
 ): boolean {
+  if (!isPaymentsEnabled(options?.features)) return levelNum >= 1;
   if (options?.isAdminPreview || options?.isCreator) return levelNum >= 1;
-  return isLevelFree(levelNum) || isPurchased;
+  return isLevelFree(levelNum, options?.features) || isPurchased;
 }
 
-export function paidLevelCount(totalLevels = DEFAULT_LEVEL_COUNT): number {
+export function paidLevelCount(totalLevels = DEFAULT_LEVEL_COUNT, features?: SessionFeatures | null): number {
+  if (!isPaymentsEnabled(features)) return 0;
   return Math.max(0, totalLevels - FREE_LEVEL_COUNT);
 }

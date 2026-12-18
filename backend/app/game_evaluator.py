@@ -36,6 +36,13 @@ def _clean_str(val: Any) -> str:
     return str(val).strip().lower()
 
 
+def _hint_from(data: Dict[str, Any], default: str) -> str:
+    candidate = data.get("hint") or data.get("explanation")
+    if isinstance(candidate, str) and candidate.strip():
+        return candidate.strip()
+    return default
+
+
 def evaluate_game_answer(
     question_type: str,
     question_data: Any,
@@ -65,8 +72,8 @@ def evaluate_game_answer(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="Chua co cau tra loi nao duoc gui len!",
-            hint="Hay thuc hien thu thach truoc khi nop bai.",
+            feedback="Mình chưa nhận được câu trả lời của bạn. Hãy thử làm thử thách rồi nộp lại nhé!",
+            hint="Hãy hoàn thành thử thách trước khi bấm nộp bài.",
         )
 
     # 1. QUIZ (Trac nghiem)
@@ -87,7 +94,7 @@ def evaluate_game_answer(
                 is_correct=False,
                 score=0,
                 stars=0,
-                feedback="Noi dung cau hoi chua cau hinh dap an hop le.",
+                feedback="Câu hỏi này chưa có đáp án hợp lệ.",
             )
 
         is_match = (user_choice == target)
@@ -111,21 +118,21 @@ def evaluate_game_answer(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback="Chinh xac! Ban da chon dap an hoan hao! 🎉",
+                feedback="Chính xác! Bạn đã chọn đáp án hoàn hảo! 🎉",
             )
         return EvaluationResult(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="Dap an chua chinh xac. Hay suy nghi them nhe!",
-            hint=data.get("explanation"),
+            feedback="Đáp án chưa chính xác. Đừng lo, hãy đọc kỹ câu hỏi và thử lại nhé!",
+            hint=_hint_from(data, "Hãy đọc lại câu hỏi, loại bỏ phương án chưa hợp lý rồi thử lại."),
         )
 
     # 2. MATCHING (Noi cap)
     elif q_type == "matching":
         expected_pairs = data.get("pairs") or data.get("matching_pairs") or []
         if not isinstance(expected_pairs, list) or len(expected_pairs) == 0:
-            return EvaluationResult(is_correct=False, score=0, feedback="Du lieu cap ghep khong hop le.")
+            return EvaluationResult(is_correct=False, score=0, feedback="Dữ liệu cặp ghép chưa hợp lệ.")
 
         canonical_pairs = set()
         for p in expected_pairs:
@@ -163,13 +170,14 @@ def evaluate_game_answer(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback=f"Xuat sac! Ban da ghep dung toan bo {total_needed}/{total_needed} cap! 🎯",
+                feedback=f"Xuất sắc! Bạn đã ghép đúng toàn bộ {total_needed}/{total_needed} cặp! 🎯",
             )
         return EvaluationResult(
             is_correct=False,
             score=int(max_points * (matched_count / max(1, total_needed))),
             stars=1 if matched_count > 0 else 0,
-            feedback=f"Ban da ghep dung {matched_count}/{total_needed} cap. Hay thu lai de hoan thien nhe!",
+            feedback=f"Bạn đã ghép đúng {matched_count}/{total_needed} cặp. Hãy thử lại để hoàn thiện nhé!",
+            hint=_hint_from(data, "Hãy đọc kỹ từng thẻ và tìm điểm chung giữa hai cột trước khi ghép."),
         )
 
     # 3. SEQUENCE (Quy luat day so)
@@ -181,21 +189,21 @@ def evaluate_game_answer(
             user_val = _clean_str(submitted_answer)
 
         if not target:
-            return EvaluationResult(is_correct=False, score=0, feedback="Cau hoi thieu dap an chuan.")
+            return EvaluationResult(is_correct=False, score=0, feedback="Câu hỏi chưa có đáp án chuẩn.")
 
         if user_val == target:
             return EvaluationResult(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback="Chinh xac! Ban da tim ra quy luat chuan xac! 🧩",
+                feedback="Chính xác! Bạn đã tìm ra quy luật chuẩn xác! 🧩",
             )
         return EvaluationResult(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="So dien vao chua dung voi quy luat day. Thu lai nhe!",
-            hint=data.get("explanation"),
+            feedback="Số bạn điền chưa đúng với quy luật dãy số. Hãy thử lại nhé!",
+            hint=_hint_from(data, "Hãy xem khoảng cách giữa các số liên tiếp để tìm ra quy luật."),
         )
 
     # 4. MEMORY (Lat the tri nho - Yeu cau chung thuc matchedPairs)
@@ -212,13 +220,14 @@ def evaluate_game_answer(
             matched_pairs = submitted_answer
             flips = len(matched_pairs) * 2
 
-        # Tu choi neu khong co bang chung cap the (R12.A)
+        # Từ chối nếu không có bằng chứng cặp thẻ (R12.A)
         if total_unique > 0 and not matched_pairs:
             return EvaluationResult(
                 is_correct=False,
                 score=0,
                 stars=0,
-                feedback="Ban chua nop danh sach cac cap the da ghep thanh cong!",
+                feedback="Bạn chưa lật đủ các cặp thẻ giống nhau. Cố lên nhé!",
+                hint="Hãy lật từng cặp thẻ và ghi nhớ vị trí các hình giống nhau.",
             )
 
         # Tham dinh cac cap the da ghep co hop le voi question data hay khong
@@ -261,20 +270,21 @@ def evaluate_game_answer(
                     is_correct=True,
                     score=max_points,
                     stars=3,
-                    feedback=f"Sieu tri nho! Ban da tim ra tat ca cac cap the hop le sau {flips} luot lat! 🧠✨",
+                    feedback=f"Siêu trí nhớ! Bạn đã tìm ra tất cả các cặp thẻ hợp lệ sau {flips} lượt lật! 🧠✨",
                 )
             return EvaluationResult(
                 is_correct=False,
                 score=0,
                 stars=0,
-                feedback="Cac cap the ghep chua day du hoac chua chinh xac!",
+                feedback="Các cặp thẻ chưa đầy đủ hoặc chưa chính xác. Thử lại nhé!",
+                hint="Hãy lật hết các thẻ để tìm đủ cặp hình giống nhau.",
             )
         else:
             return EvaluationResult(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback="Hoan thanh man choi!",
+                feedback="Hoàn thành màn chơi!",
             )
 
     # 5. FLASHCARD (The ghi nho - Review/Completion only, khong tinh diem quiz)
@@ -298,13 +308,14 @@ def evaluate_game_answer(
                 is_correct=True,
                 score=0,  # Thẻ ghi nhớ thuần túy không chấm điểm thi đua trắc nghiệm
                 stars=1,
-                feedback="Ban da doc va ghi nho toan bo noi dung bai hoc! 📚🎉",
+                feedback="Bạn đã đọc và ghi nhớ toàn bộ nội dung bài học! 📚🎉",
             )
         return EvaluationResult(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="Hay lat xem day du cac the truoc khi hoan thanh nhe!",
+            feedback="Hãy lật xem đầy đủ các thẻ trước khi hoàn thành nhé!",
+            hint="Lật từng thẻ để xem hết nội dung bài học.",
         )
 
     # 6. LANGUAGE (Ghep tu unscramble & Dien o trong fill_blank)
@@ -334,14 +345,14 @@ def evaluate_game_answer(
                     is_correct=True,
                     score=max_points,
                     stars=3,
-                    feedback="Xuat sac! Ban da sap xep cau hoan chinh dung ngu phap! ✍️",
+                    feedback="Xuất sắc! Bạn đã sắp xếp câu hoàn chỉnh đúng ngữ pháp! ✍️",
                 )
             return EvaluationResult(
                 is_correct=False,
                 score=0,
                 stars=0,
-                feedback="Thu tu cac tu ghep lai chua dung. Hay kiem tra lai nhe!",
-                hint=data.get("explanation"),
+                feedback="Thứ tự các từ ghép lại chưa đúng. Hãy kiểm tra lại nhé!",
+                hint=_hint_from(data, "Hãy đọc to các từ đã chọn để nghe xem câu có xuôi tai không."),
             )
 
         else:
@@ -360,14 +371,14 @@ def evaluate_game_answer(
                     is_correct=True,
                     score=max_points,
                     stars=3,
-                    feedback="Chinh xac! Ban da dien tu thich hop vao cho trong! 🔤",
+                    feedback="Chính xác! Bạn đã điền từ thích hợp vào chỗ trống! 🔤",
                 )
             return EvaluationResult(
                 is_correct=False,
                 score=0,
                 stars=0,
-                feedback="Tu ban chon chua phai phuong an chinh xac nhat.",
-                hint=data.get("explanation"),
+                feedback="Từ bạn chọn chưa phải phương án chính xác nhất. Thử lại nhé!",
+                hint=_hint_from(data, "Hãy đọc cả câu để đoán từ còn thiếu cho phù hợp nghĩa."),
             )
 
     # 7. OBSERVATION (Quan sat tinh mat)
@@ -396,14 +407,14 @@ def evaluate_game_answer(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback="Mat ban that tinh tuong! Da tim ra diem khac biet! 👀⭐",
+                feedback="Mắt bạn thật tinh tường! Đã tìm ra điểm khác biệt! 👀⭐",
             )
         return EvaluationResult(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="Vi tri ban chon chua dung. Hay quan sat ky tung o nhe!",
-            hint=data.get("explanation"),
+            feedback="Vị trí bạn chọn chưa đúng. Hãy quan sát kỹ từng ô nhé!",
+            hint=_hint_from(data, "Hãy so sánh từng hàng, từng cột để tìm ô khác biệt."),
         )
 
     # 8. SORTING (Sap xep quy trinh)
@@ -428,14 +439,14 @@ def evaluate_game_answer(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback="Hoan hao! Ban da sap xep quy trinh theo dung trinh tu khoa hoc! ⏳🏆",
+                feedback="Hoàn hảo! Bạn đã sắp xếp quy trình theo đúng trình tự khoa học! ⏳🏆",
             )
         return EvaluationResult(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="Thu tu cac buoc chua chuan xac. Hay thu xep lai nhe!",
-            hint=data.get("explanation"),
+            feedback="Thứ tự các bước chưa chuẩn xác. Hãy thử xếp lại nhé!",
+            hint=_hint_from(data, "Hãy nghĩ xem bước nào cần làm trước rồi mới đến bước tiếp theo."),
         )
 
     # 9. MATH (Toan hoc logic)
@@ -447,21 +458,21 @@ def evaluate_game_answer(
             user_val = _clean_str(submitted_answer)
 
         if not target:
-            return EvaluationResult(is_correct=False, score=0, feedback="Thieu dap an toan hoc.")
+            return EvaluationResult(is_correct=False, score=0, feedback="Câu hỏi chưa có đáp án toán học.")
 
         if user_val == target:
             return EvaluationResult(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback="Thien tai toan hoc! Ban da tinh ra ket qua chuan xac! 🧮✨",
+                feedback="Thiên tài toán học! Bạn đã tính ra kết quả chuẩn xác! 🧮✨",
             )
         return EvaluationResult(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="Ket qua phep tinh chua dung. Hay tinh nham can than lai nhe!",
-            hint=data.get("hint") or data.get("explanation"),
+            feedback="Kết quả phép tính chưa đúng. Hãy tính nhẩm cẩn thận lại nhé!",
+            hint=_hint_from(data, "Hãy tính từng bước một thật cẩn thận rồi thử lại."),
         )
 
     # 10. LOGIC_GRID / LOGIC (Ma tran logic)
@@ -473,21 +484,21 @@ def evaluate_game_answer(
             user_val = _clean_str(submitted_answer)
 
         if not target:
-            return EvaluationResult(is_correct=False, score=0, feedback="Thieu dap an ma tran logic.")
+            return EvaluationResult(is_correct=False, score=0, feedback="Câu hỏi chưa có đáp án ma trận logic.")
 
         if user_val == target:
             return EvaluationResult(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback="Tuyet dinh tu duy! Ban da giai ma thanh cong quy luat ma tran! 💡🧩",
+                feedback="Tuyệt đỉnh tư duy! Bạn đã giải mã thành công quy luật ma trận! 💡🧩",
             )
         return EvaluationResult(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="Hinh ban chon chua khop voi quy luat hang va cot.",
-            hint=data.get("hint") or data.get("explanation"),
+            feedback="Hình bạn chọn chưa khớp với quy luật hàng và cột. Thử lại nhé!",
+            hint=_hint_from(data, "Hãy quan sát quy luật thay đổi của các hình theo từng hàng ngang."),
         )
 
     # 11. CODING (Sua loi ma nguon)
@@ -499,21 +510,21 @@ def evaluate_game_answer(
             user_val = _clean_str(submitted_answer)
 
         if not target:
-            return EvaluationResult(is_correct=False, score=0, feedback="Thieu phuong an sua loi chuan.")
+            return EvaluationResult(is_correct=False, score=0, feedback="Câu hỏi chưa có phương án sửa lỗi chuẩn.")
 
         if user_val == target:
             return EvaluationResult(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback="Lap trinh vien xuat sac! Ban da tim ra giai phap sua bug chinh xac! 💻🐞",
+                feedback="Lập trình viên xuất sắc! Bạn đã tìm ra giải pháp sửa lỗi chính xác! 💻🐞",
             )
         return EvaluationResult(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="Phuong an sua loi nay chua giai quyet duoc van de.",
-            hint=data.get("explanation"),
+            feedback="Phương án sửa lỗi này chưa giải quyết được vấn đề. Thử lại nhé!",
+            hint=_hint_from(data, "Hãy đọc kỹ từng dòng lệnh để tìm chỗ chưa đúng."),
         )
 
     # 12. SCRATCH (Classic Algorithm Maze sequence)
@@ -538,19 +549,19 @@ def evaluate_game_answer(
                 is_correct=True,
                 score=max_points,
                 stars=3,
-                feedback="Tuyet voi! Ban da sap xep thuat toan dieu khien chu khi thanh cong! 🐒⭐",
+                feedback="Tuyệt vời! Bạn đã sắp xếp thuật toán điều khiển chú khỉ thành công! 🐒⭐",
             )
         return EvaluationResult(
             is_correct=False,
             score=0,
             stars=0,
-            feedback="Chuoi lenh robot chua dua nhan vat den dich. Kiem tra lai nhe!",
-            hint=data.get("explanation"),
+            feedback="Chuỗi lệnh chưa đưa nhân vật đến đích. Hãy kiểm tra lại nhé!",
+            hint=_hint_from(data, "Hãy đếm số bước cần đi và số lần rẽ để chọn đủ khối lệnh."),
         )
 
     return EvaluationResult(
         is_correct=False,
         score=0,
         stars=0,
-        feedback=f"Khong ho tro cham diem cho question_type: '{q_type}'.",
+        feedback=f"Chưa hỗ trợ chấm điểm cho loại câu hỏi: '{q_type}'.",
     )

@@ -8,7 +8,7 @@ from ..database import get_db
 from ..auth_utils import get_current_user_required, get_current_user_optional
 from ..game_evaluator import evaluate_game_answer
 from ..daily_quests import unlock_daily_spin, update_quest_progress, update_daily_streak, XP_PER_LEVEL
-from ..game_config import can_access_level, FREE_LEVEL_COUNT
+from ..game_config import can_access_level, FREE_LEVEL_COUNT, LEVEL_XP_REWARD, monetization_enabled
 from .live import manager as live_manager
 import asyncio
 
@@ -157,27 +157,33 @@ def check_and_unlock_achievements(user: models.User, db: Session) -> list[dict]:
 @router.post("/api/attempts/submit", response_model=schemas.SubmitAttemptOut)
 def submit_attempt(
     body: schemas.SubmitAttemptIn,
-    current_user: models.User = Depends(get_current_user_required),
+    current_user: models.User | None = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ):
     """
     Nộp điểm và kết quả màn chơi:
-    1. Xác thực bắt buộc qua JWT Token (current_user).
-    2. Chấm điểm server-side trung tâm bằng evaluate_game_answer:
-       Client tuyệt đối không quyết định score, completed, xpAwarded, hay coinReward.
-    3. Chống gian lận: nếu đáp án sai hoặc rỗng -> completed=False, score=0.
-    4. Quản lý Idempotency qua clientAttemptId và sinh ID an toàn qua UUID4.
-    5. Cập nhật chuỗi học (Daily Streak), nhiệm vụ ngày (Daily Quests), và danh hiệu thành tích.
+    1. Khách chưa đăng nhập (anonymous): chỉ chấm điểm server-side và trả phản hồi,
+       KHÔNG ghi attempt, KHÔNG cộng XP/xu. Kèm guest=True, requiresAccount=True để UI mời tạo
+       tài khoản lưu tiến trình mà không làm mất kết quả vừa chơi.
+       (Tài khoản khách có token từ /api/auth/guest vẫn được lưu tiến trình như học sinh để
+       giáo viên theo dõi lớp học.)
+    2. Học sinh đã đăng nhập: chấm điểm server-side trung tâm bằng evaluate_game_answer.
+       Đáp án sai trả HTTP 200 với isCorrect=False, feedback + hint và retryAllowed=True
+       để trẻ được giải thích và thử lại (không phải dead-end).
+    3. Mỗi màn hoàn thành lần đầu được +LEVEL_XP_REWARD XP (thống nhất với tổng XP hiển thị).
+    4. Giai đoạn miễn phí (PAYMENTS_ENABLED=false): không thưởng xu/Sao IQ, không đụng ví.
     """
-    if body.userId and body.userId != current_user.id and current_user.role != "admin":
+    if current_user is not None and body.userId and body.userId != current_user.id and current_user.role != "admin":
         raise HTTPException(
             status_code=403,
             detail="Bạn không có quyền nộp bài thay cho tài khoản khác!",
         )
+    is_guest_user = current_user is None
+    is_guest_account = (not is_guest_user) and bool(getattr(current_user, "is_guest", False))
     user = current_user
 
     # Admin chơi thử: mở mọi màn, không ghi attempt / XP / xu / quest / bảng xếp hạng
-    if user.role == "admin" and not body.submittedAnswer:
+    if not is_guest_user and user.role == "admin" and not body.submittedAnswer:
         return {
             "success": True,
             "score": body.score or 25,
@@ -202,17 +208,22 @@ def submit_attempt(
     if not game:
         raise HTTPException(status_code=404, detail="Không tìm thấy trò chơi yêu cầu!")
 
-    owned = (
-        db.query(models.Purchase)
-        .filter_by(user_id=user.id, game_id=body.gameId)
-        .first()
-        is not None
-    )
-    is_creator = bool(game.creator_id and user.id == game.creator_id)
-    is_admin = (user.role == "admin")
+    owned = False
+    is_creator = False
+    is_admin = False
+    if not is_guest_user:
+        owned = (
+            db.query(models.Purchase)
+            .filter_by(user_id=user.id, game_id=body.gameId)
+            .first()
+            is not None
+        )
+        is_creator = bool(game.creator_id and user.id == game.creator_id)
+        is_admin = (user.role == "admin")
 
     active_classroom_activity = None
-    if body.activityId:
+    active_live_session = None
+    if not is_guest_user and body.activityId:
         act = db.get(models.ClassroomActivity, body.activityId)
         if not act:
             raise HTTPException(status_code=404, detail="Không tìm thấy hoạt động lớp học.")
@@ -225,8 +236,7 @@ def submit_attempt(
             raise HTTPException(status_code=403, detail="Bạn không phải là thành viên hợp lệ của lớp học này hoặc đã bị xóa khỏi lớp.")
         active_classroom_activity = act
 
-    active_live_session = None
-    if body.liveSessionId:
+    if not is_guest_user and body.liveSessionId:
         live_s = db.get(models.LiveSession, body.liveSessionId)
         if not live_s or live_s.status == "ended":
             raise HTTPException(status_code=400, detail="Phiên chơi trực tiếp đã kết thúc!")
@@ -258,7 +268,7 @@ def submit_attempt(
         raise HTTPException(
             status_code=403,
             detail=(
-                f"Màn {body.levelNum} cần mở khóa bằng ví Sao IQ. "
+                f"Màn {body.levelNum} cần mở khóa. "
                 f"Chỉ {FREE_LEVEL_COUNT} màn đầu miễn phí."
             ),
         )
@@ -314,6 +324,35 @@ def submit_attempt(
     feedback = eval_result.feedback
     hint = eval_result.hint
 
+    # Khách chưa đăng nhập: chấm điểm & trả kết quả ngay, không ghi DB, không cộng XP/xu
+    if is_guest_user:
+        return {
+            "success": is_correct,
+            "score": score,
+            "isCorrect": is_correct,
+            "starsEarned": stars,
+            "feedback": feedback,
+            "hint": hint,
+            "xpAwarded": 0,
+            "newXp": 0,
+            "levelUp": False,
+            "newLevel": 1,
+            "newStreak": 0,
+            "coinReward": 0,
+            "newBalance": 0,
+            "unlockedAchievements": [],
+            "message": (
+                feedback or "Chính xác! Bạn đã hoàn thành màn chơi."
+                if is_correct
+                else (feedback or "Đáp án chưa chính xác. Thử lại nhé!")
+            ),
+            "gameCleared": False,
+            "alreadyRewarded": False,
+            "guest": True,
+            "retryAllowed": not is_correct,
+            "requiresAccount": True,
+        }
+
     now_dt = datetime.utcnow()
     attempt_id = f"att_{uuid.uuid4().hex}"
 
@@ -355,6 +394,9 @@ def submit_attempt(
                 "message": "Kết quả đã được ghi nhận trước đó (Idempotent).",
                 "gameCleared": False,
                 "alreadyRewarded": True,
+                "guest": is_guest_account,
+                "retryAllowed": False,
+                "requiresAccount": is_guest_account,
             }
         attempt_id = f"att_client_{body.clientAttemptId}"
 
@@ -462,6 +504,9 @@ def submit_attempt(
             "message": feedback or "Đáp án chưa chính xác. Thử lại nhé!",
             "gameCleared": False,
             "alreadyRewarded": False,
+            "guest": is_guest_account,
+            "retryAllowed": True,
+            "requiresAccount": is_guest_account,
         }
 
 
@@ -472,8 +517,9 @@ def submit_attempt(
             update_quest_progress(db, user.id, "score_reach")
     unlock_daily_spin(db, user.id)
 
-    # 6. Thưởng hoàn thành toàn bộ game (chỉ cộng 1 lần duy nhất)
+    # 6. Thưởng XP theo từng màn (chỉ lần đầu hoàn thành màn), đồng bộ với tổng XP hiển thị
     now_completed = prior_completed | {body.levelNum}
+    first_level_clear = bool(body.levelNum) and body.levelNum not in prior_completed
     first_full_clear = (
         bool(required_levels)
         and required_levels.issubset(now_completed)
@@ -482,8 +528,11 @@ def submit_attempt(
 
     xp_reward = 0
     coin_reward = 0
-    if first_full_clear:
-        xp_reward, coin_reward = _game_completion_rewards(game, levels=resolved_levels)
+    if first_level_clear:
+        xp_reward = LEVEL_XP_REWARD
+    if monetization_enabled() and first_full_clear:
+        # Khi bật thanh toán thật: thưởng thêm xu một lần khi clear toàn bộ game
+        _, coin_reward = _game_completion_rewards(game, levels=resolved_levels)
 
     old_level = user.level or 1
     if xp_reward:
@@ -507,7 +556,7 @@ def submit_attempt(
                 wallet_user_id=wallet.user_id,
                 amount=coin_reward,
                 type="thưởng chơi game",
-                detail=f"Thưởng hoàn thành toàn bộ game {body.gameId} (+{coin_reward} Sao IQ)",
+                detail=f"Thưởng hoàn thành toàn bộ game {body.gameId} (+{coin_reward} xu)",
                 created_at=now_dt,
             )
             db.add(tx)
@@ -544,17 +593,20 @@ def submit_attempt(
 
 
     if first_full_clear:
-        message = f"Hoàn thành toàn bộ game! Nhận +{xp_reward} XP và +{coin_reward} Sao IQ 🎉"
-    elif had_full_clear:
-        message = "Bạn đã nhận thưởng game này rồi. Chơi lại không tính thêm điểm."
-    else:
+        if monetization_enabled() and coin_reward:
+            message = f"Hoàn thành toàn bộ game! Nhận +{xp_reward} XP và +{coin_reward} xu 🎉"
+        else:
+            message = f"Chúc mừng bạn đã hoàn thành toàn bộ trò chơi! Nhận +{xp_reward} XP 🎉"
+    elif first_level_clear:
         remaining = len(required_levels - now_completed) if required_levels else 0
         message = (
-            f"Hoàn thành màn {body.levelNum}! "
-            f"Còn {remaining} màn nữa để nhận XP (chỉ tính 1 lần / game)."
+            f"Hoàn thành màn {body.levelNum}! Nhận +{xp_reward} XP. "
+            f"Còn {remaining} màn nữa để hoàn thành trò chơi."
             if remaining
-            else f"Hoàn thành màn {body.levelNum}!"
+            else f"Hoàn thành màn {body.levelNum}! Nhận +{xp_reward} XP."
         )
+    else:
+        message = f"Hoàn thành màn {body.levelNum}! Bạn đã hoàn thành màn này trước đó nên không cộng thêm XP."
 
     if level_up:
         message += f" Chúc mừng bé đã thăng lên Cấp {user.level}! 🌟"
@@ -577,6 +629,9 @@ def submit_attempt(
         "message": message,
         "gameCleared": bool(first_full_clear),
         "alreadyRewarded": bool(had_full_clear),
+        "guest": is_guest_account,
+        "retryAllowed": False,
+        "requiresAccount": is_guest_account,
     }
 
 

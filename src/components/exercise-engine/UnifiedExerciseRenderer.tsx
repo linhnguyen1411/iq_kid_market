@@ -24,12 +24,14 @@ export interface UnifiedExerciseProps {
   };
   onLessonComplete: (submittedSequence: string[]) => void;
   onBack: () => void;
+  guestMode?: boolean;
 }
 
 export default function UnifiedExerciseRenderer({
   lesson,
   onLessonComplete,
   onBack,
+  guestMode = false,
 }: UnifiedExerciseProps) {
   const engineType = (lesson.engine_type || 'algorithm_maze').toLowerCase().trim();
 
@@ -44,7 +46,7 @@ export default function UnifiedExerciseRenderer({
       : typeof lesson.simulation_scene === 'string'
       ? lesson.simulation_scene
       : JSON.stringify(lesson.start_scene_json || lesson.simulation_scene || {}),
-    xp_reward: lesson.xp_reward || 100,
+    xp_reward: guestMode ? 0 : (lesson.xp_reward || 30),
   };
 
   const engineKey = `${engineType}-${lesson.course_id || 'course'}-${lesson.lesson_num}`;

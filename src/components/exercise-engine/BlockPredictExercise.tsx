@@ -122,10 +122,12 @@ export default function BlockPredictExercise({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 min-h-[44px] bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs">
-            <Sparkles className="w-4 h-4 text-amber-500" />
-            <span>+{lesson.xp_reward || 100} XP</span>
-          </div>
+          {Boolean(lesson.xp_reward) && (
+            <div className="flex items-center gap-1.5 min-h-[44px] bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1.5 rounded-xl text-xs font-bold shadow-2xs">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              <span>+{lesson.xp_reward} XP</span>
+            </div>
+          )}
           <PlayFullscreenButton />
         </div>
       </div>
@@ -252,7 +254,7 @@ export default function BlockPredictExercise({
               className="w-full min-h-[52px] py-3 px-3 bg-gradient-to-r from-amber-400 to-yellow-500 hover:opacity-95 text-slate-950 font-black text-xs md:text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce"
             >
               <Award className="w-5 h-5 shrink-0" />
-              <span>XUẤT SẮC! NHẬN +{lesson.xp_reward || 100} XP & HOÀN THÀNH</span>
+              <span>{lesson.xp_reward ? `XUẤT SẮC! NHẬN +${lesson.xp_reward} XP & HOÀN THÀNH` : 'XUẤT SẮC! HOÀN THÀNH BÀI HỌC'}</span>
             </button>
           )}
         </div>

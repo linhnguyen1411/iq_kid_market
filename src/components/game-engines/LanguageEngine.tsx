@@ -15,6 +15,12 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
   const [langBlankValue, setLangBlankValue] = useState<string | null>(null);
   const [isLangFailed, setIsLangFailed] = useState(false);
   const [solved, setSolved] = useState(false);
+  const [feedback, setFeedback] = useState<{ message: string; hint: string } | null>(null);
+
+  const hintText =
+    question.data?.hint ||
+    question.data?.explanation ||
+    'Con hãy đọc kỹ cả câu và thử chọn lại đáp án phù hợp nhé.';
 
   const availableTokens: WordToken[] = (question.data?.scrambled_words || []).map((w: string, idx: number) => ({
     id: idx,
@@ -26,6 +32,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
     setLangBlankValue(null);
     setIsLangFailed(false);
     setSolved(false);
+    setFeedback(null);
   }, [question]);
 
   const handleBlankChoice = (val: string) => {
@@ -38,12 +45,17 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
       if (val.trim().toLowerCase() !== targetAnswer) {
         playSynthSound('incorrect');
         setIsLangFailed(true);
+        setFeedback({
+          message: 'Chưa đúng rồi! Con hãy thử chọn lại từ phù hợp với câu nhé.',
+          hint: hintText,
+        });
         setTimeout(() => setIsLangFailed(false), 800);
         return;
       }
     }
 
     playSynthSound('correct');
+    setFeedback(null);
     setSolved(true);
     playSynthSound('victory');
     onComplete(question.points, { answer: val });
@@ -61,12 +73,17 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
       const isOk = updated.every((t, i) => t.text.trim().toLowerCase() === String(correctOrder[i]).trim().toLowerCase());
       if (isOk) {
         playSynthSound('correct');
+        setFeedback(null);
         setSolved(true);
         playSynthSound('victory');
         onComplete(question.points, { tokens: updated.map(t => t.text) });
       } else {
         playSynthSound('incorrect');
         setIsLangFailed(true);
+        setFeedback({
+          message: 'Thứ tự các từ chưa đúng rồi! Con hãy thử sắp xếp lại nhé.',
+          hint: hintText,
+        });
         setTimeout(() => {
           setIsLangFailed(false);
           setSelectedTokens([]);
@@ -92,6 +109,20 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
         🔤 {question.prompt}
       </div>
 
+      {feedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full mb-4 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-left"
+        >
+          <p className="text-xs sm:text-sm font-bold text-amber-900 break-words">{feedback.message}</p>
+          <p className="mt-1.5 text-xs text-amber-800 flex items-start gap-1.5 break-words">
+            <span className="shrink-0">💡</span>
+            <span><strong>Gợi ý:</strong> {feedback.hint}</span>
+          </p>
+        </div>
+      )}
+
       {question.data?.type === "unscramble" ? (
         <div className="w-full flex flex-col items-center">
           <p className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-wider mb-2">
@@ -115,7 +146,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
             )}
           </div>
 
-          <p className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-wider mb-2">Từ khoá xáo trộn (Chạm để ghép):</p>
+          <p className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-wider mb-2">Từ khóa xáo trộn (Chạm để ghép):</p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             {availableTokens.map((token) => {
               const isUsed = selectedTokens.some(t => t.id === token.id);

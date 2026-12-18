@@ -8,6 +8,7 @@ type IqvEventName =
   | 'content_view'
   | 'game_start'
   | 'game_complete'
+  | 'level_complete'
   | 'game_replay'
   | 'game_share';
 

@@ -1,7 +1,7 @@
 {
-  "name": "IQ Kids Market - Sàn Đấu Trí Tuệ & Lập Trình Cho Bé",
+  "name": "IQ Kids — Học vui qua trò chơi trí tuệ & lập trình",
   "short_name": "IQ Kids",
-  "description": "Nền tảng trò chơi giáo dục, toán học, tư duy logic và lập trình robot trực quan dành cho học sinh Việt Nam.",
+  "description": "Trò chơi tư duy, toán học, tiếng Việt và bài học lập trình trực quan cho trẻ em. Giai đoạn học miễn phí, phụ huynh quản lý hồ sơ và tiến độ của bé.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",

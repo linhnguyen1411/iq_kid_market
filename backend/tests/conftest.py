@@ -63,6 +63,20 @@ def client(db_session):
 
 
 @pytest.fixture(scope="function")
+def payments_enabled(monkeypatch):
+    """Bật tạm cờ thanh toán cho các test kiểm tra hành vi khi monetization được bật."""
+    from app import config
+    from app.routers import wallet
+
+    monkeypatch.setattr(config, "PAYMENTS_ENABLED", True)
+    monkeypatch.setattr(wallet, "DEFAULT_BANK_ID", "970436")
+    monkeypatch.setattr(wallet, "DEFAULT_BANK_NAME", "Test Bank")
+    monkeypatch.setattr(wallet, "DEFAULT_ACCOUNT_NO", "0000000000")
+    monkeypatch.setattr(wallet, "DEFAULT_ACCOUNT_NAME", "TEST ACCOUNT")
+    yield
+
+
+@pytest.fixture(scope="function")
 def student_auth(client):
     """Tạo tài khoản học sinh và trả về token."""
     res = client.post("/api/auth/register", json={
@@ -79,6 +93,32 @@ def student_auth(client):
         "user_id": data["user"]["id"],
         "token": token,
         "headers": {"Authorization": f"Bearer {token}"},
+    }
+
+
+@pytest.fixture(scope="function")
+def parent_auth(client):
+    """Tạo tài khoản phụ huynh kèm hồ sơ con tối giản và trả về token."""
+    res = client.post("/api/auth/register", json={
+        "role": "parent",
+        "password": "ParentPass123",
+        "name": "Phụ Huynh Pytest",
+        "email": "parent_pytest@example.test",
+        "consent_accepted": True,
+        "child_nickname": "Bé Con Pytest",
+        "child_grade": 2,
+    })
+    assert res.status_code == 200, res.text
+    data = res.json()
+    token = data["access_token"]
+    child = data["children"][0]
+    return {
+        "user": data["user"],
+        "user_id": data["user"]["id"],
+        "token": token,
+        "headers": {"Authorization": f"Bearer {token}"},
+        "child": child,
+        "child_id": child["id"],
     }
 
 

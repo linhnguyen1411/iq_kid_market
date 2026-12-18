@@ -436,3 +436,9 @@ def test_13_purchase_snapshot_immutability(client, student_auth, teacher_auth, a
     assert pur.creator_revenue_share_percent == 80
     assert pur.creator_amount == 40
     assert pur.platform_amount == 10
+
+
+@pytest.fixture(autouse=True)
+def _enable_payments_for_legacy_tests(payments_enabled):
+    """Các test cũ kiểm tra hành vi khi monetization được bật (mặc định đang tắt)."""
+    yield

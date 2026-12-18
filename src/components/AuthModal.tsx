@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { 
-  X, Sparkles, User, Lock, Eye, EyeOff, CheckCircle2, AlertCircle, 
-  GraduationCap, BookOpen, ArrowRight
+import {
+  X, Sparkles, User, Lock, Eye, EyeOff, CheckCircle2, AlertCircle,
+  GraduationCap, BookOpen, ArrowRight, ShieldCheck, Mail, Phone, KeyRound,
 } from 'lucide-react';
 import { playSynthSound } from './game-engines/soundUtils';
 import { trackEvent } from '../services/analytics';
+import { api } from '../services/api';
+import type { ChildProfile, SessionFeatures } from '../types';
 
 export interface AuthSuccessPayload {
   access_token: string;
@@ -25,6 +27,8 @@ export interface AuthSuccessPayload {
     transactions: any[];
   };
   purchases: string[];
+  children?: ChildProfile[];
+  features?: SessionFeatures;
 }
 
 interface AuthModalProps {
@@ -45,19 +49,27 @@ const AVATARS = [
 
 const ROLES = [
   {
+    id: 'parent',
+    title: 'Phụ huynh',
+    icon: ShieldCheck,
+    desc: 'Quản lý hồ sơ bé bằng biệt danh, theo dõi tiến độ học tập',
+    badge: 'Chủ tài khoản gia đình',
+    activeBorder: 'border-emerald-500 bg-emerald-50/70 text-emerald-700',
+  },
+  {
     id: 'student',
     title: 'Bé Học Sinh',
     icon: GraduationCap,
-    desc: 'Giải Game IQ, học Scratch, ví Sao IQ & leo Bảng Vàng',
-    badge: 'Tặng 100 XP khởi đầu 🎁',
+    desc: 'Giải Game IQ, học lập trình và lưu tiến độ học',
+    badge: 'Học miễn phí',
     activeBorder: 'border-blue-500 bg-blue-50/70 text-blue-700',
   },
   {
     id: 'teacher',
-    title: 'Thầy Cô / Creator',
+    title: 'Thầy Cô / Sáng tạo',
     icon: BookOpen,
-    desc: 'Sáng tạo Game IQ, khóa học Scratch & kiếm doanh thu',
-    badge: 'Đăng tải game & khóa học 🎨',
+    desc: 'Sáng tạo nội dung học tập và quản lý lớp học',
+    badge: 'Dành cho giáo viên',
     activeBorder: 'border-purple-500 bg-purple-50/70 text-purple-700',
   },
 ];
@@ -71,7 +83,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onAuthSuccess,
   initialMode = 'login',
 }) => {
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -80,111 +92,216 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<'student' | 'teacher'>('student');
+  const [role, setRole] = useState<'parent' | 'student' | 'teacher'>('parent');
   const [grade, setGrade] = useState('2');
   const [avatar, setAvatar] = useState('smile_tiger');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [childNickname, setChildNickname] = useState('');
+  const [childGrade, setChildGrade] = useState('2');
+  const [childAvatar, setChildAvatar] = useState('smile_tiger');
+
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [resetRequested, setResetRequested] = useState(false);
+  const [devResetToken, setDevResetToken] = useState('');
+  const [devExpiresMinutes, setDevExpiresMinutes] = useState<number | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setMode(initialMode);
       setErrorMsg('');
       setSuccessMsg('');
+      setResetRequested(false);
+      setDevResetToken('');
+      setDevExpiresMinutes(null);
     }
   }, [isOpen, initialMode]);
 
   if (!isOpen) return null;
 
-  const getPasswordStrength = () => {
-    if (!password) return { text: '', color: 'bg-transparent', width: '0%' };
-    if (password.length < 4) return { text: 'Quá ngắn (ít nhất 4 ký tự) ❌', color: 'bg-rose-500', width: '25%' };
-    if (password.length < 6) return { text: 'Tạm được ⚠️', color: 'bg-amber-500', width: '50%' };
-    if (password.length < 8) return { text: 'Khá mạnh 👍', color: 'bg-blue-500', width: '75%' };
+  const getPasswordStrength = (pwd: string) => {
+    if (!pwd) return { text: '', color: 'bg-transparent', width: '0%' };
+    if (pwd.length < 4) return { text: 'Quá ngắn (ít nhất 4 ký tự) ❌', color: 'bg-rose-500', width: '25%' };
+    if (pwd.length < 6) return { text: 'Tạm được ⚠️', color: 'bg-amber-500', width: '50%' };
+    if (pwd.length < 8) return { text: 'Khá mạnh 👍', color: 'bg-blue-500', width: '75%' };
     return { text: 'Siêu cấp bảo mật! 🔥', color: 'bg-emerald-500', width: '100%' };
+  };
+
+  const switchMode = (nextMode: 'login' | 'register' | 'forgot') => {
+    setMode(nextMode);
+    setErrorMsg('');
+    setSuccessMsg('');
+    if (nextMode !== 'forgot') {
+      setResetRequested(false);
+      setDevResetToken('');
+    }
+    playSynthSound('click');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
+
+    if (mode === 'register') {
+      if (role === 'parent' && !consentAccepted) {
+        setErrorMsg('Vui lòng đọc và đồng ý với Điều khoản sử dụng và Quyền riêng tư dành cho phụ huynh.');
+        return;
+      }
+      if (role === 'parent' && !email.trim()) {
+        setErrorMsg('Phụ huynh cần nhập email để khôi phục tài khoản khi cần.');
+        return;
+      }
+      if (password.length < 6) {
+        setErrorMsg('Mật khẩu cần có ít nhất 6 ký tự.');
+        return;
+      }
+      if (!name.trim()) {
+        setErrorMsg('Vui lòng nhập tên hiển thị.');
+        return;
+      }
+    }
+
     setLoading(true);
 
     try {
       if (mode === 'login') {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ username: username.trim(), password }),
-        });
-        const text = await res.text().catch(() => '');
-        let data: any = {};
-        try {
-          data = text ? JSON.parse(text) : {};
-        } catch {
-          data = { detail: text || 'Không nhận được phản hồi từ máy chủ!' };
+        if (!username.trim() || !password) {
+          setErrorMsg('Vui lòng nhập tên đăng nhập (hoặc email) và mật khẩu.');
+          setLoading(false);
+          return;
         }
-        if (!res.ok) {
-          throw new Error(data.detail || 'Đăng nhập thất bại!');
-        }
+        const data = await api.auth.login({ username: username.trim(), password });
         playSynthSound('victory');
         setSuccessMsg(`Chào mừng bạn trở lại, ${data.user?.name || username}! 🎉`);
         setTimeout(() => {
-          onAuthSuccess(data);
+          onAuthSuccess(data as unknown as AuthSuccessPayload);
           onClose();
-        }, 600);
+        }, 500);
       } else {
-        const res = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({
-            username: username.trim(),
-            password,
-            name: name.trim() || username.trim(),
-            role,
-            grade: role === 'student' ? Number(grade) : undefined,
-            avatar,
-          }),
-        });
-        const text = await res.text().catch(() => '');
-        let data: any = {};
-        try {
-          data = text ? JSON.parse(text) : {};
-        } catch {
-          data = { detail: text || 'Không nhận được phản hồi từ máy chủ!' };
-        }
-        if (!res.ok) {
-          throw new Error(data.detail || 'Đăng ký thất bại!');
-        }
+        const payload =
+          role === 'parent'
+            ? {
+                password,
+                name: name.trim(),
+                role: 'parent',
+                email: email.trim().toLowerCase(),
+                phone: phone.trim() || undefined,
+                consent_accepted: consentAccepted,
+                username: username.trim() || undefined,
+                child_nickname: childNickname.trim() || undefined,
+                child_grade: childNickname.trim() ? Number(childGrade) : undefined,
+                child_avatar: childNickname.trim() ? childAvatar : undefined,
+              }
+            : {
+                password,
+                name: name.trim(),
+                role,
+                username: username.trim(),
+                grade: role === 'student' ? Number(grade) : undefined,
+                avatar,
+                email: email.trim() || undefined,
+                phone: phone.trim() || undefined,
+                consent_accepted: consentAccepted,
+              };
+        const data = await api.auth.register(payload);
         playSynthSound('victory');
-        setSuccessMsg('🎉 Đăng ký thành công! Chào mừng bạn đến với IQ Kid Market!');
+        setSuccessMsg(
+          role === 'parent'
+            ? 'Đã tạo tài khoản phụ huynh. Bạn có thể quản lý hồ sơ bé trong mục Hồ sơ phụ huynh.'
+            : 'Đăng ký thành công! Chào mừng bạn đến với IQ Kids!',
+        );
         trackEvent('signup', { screen: 'auth_register', metadata: { method: 'password', role } });
         setTimeout(() => {
-          onAuthSuccess(data);
+          onAuthSuccess(data as unknown as AuthSuccessPayload);
           onClose();
-        }, 800);
+        }, 600);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       playSynthSound('incorrect');
-      setErrorMsg(err.message || 'Có lỗi xảy ra, vui lòng thử lại!');
+      setErrorMsg(err instanceof Error ? err.message : 'Có lỗi xảy ra, vui lòng thử lại!');
     } finally {
       setLoading(false);
     }
   };
 
-  const strength = getPasswordStrength();
+  const handleForgotRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+    if (!forgotIdentifier.trim()) {
+      setErrorMsg('Vui lòng nhập tên đăng nhập hoặc email đã đăng ký.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.auth.forgotPassword(forgotIdentifier.trim());
+      setResetRequested(true);
+      setSuccessMsg(res.message || 'Nếu tài khoản tồn tại, hướng dẫn đặt lại mật khẩu đã được tạo.');
+      if (res.dev_reset_token) {
+        setDevResetToken(res.dev_reset_token);
+        setResetToken(res.dev_reset_token);
+        setDevExpiresMinutes(res.expires_in_minutes ?? 15);
+      }
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Không thể gửi yêu cầu đặt lại mật khẩu.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+    if (!resetToken.trim()) {
+      setErrorMsg('Vui lòng nhập mã đặt lại mật khẩu.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setErrorMsg('Mật khẩu mới cần có ít nhất 6 ký tự.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.auth.resetPasswordWithToken({ token: resetToken.trim(), new_password: newPassword });
+      setSuccessMsg(res.message || 'Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.');
+      setResetRequested(false);
+      setDevResetToken('');
+      setNewPassword('');
+      setForgotIdentifier('');
+      setTimeout(() => {
+        setMode('login');
+        setErrorMsg('');
+      }, 900);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Mã đặt lại không hợp lệ hoặc đã hết hạn.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const strength = getPasswordStrength(password);
   const modalWidth = mode === 'register' ? 'max-w-xl' : 'max-w-md';
+  const isParent = role === 'parent';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-md" role="presentation">
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
         className={`relative flex w-full ${modalWidth} max-h-[92vh] flex-col overflow-hidden rounded-3xl border border-white/80 bg-white shadow-2xl`}
         style={{ boxShadow: '0 25px 50px -12px rgba(99, 102, 241, 0.25)' }}
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 rounded-full bg-white/90 p-2 text-slate-400 shadow-sm transition-all hover:bg-slate-100 hover:text-slate-700"
+          aria-label="Đóng"
+          className="absolute top-3 right-3 z-10 min-h-[44px] min-w-[44px] rounded-full bg-white/90 p-2 text-slate-500 shadow-sm transition-all hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center"
         >
           <X className="h-5 w-5" />
         </button>
@@ -194,235 +311,513 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="pointer-events-none absolute -right-6 -bottom-6 h-32 w-32 rounded-full bg-yellow-400/20 blur-xl" />
 
           <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-xs font-bold text-yellow-300 backdrop-blur-md">
-            <Sparkles className="h-3.5 w-3.5" /> SMART KIDS
+            <Sparkles className="h-3.5 w-3.5" /> IQ Kids
           </div>
 
-          <h2 className="font-display text-xl font-black tracking-wide text-white drop-shadow-sm md:text-2xl">
-            {mode === 'login' ? 'ĐĂNG NHẬP THẾ GIỚI TRÍ TUỆ 🚀' : 'GIA NHẬP THẾ HỆ THÔNG THÁI ✨'}
+          <h2 id="auth-modal-title" className="font-display text-xl font-black tracking-wide text-white drop-shadow-sm md:text-2xl">
+            {mode === 'login'
+              ? 'ĐĂNG NHẬP IQ KIDS 🚀'
+              : mode === 'register'
+              ? `TẠO TÀI KHOẢN ${isParent ? 'PHỤ HUYNH' : ''} ✨`
+              : 'KHÔI PHỤC MẬT KHẨU 🔑'}
           </h2>
           <p className="mt-1 text-xs text-blue-100 opacity-90 md:text-sm">
             {mode === 'login'
-              ? 'Đăng nhập bằng tài khoản thật — xác thực JWT bảo mật'
-              : 'Tạo tài khoản để nhận quà tặng ví và bộ game khởi đầu'}
+              ? 'Đăng nhập để lưu tiến độ học tập của bé'
+              : mode === 'register'
+              ? 'Giai đoạn học miễn phí — phụ huynh là chủ tài khoản gia đình'
+              : 'Nhập tên đăng nhập hoặc email để nhận hướng dẫn đặt lại mật khẩu'}
           </p>
 
-          <div className="mx-auto mt-4 flex max-w-xs rounded-2xl border border-white/10 bg-black/20 p-1">
-            <button
-              type="button"
-              onClick={() => { setMode('login'); setErrorMsg(''); setSuccessMsg(''); playSynthSound('click'); }}
-              className={`flex-1 rounded-xl py-1.5 text-xs font-bold transition-all ${
-                mode === 'login'
-                  ? 'bg-white font-extrabold text-slate-800 shadow-md'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              Đăng Nhập
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMode('register'); setErrorMsg(''); setSuccessMsg(''); playSynthSound('click'); }}
-              className={`flex-1 rounded-xl py-1.5 text-xs font-bold transition-all ${
-                mode === 'register'
-                  ? 'bg-white font-extrabold text-slate-800 shadow-md'
-                  : 'text-white/80 hover:text-white'
-              }`}
-            >
-              Đăng Ký Mới ✨
-            </button>
-          </div>
+          {mode !== 'forgot' && (
+            <div className="mx-auto mt-4 flex max-w-xs rounded-2xl border border-white/10 bg-black/20 p-1">
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className={`min-h-[40px] flex-1 rounded-xl py-1.5 text-xs font-bold transition-all ${
+                  mode === 'login'
+                    ? 'bg-white font-extrabold text-slate-800 shadow-md'
+                    : 'text-white/80 hover:text-white'
+                }`}
+              >
+                Đăng Nhập
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMode('register')}
+                className={`min-h-[40px] flex-1 rounded-xl py-1.5 text-xs font-bold transition-all ${
+                  mode === 'register'
+                    ? 'bg-white font-extrabold text-slate-800 shadow-md'
+                    : 'text-white/80 hover:text-white'
+                }`}
+              >
+                Đăng Ký Mới ✨
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-left sm:p-6">
           {errorMsg && (
-            <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">
+            <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="min-w-0 break-words">{errorMsg}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-700">
+            <div role="status" className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-700">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="min-w-0 break-words">{successMsg}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="w-full min-w-0 space-y-4">
-            {mode === 'register' && (
-              <>
-                <div className="min-w-0">
-                  <div className="mb-1.5 flex items-center gap-2 text-xs font-extrabold uppercase text-slate-600">
-                    <span>1. Chọn Linh Vật Của Bạn</span>
-                    <span className="rounded-full bg-purple-50 px-2 py-0.5 text-[10px] font-normal normal-case text-purple-600">
-                      Avatar 3D
-                    </span>
+          {mode === 'forgot' ? (
+            <div className="space-y-4">
+              {!resetRequested ? (
+                <form onSubmit={handleForgotRequest} className="w-full min-w-0 space-y-4">
+                  <div className="min-w-0">
+                    <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-700">
+                      <Mail className="h-3.5 w-3.5 text-slate-400" /> Tên đăng nhập hoặc Email
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      autoComplete="username"
+                      placeholder="VD: ph_mehoa hoặc mehoa@email.com"
+                      value={forgotIdentifier}
+                      onChange={(e) => setForgotIdentifier(e.target.value)}
+                      className={fieldClass}
+                    />
                   </div>
-                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-                    {AVATARS.map((av) => {
-                      const isSelected = avatar === av.id;
-                      return (
-                        <button
-                          key={av.id}
-                          type="button"
-                          onClick={() => {
-                            setAvatar(av.id);
-                            playSynthSound('click');
-                          }}
-                          className={`flex min-w-0 flex-col items-center rounded-2xl border-2 p-2 transition-all ${
-                            isSelected
-                              ? `${av.bg} scale-105 shadow-md ring-2 ring-purple-400`
-                              : 'border-slate-100 bg-slate-50 opacity-70 hover:bg-slate-100 hover:opacity-100'
-                          }`}
-                        >
-                          <span className="text-2xl">{av.emoji}</span>
-                          <span className="mt-1 w-full truncate text-center text-[10px] font-bold text-slate-700">
-                            {av.label.split(' ')[0]}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="min-w-0">
-                  <div className="mb-1.5 text-xs font-extrabold uppercase text-slate-600">
-                    2. Bạn Là Ai? (Chọn Vai Trò)
-                  </div>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                    {ROLES.map((r) => {
-                      const isSelected = role === r.id;
-                      const IconComponent = r.icon;
-                      return (
-                        <button
-                          key={r.id}
-                          type="button"
-                          onClick={() => {
-                            setRole(r.id as 'student' | 'teacher');
-                            playSynthSound('click');
-                          }}
-                          className={`relative flex min-w-0 flex-col justify-between rounded-2xl border-2 p-3 text-left transition-all ${
-                            isSelected
-                              ? `${r.activeBorder} scale-[1.02] shadow-sm ring-2 ring-blue-300 ring-offset-1`
-                              : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                          }`}
-                        >
-                          <div>
-                            <div className="mb-1 flex items-center justify-between gap-1">
-                              <span className="text-xs font-extrabold">{r.title}</span>
-                              <IconComponent className="h-4 w-4 shrink-0 opacity-80" />
-                            </div>
-                            <p className="line-clamp-2 text-[10px] opacity-75">{r.desc}</p>
-                          </div>
-                          <span className="mt-2 inline-block rounded-md bg-purple-50 px-1.5 py-0.5 text-[9px] font-bold text-purple-600">
-                            {r.badge}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {role === 'student' && (
-                  <div className="flex flex-col gap-2 rounded-2xl border border-blue-100 bg-blue-50/70 p-3 sm:flex-row sm:items-center sm:justify-between">
-                    <span className="text-xs font-bold text-blue-900">
-                      🎒 Chọn khối lớp học tập của bé:
-                    </span>
-                    <select
-                      value={grade}
-                      onChange={(e) => setGrade(e.target.value)}
-                      className="w-full rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-extrabold text-blue-700 shadow-sm outline-none sm:w-auto"
-                    >
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
-                        <option key={g} value={g}>Lớp {g}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div className="min-w-0">
-                  <label className="mb-1 block text-xs font-bold text-slate-700">
-                    Họ và Tên Hiển Thị
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="VD: Bé Minh Anh hoặc Cô Lan Anh"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className={fieldClass}
-                  />
-                </div>
-              </>
-            )}
-
-            <div className="min-w-0">
-              <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-700">
-                <User className="h-3.5 w-3.5 text-slate-400" /> Tên Đăng Nhập
-              </label>
-              <input
-                type="text"
-                required
-                autoComplete="username"
-                placeholder="VD: kid_binh, teacher_lan..."
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className={fieldClass}
-              />
-            </div>
-
-            <div className="min-w-0">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <label className="flex items-center gap-1 text-xs font-bold text-slate-700">
-                  <Lock className="h-3.5 w-3.5 text-slate-400" /> Mật Khẩu
-                </label>
-                {mode === 'register' && strength.text && (
-                  <span className="text-[10px] font-bold text-slate-500">{strength.text}</span>
-                )}
-              </div>
-              <div className="relative min-w-0">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  placeholder="Nhập mật khẩu..."
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={`${fieldClass} pr-11`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-
-              {mode === 'register' && password && (
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full transition-all duration-300 ${strength.color}`}
-                    style={{ width: strength.width }}
-                  />
-                </div>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3.5 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loading ? (
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex w-full min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {loading ? (
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    ) : (
+                      <>
+                        <span>GỬI YÊU CẦU ĐẶT LẠI</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="w-full min-h-[44px] text-xs font-bold text-indigo-600 hover:underline"
+                  >
+                    Quay lại đăng nhập
+                  </button>
+                </form>
               ) : (
+                <form onSubmit={handleResetPassword} className="w-full min-w-0 space-y-4">
+                  <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-3 text-xs font-semibold text-blue-900">
+                    {devResetToken
+                      ? `Môi trường thử nghiệm chưa gửi email thật. Mã đặt lại dùng một lần đã được điền sẵn (hết hạn sau ${devExpiresMinutes ?? 15} phút).`
+                      : 'Vui lòng kiểm tra email để lấy mã đặt lại mật khẩu, sau đó nhập mã bên dưới.'}
+                  </div>
+                  <div className="min-w-0">
+                    <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-700">
+                      <KeyRound className="h-3.5 w-3.5 text-slate-400" /> Mã đặt lại mật khẩu
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      autoComplete="one-time-code"
+                      placeholder="Nhập mã đặt lại"
+                      value={resetToken}
+                      onChange={(e) => setResetToken(e.target.value)}
+                      className={fieldClass}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-700">
+                      <Lock className="h-3.5 w-3.5 text-slate-400" /> Mật khẩu mới
+                    </label>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      placeholder="Ít nhất 6 ký tự"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className={fieldClass}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex w-full min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {loading ? (
+                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    ) : (
+                      <span>ĐẶT LẠI MẬT KHẨU</span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResetRequested(false)}
+                    className="w-full min-h-[44px] text-xs font-bold text-indigo-600 hover:underline"
+                  >
+                    Gửi lại yêu cầu khác
+                  </button>
+                </form>
+              )}
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
+                Tài khoản của bé do phụ huynh quản lý không cần email riêng. Phụ huynh hãy đăng nhập bằng tài khoản
+                phụ huynh để khôi phục hoặc quản lý hồ sơ bé.
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="w-full min-w-0 space-y-4">
+              {mode === 'register' && (
                 <>
-                  <span>{mode === 'login' ? 'ĐĂNG NHẬP NGAY' : 'HOÀN TẤT ĐĂNG KÝ'}</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <div className="min-w-0">
+                    <div className="mb-1.5 text-xs font-extrabold uppercase text-slate-600">
+                      1. Bạn Là Ai? (Chọn Vai Trò)
+                    </div>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                      {ROLES.map((r) => {
+                        const isSelected = role === r.id;
+                        const IconComponent = r.icon;
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => {
+                              setRole(r.id as 'parent' | 'student' | 'teacher');
+                              setErrorMsg('');
+                              playSynthSound('click');
+                            }}
+                            className={`relative flex min-w-0 flex-col justify-between rounded-2xl border-2 p-3 text-left transition-all min-h-[88px] ${
+                              isSelected
+                                ? `${r.activeBorder} shadow-sm ring-2 ring-blue-300 ring-offset-1`
+                                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                            }`}
+                          >
+                            <div>
+                              <div className="mb-1 flex items-center justify-between gap-1">
+                                <span className="text-xs font-extrabold">{r.title}</span>
+                                <IconComponent className="h-4 w-4 shrink-0 opacity-80" />
+                              </div>
+                              <p className="line-clamp-2 text-[10px] opacity-75">{r.desc}</p>
+                            </div>
+                            <span className="mt-2 inline-block rounded-md bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700">
+                              {r.badge}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {role !== 'parent' && (
+                    <div className="min-w-0">
+                      <div className="mb-1.5 flex items-center gap-2 text-xs font-extrabold uppercase text-slate-600">
+                        <span>2. Chọn Linh Vật Của Bạn</span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                        {AVATARS.map((av) => {
+                          const isSelected = avatar === av.id;
+                          return (
+                            <button
+                              key={av.id}
+                              type="button"
+                              onClick={() => {
+                                setAvatar(av.id);
+                                playSynthSound('click');
+                              }}
+                              className={`flex min-w-0 flex-col items-center rounded-2xl border-2 p-2 transition-all min-h-[64px] ${
+                                isSelected
+                                  ? `${av.bg} scale-105 shadow-md ring-2 ring-purple-400`
+                                  : 'border-slate-100 bg-slate-50 opacity-70 hover:bg-slate-100 hover:opacity-100'
+                              }`}
+                            >
+                              <span className="text-2xl">{av.emoji}</span>
+                              <span className="mt-1 w-full truncate text-center text-[10px] font-bold text-slate-700">
+                                {av.label.split(' ')[0]}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {isParent && (
+                    <div className="space-y-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3">
+                      <div className="text-xs font-extrabold uppercase text-emerald-800">
+                        Hồ sơ bé (không bắt buộc)
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-emerald-900/80">
+                        Chỉ dùng biệt danh thân thiện cho bé, không nhập họ tên thật hay thông tin liên hệ của trẻ.
+                        Bạn có thể thêm hoặc sửa hồ sơ bé sau trong trang Hồ sơ phụ huynh.
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="min-w-0">
+                          <label htmlFor="child-nickname" className="mb-1 block text-xs font-bold text-slate-700">
+                            Biệt danh của bé
+                          </label>
+                          <input
+                            id="child-nickname"
+                            type="text"
+                            maxLength={30}
+                            placeholder="VD: Bé Mèo, Sóc Nhỏ..."
+                            value={childNickname}
+                            onChange={(e) => setChildNickname(e.target.value)}
+                            className={fieldClass}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <label htmlFor="child-grade" className="mb-1 block text-xs font-bold text-slate-700">
+                            Lớp của bé
+                          </label>
+                          <select
+                            id="child-grade"
+                            value={childGrade}
+                            onChange={(e) => setChildGrade(e.target.value)}
+                            className={fieldClass}
+                          >
+                            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
+                              <option key={g} value={g}>Lớp {g}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      {childNickname.trim() && (
+                        <div>
+                          <div className="mb-1 text-xs font-bold text-slate-700">Linh vật của bé</div>
+                          <div className="flex flex-wrap gap-2">
+                            {AVATARS.map((av) => (
+                              <button
+                                key={av.id}
+                                type="button"
+                                aria-label={av.label}
+                                aria-pressed={childAvatar === av.id}
+                                onClick={() => setChildAvatar(av.id)}
+                                className={`min-h-[44px] min-w-[44px] rounded-xl border-2 text-xl flex items-center justify-center transition-all ${
+                                  childAvatar === av.id
+                                    ? `${av.bg} ring-2 ring-purple-400`
+                                    : 'border-slate-200 bg-white'
+                                }`}
+                              >
+                                {av.emoji}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="min-w-0">
+                    <label htmlFor="auth-name" className="mb-1 block text-xs font-bold text-slate-700">
+                      {isParent ? 'Tên hiển thị của phụ huynh' : 'Biệt danh / Tên hiển thị'}
+                    </label>
+                    <input
+                      id="auth-name"
+                      type="text"
+                      required
+                      placeholder={isParent ? 'VD: Chị Hoa (mẹ của bé)' : 'VD: Sóc Nhỏ'}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className={fieldClass}
+                    />
+                  </div>
                 </>
               )}
-            </button>
-          </form>
+
+              {mode === 'register' && (
+                <>
+                  <div className="min-w-0">
+                    <label htmlFor="auth-email" className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-700">
+                      <Mail className="h-3.5 w-3.5 text-slate-400" /> Email {isParent ? '(bắt buộc)' : '(không bắt buộc)'}
+                    </label>
+                    <input
+                      id="auth-email"
+                      type="email"
+                      required={isParent}
+                      autoComplete="email"
+                      placeholder="VD: phuhuynh@email.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className={fieldClass}
+                    />
+                    {isParent && (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Dùng để khôi phục tài khoản và liên hệ khi cần thiết. Không dùng email của trẻ.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <label htmlFor="auth-phone" className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-700">
+                      <Phone className="h-3.5 w-3.5 text-slate-400" /> Số điện thoại (không bắt buộc)
+                    </label>
+                    <input
+                      id="auth-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      inputMode="tel"
+                      placeholder="VD: 09xx xxx xxx"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className={fieldClass}
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="min-w-0">
+                <label htmlFor="auth-username" className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-700">
+                  <User className="h-3.5 w-3.5 text-slate-400" />{' '}
+                  {mode === 'login' ? 'Tên đăng nhập hoặc Email' : isParent ? 'Tên đăng nhập (không bắt buộc)' : 'Tên đăng nhập'}
+                </label>
+                <input
+                  id="auth-username"
+                  type="text"
+                  required={mode === 'login' || !isParent}
+                  autoComplete="username"
+                  placeholder={mode === 'login' ? 'VD: ph_mehoa hoặc mehoa@email.com' : 'VD: mehoa_2026'}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className={fieldClass}
+                />
+                {mode === 'register' && isParent && (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Nếu để trống, hệ thống tự tạo tên đăng nhập từ email của bạn.
+                  </p>
+                )}
+              </div>
+
+              {mode === 'register' && role === 'student' && (
+                <div className="flex flex-col gap-2 rounded-2xl border border-blue-100 bg-blue-50/70 p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <label htmlFor="auth-grade" className="text-xs font-bold text-blue-900">
+                    Chọn lớp học tập của bé:
+                  </label>
+                  <select
+                    id="auth-grade"
+                    value={grade}
+                    onChange={(e) => setGrade(e.target.value)}
+                    className="min-h-[44px] w-full rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-extrabold text-blue-700 shadow-sm outline-none sm:w-auto"
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
+                      <option key={g} value={g}>Lớp {g}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="min-w-0">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label htmlFor="auth-password" className="flex items-center gap-1 text-xs font-bold text-slate-700">
+                    <Lock className="h-3.5 w-3.5 text-slate-400" /> Mật Khẩu
+                  </label>
+                  {mode === 'register' && strength.text && (
+                    <span className="text-[10px] font-bold text-slate-500">{strength.text}</span>
+                  )}
+                </div>
+                <div className="relative min-w-0">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    placeholder={mode === 'register' ? 'Ít nhất 6 ký tự' : 'Nhập mật khẩu...'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className={`${fieldClass} pr-12`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    className="absolute top-1/2 right-1 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                {mode === 'register' && password && (
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className={`h-full transition-all duration-300 ${strength.color}`}
+                      style={{ width: strength.width }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {mode === 'register' && (
+                <label className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={consentAccepted}
+                    onChange={(e) => setConsentAccepted(e.target.checked)}
+                    required={isParent}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-indigo-600"
+                  />
+                  <span className="min-w-0 leading-relaxed">
+                    {isParent ? (
+                      <>
+                        Tôi là cha/mẹ hoặc người giám hộ hợp pháp của trẻ và đồng ý với{' '}
+                        <a href="/dieu-khoan" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
+                          Điều khoản sử dụng
+                        </a>{' '}
+                        và{' '}
+                        <a href="/quyen-rieng-tu" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
+                          Chính sách quyền riêng tư
+                        </a>
+                        , bao gồm việc đồng ý cho trẻ sử dụng tài khoản dưới sự giám sát của tôi.
+                      </>
+                    ) : (
+                      <>
+                        Tôi đồng ý với{' '}
+                        <a href="/dieu-khoan" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
+                          Điều khoản sử dụng
+                        </a>{' '}
+                        và{' '}
+                        <a href="/quyen-rieng-tu" target="_blank" rel="noreferrer" className="font-bold text-indigo-600 underline">
+                          Chính sách quyền riêng tư
+                        </a>
+                        .
+                      </>
+                    )}
+                  </span>
+                </label>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex w-full min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3.5 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading ? (
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                ) : (
+                  <>
+                    <span>{mode === 'login' ? 'ĐĂNG NHẬP NGAY' : 'HOÀN TẤT ĐĂNG KÝ'}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => switchMode('forgot')}
+                  className="w-full min-h-[44px] text-xs font-bold text-indigo-600 hover:underline"
+                >
+                  Quên mật khẩu?
+                </button>
+              )}
+            </form>
+          )}
         </div>
       </div>
     </div>

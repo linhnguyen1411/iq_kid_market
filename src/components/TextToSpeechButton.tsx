@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Volume2, VolumeX } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Volume2, Square } from 'lucide-react';
 
 interface TextToSpeechButtonProps {
   text: string;
@@ -8,29 +8,57 @@ interface TextToSpeechButtonProps {
 
 export const TextToSpeechButton: React.FC<TextToSpeechButtonProps> = ({ text, className = '' }) => {
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  const stopSpeaking = () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    utteranceRef.current = null;
+    setIsSpeaking(false);
+  };
+
+  useEffect(() => {
+    stopSpeaking();
+    return () => {
+      stopSpeaking();
+    };
+  }, [text]);
+
+  useEffect(() => {
+    return () => stopSpeaking();
+  }, []);
 
   const handleSpeak = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) return;
 
-    // If already speaking, cancel
     if (isSpeaking) {
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
+      stopSpeaking();
       return;
     }
 
-    window.speechSynthesis.cancel(); // Stop any previous speech
+    stopSpeaking();
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'vi-VN';
-    utterance.rate = 0.9; // Slow and clear for kids
-    utterance.pitch = 1.1; // Cheerful friendly pitch
+    utterance.rate = 0.9;
+    utterance.pitch = 1.1;
 
     utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
+    utterance.onend = () => {
+      if (utteranceRef.current === utterance) {
+        utteranceRef.current = null;
+        setIsSpeaking(false);
+      }
+    };
+    utterance.onerror = () => {
+      if (utteranceRef.current === utterance) {
+        utteranceRef.current = null;
+        setIsSpeaking(false);
+      }
+    };
 
+    utteranceRef.current = utterance;
     window.speechSynthesis.speak(utterance);
   };
 
@@ -38,14 +66,23 @@ export const TextToSpeechButton: React.FC<TextToSpeechButtonProps> = ({ text, cl
     <button
       type="button"
       onClick={handleSpeak}
-      title={isSpeaking ? 'Dừng đọc' : 'Bấm để nghe đọc đề bài'}
-      className={`min-h-[44px] min-w-[44px] p-2.5 rounded-xl transition-all cursor-pointer flex items-center justify-center shrink-0 ${
+      title={isSpeaking ? 'Dừng đọc' : 'Nghe đọc đề bài'}
+      aria-label={isSpeaking ? 'Dừng đọc' : 'Nghe đọc đề bài'}
+      aria-pressed={isSpeaking}
+      className={`min-h-[44px] min-w-[44px] px-3 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 text-xs font-bold shrink-0 ${
         isSpeaking
-          ? 'bg-amber-100 text-amber-700 animate-pulse ring-2 ring-amber-300'
+          ? 'bg-amber-100 text-amber-800 ring-2 ring-amber-300'
           : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-600'
       } ${className}`}
     >
-      <Volume2 className={`w-4 h-4 ${isSpeaking ? 'animate-bounce' : ''}`} />
+      {isSpeaking ? (
+        <>
+          <Square className="w-3.5 h-3.5 fill-current" />
+          <span>Dừng đọc</span>
+        </>
+      ) : (
+        <Volume2 className="w-4 h-4" />
+      )}
     </button>
   );
 };

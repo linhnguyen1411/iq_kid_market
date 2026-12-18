@@ -21,7 +21,7 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
   onSuccess,
   onNavigateToWallet,
 }) => {
-  const { user, wallet, addPurchase, updateUserWallet, refreshSession, openAuthModal } = useAuth();
+  const { user, wallet, addPurchase, updateUserWallet, refreshSession, openAuthModal, paymentsEnabled } = useAuth();
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -29,8 +29,10 @@ export const PurchaseModal: React.FC<PurchaseModalProps> = ({
 
   // Đồng bộ số dư thật từ server mỗi lần mở modal mua
   useEffect(() => {
-    void refreshSession();
-  }, [refreshSession]);
+    if (paymentsEnabled) void refreshSession();
+  }, [refreshSession, paymentsEnabled]);
+
+  if (!paymentsEnabled) return null;
 
   const currentBalance = Number(wallet?.balance);
   const safeBalance = Number.isFinite(currentBalance) ? currentBalance : 0;

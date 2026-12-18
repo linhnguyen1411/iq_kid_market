@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy import func
@@ -6,6 +7,11 @@ from .. import models, schemas
 from ..database import get_db
 
 router = APIRouter(tags=["misc"])
+
+
+def _public_rank_id(user_id: str) -> str:
+    """Mã hiển thị ẩn danh cho bảng xếp hạng công khai (không lộ user id gốc của trẻ)."""
+    return "anon_" + hashlib.sha256(f"iqkids_lb_{user_id}".encode("utf-8")).hexdigest()[:12]
 
 
 @router.get("/api/scores/leaderboard")
@@ -25,12 +31,15 @@ def get_leaderboard(
     now = datetime.utcnow()
 
     # 1. Xếp hạng theo trò chơi cụ thể (Game-specific Leaderboard)
+    # Quyền riêng tư trẻ em: chỉ hiển thị học sinh đã được phụ huynh bật đồng ý (opt-in),
+    # dùng biệt danh (nickname) và KHÔNG công khai tên thật / username / khối lớp.
     if gameId and gameId != "all":
         q = (
             db.query(models.Attempt, models.User)
             .join(models.User, models.Attempt.user_id == models.User.id)
             .filter(models.Attempt.game_id == gameId)
-            .filter(models.User.role != "admin")
+            .filter(models.User.role == "student")
+            .filter(models.User.leaderboard_opt_in == True)  # noqa: E712
         )
 
         if grade is not None:
@@ -50,11 +59,11 @@ def get_leaderboard(
 
         return [
             {
-                "userId": user.id,
-                "username": user.username,
-                "name": user.name,
+                "userId": _public_rank_id(user.id),
+                "username": user.leaderboard_nickname or "Bạn nhỏ",
+                "name": user.leaderboard_nickname or "Bạn nhỏ",
                 "avatar": user.avatar or "smile_tiger",
-                "grade": user.grade,
+                "grade": None,
                 "gameId": attempt.game_id,
                 "score": attempt.score,
                 "levelNum": attempt.level_num,
@@ -90,6 +99,7 @@ def get_leaderboard(
             db.query(models.User, func.coalesce(score_subq.c.period_score, 0).label("score"))
             .join(score_subq, models.User.id == score_subq.c.user_id)
             .filter(models.User.role == "student")
+            .filter(models.User.leaderboard_opt_in == True)  # noqa: E712
         )
         if grade is not None:
             q = q.filter(models.User.grade == grade)
@@ -106,11 +116,11 @@ def get_leaderboard(
 
         return [
             {
-                "userId": u.id,
-                "username": u.username,
-                "name": u.name,
+                "userId": _public_rank_id(u.id),
+                "username": u.leaderboard_nickname or "Bạn nhỏ",
+                "name": u.leaderboard_nickname or "Bạn nhỏ",
                 "avatar": u.avatar or "smile_tiger",
-                "grade": u.grade,
+                "grade": None,
                 "gameId": "all",
                 "score": int(period_score),
                 "xp": u.xp or 0,
@@ -122,7 +132,11 @@ def get_leaderboard(
         ]
 
     # Mặc định: Xếp hạng toàn thời gian theo tổng điểm XP & Cấp độ học sinh
-    user_q = db.query(models.User).filter(models.User.role == "student")
+    user_q = (
+        db.query(models.User)
+        .filter(models.User.role == "student")
+        .filter(models.User.leaderboard_opt_in == True)  # noqa: E712
+    )
     if grade is not None:
         user_q = user_q.filter(models.User.grade == grade)
 
@@ -130,11 +144,11 @@ def get_leaderboard(
 
     return [
         {
-            "userId": u.id,
-            "username": u.username,
-            "name": u.name,
+            "userId": _public_rank_id(u.id),
+            "username": u.leaderboard_nickname or "Bạn nhỏ",
+            "name": u.leaderboard_nickname or "Bạn nhỏ",
             "avatar": u.avatar or "smile_tiger",
-            "grade": u.grade,
+            "grade": None,
             "gameId": "all",
             "score": u.xp or 0,
             "xp": u.xp or 0,

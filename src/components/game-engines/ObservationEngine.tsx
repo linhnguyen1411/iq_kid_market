@@ -6,10 +6,12 @@ import type { GameEngineProps } from "./types";
 export default function ObservationEngine({ question, onComplete }: GameEngineProps) {
   const [solved, setSolved] = useState(false);
   const [isObsFailed, setIsObsFailed] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     setSolved(false);
     setIsObsFailed(false);
+    setFeedback(null);
   }, [question]);
 
   const handleTap = (cell: string, r: number, c: number) => {
@@ -28,12 +30,18 @@ export default function ObservationEngine({ question, onComplete }: GameEnginePr
       if (!isCorrect) {
         playSynthSound('incorrect');
         setIsObsFailed(true);
+        setFeedback(
+          question.data?.hint ||
+            question.data?.explanation ||
+            'Chưa đúng ô rồi! Con hãy quan sát kỹ hình và thử lại nhé.',
+        );
         setTimeout(() => setIsObsFailed(false), 800);
         return;
       }
     }
 
     playSynthSound('correct');
+    setFeedback(null);
     setSolved(true);
     playSynthSound('victory');
     onComplete(question.points, { row: r, col: c, cell: cellText, answer: cellText });
@@ -47,6 +55,16 @@ export default function ObservationEngine({ question, onComplete }: GameEnginePr
       <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 sm:p-5 mb-4 sm:mb-6 text-center text-slate-700 font-bold text-xs sm:text-sm w-full break-words">
         👀 {question.prompt}
       </div>
+
+      {feedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full mb-4 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 text-left break-words"
+        >
+          💡 {feedback}
+        </div>
+      )}
 
       <div className="bg-white border-2 border-slate-100 shadow rounded-2xl p-2 sm:p-5 w-full max-w-full overflow-x-auto no-scrollbar flex flex-col gap-2 sm:gap-2.5 justify-center items-center">
         <div

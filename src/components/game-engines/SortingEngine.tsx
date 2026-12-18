@@ -8,6 +8,7 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
   const [sortingCurrentOrder, setSortingCurrentOrder] = useState<any[]>([]);
   const [isSortingFailed, setIsSortingFailed] = useState(false);
   const [solved, setSolved] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     const items = question.data?.items || [];
@@ -15,6 +16,7 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
     setSortingCurrentOrder([]);
     setIsSortingFailed(false);
     setSolved(false);
+    setFeedback(null);
   }, [question]);
 
   const handleItemSelect = (item: any) => {
@@ -33,12 +35,18 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
       const isSequenceCorrect = newOrder.every((elem, idx) => String(elem.id) === String(correctSequence[idx]));
       if (isSequenceCorrect) {
         playSynthSound('correct');
+        setFeedback(null);
         setSolved(true);
         playSynthSound('victory');
         onComplete(question.points, { sequence: finalIds, orderedIds: finalIds });
       } else {
         playSynthSound('incorrect');
         setIsSortingFailed(true);
+        setFeedback(
+          question.data?.hint ||
+            question.data?.explanation ||
+            'Thứ tự chưa đúng rồi! Con hãy sắp xếp lại các bước cho hợp lý nhé.',
+        );
         setTimeout(() => {
           setIsSortingFailed(false);
           setSortingPool(shuffleArray([...initialItems]));
@@ -65,6 +73,16 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
       <div className="bg-emerald-50/40 border-2 border-emerald-100 rounded-2xl p-4 sm:p-5 mb-4 sm:mb-6 text-center text-slate-800 font-bold text-xs md:text-sm w-full break-words">
         ⏳ {question.prompt || question.data?.instruction}
       </div>
+
+      {feedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full mb-4 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 text-left break-words"
+        >
+          💡 {feedback}
+        </div>
+      )}
 
       <div className="w-full mb-5 sm:mb-6">
         <p className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-wider mb-2">

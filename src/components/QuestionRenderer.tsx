@@ -1,9 +1,20 @@
 import React, { useState, useEffect } from "react";
-import { Sparkles, Award, ArrowRight } from "lucide-react";
+import { Sparkles, Award, ArrowRight, AlertCircle, Lightbulb, RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { GAME_ENGINES } from "./game-engines/registry";
 import type { Question } from "./game-engines/types";
 import TextToSpeechButton from "./TextToSpeechButton";
+
+export interface AttemptOutcome {
+  success?: boolean;
+  isCorrect?: boolean;
+  feedback?: string;
+  hint?: string | null;
+  retryAllowed?: boolean;
+  requiresAccount?: boolean;
+  guest?: boolean;
+  xpAwarded?: number;
+}
 
 export interface QuestionRendererProps {
   key?: React.Key;
@@ -11,13 +22,15 @@ export interface QuestionRendererProps {
   levelNum: number;
   xpReward: number;
   coinReward: number;
-  onSuccess: (score: number, submittedAnswer?: any) => void | Promise<void>;
+  onSuccess: (score: number, submittedAnswer?: any) => void | AttemptOutcome | Promise<void | AttemptOutcome>;
   onBack: () => void;
   /**
    * true (mặc định, dùng admin preview): hiện màn thưởng local rồi mới gọi onSuccess.
    * false (GamePlayPage): gọi onSuccess ngay khi giải xong — parent hiện thưởng từ API (tránh double UI).
    */
   showLocalRewardScreen?: boolean;
+  /** Chỉ hiện thưởng xu khi bật thanh toán (mặc định tắt trong giai đoạn miễn phí). */
+  showCoins?: boolean;
 }
 
 export default function QuestionRenderer({
@@ -28,6 +41,7 @@ export default function QuestionRenderer({
   onSuccess,
   onBack,
   showLocalRewardScreen = true,
+  showCoins = false,
 }: QuestionRendererProps) {
   const [levelSolved, setLevelSolved] = useState(false);
   const [scoreEarned, setScoreEarned] = useState(0);
@@ -35,6 +49,8 @@ export default function QuestionRenderer({
   const [seconds, setSeconds] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; hint?: string | null } | null>(null);
+  const [engineKey, setEngineKey] = useState(0);
 
   // Reset khi đổi màn / câu hỏi (không phụ thuộc object identity từng render)
   useEffect(() => {
@@ -44,12 +60,14 @@ export default function QuestionRenderer({
     setSeconds(0);
     setSubmitting(false);
     setSubmitError(null);
+    setFeedback(null);
+    setEngineKey((k) => k + 1);
   }, [levelNum, question.id, question.prompt, question.question_type]);
 
   // Timer trong lúc chơi
   useEffect(() => {
     if (levelSolved || submitting) return;
-    const interval = setInterval(() => setSeconds(s => s + 1), 1000);
+    const interval = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(interval);
   }, [levelSolved, submitting]);
 
@@ -64,11 +82,22 @@ export default function QuestionRenderer({
     if (submitting) return;
     setSubmitting(true);
     try {
-      await Promise.resolve(onSuccess(score, submittedAnswer));
+      const outcome = await Promise.resolve(onSuccess(score, submittedAnswer));
+      if (outcome && (outcome.isCorrect === false || outcome.success === false)) {
+        setSubmitting(false);
+        setFeedback({
+          message: outcome.feedback || 'Chưa đúng rồi! Con hãy đọc lại đề và thử lại nhé.',
+          hint: outcome.hint || null,
+        });
+        setEngineKey((k) => k + 1);
+        return;
+      }
       // Parent unmount khi thành công (levelCompleted). Nếu vẫn mount → giữ submitting đến khi parent đổi.
     } catch (err: any) {
       setSubmitting(false);
-      setSubmitError(err?.message || "Không ghi nhận được kết quả. Thử lại nhé!");
+      setSubmitError(
+        err?.message || "Kết nối bị gián đoạn. Kết quả vẫn được giữ, con hãy thử gửi lại nhé!",
+      );
     }
   };
 
@@ -79,6 +108,11 @@ export default function QuestionRenderer({
   const handleRetrySubmit = () => {
     setSubmitError(null);
     void handleEngineComplete(scoreEarned, submittedAnswerPayload);
+  };
+
+  const handleRetryAnswer = () => {
+    setFeedback(null);
+    setEngineKey((k) => k + 1);
   };
 
   const Engine = GAME_ENGINES[question.question_type];
@@ -97,8 +131,8 @@ export default function QuestionRenderer({
             ↩️ Thoát
           </button>
           <div className="min-w-0">
-            <h5 className="font-display text-[10px] sm:text-xs tracking-wide text-kids-blue uppercase truncate">Hệ Thống Smart Puzzle</h5>
-            <h3 className="font-display text-base sm:text-lg md:text-xl text-slate-800 truncate">Màn Chơi Số {levelNum}</h3>
+            <h5 className="font-display text-[10px] sm:text-xs tracking-wide text-kids-blue uppercase truncate">Vui học cùng IQ Kids</h5>
+            <h3 className="font-display text-base sm:text-lg md:text-xl text-slate-800 truncate">Màn chơi số {levelNum}</h3>
           </div>
         </div>
 
@@ -129,13 +163,22 @@ export default function QuestionRenderer({
             className="text-center py-10 flex flex-col items-center gap-4"
           >
             <p className="text-sm font-bold text-rose-600 max-w-md">{submitError}</p>
-            <button
-              type="button"
-              onClick={handleRetrySubmit}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black"
-            >
-              Thử ghi nhận lại
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={handleRetrySubmit}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black cursor-pointer"
+              >
+                Thử gửi lại
+              </button>
+              <button
+                type="button"
+                onClick={onBack}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-black cursor-pointer"
+              >
+                Về trang chơi
+              </button>
+            </div>
           </motion.div>
         ) : submitting && !showLocalRewardScreen ? (
           <motion.div
@@ -152,15 +195,47 @@ export default function QuestionRenderer({
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="w-full min-w-0 min-h-[250px] flex items-center justify-center"
+            className="w-full min-w-0 min-h-[250px] flex flex-col items-center justify-center gap-4"
           >
+            {feedback && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="w-full max-w-lg rounded-2xl border-2 border-amber-200 bg-amber-50 p-3.5 sm:p-4 text-left"
+              >
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-bold text-amber-900 break-words">{feedback.message}</p>
+                    {feedback.hint && (
+                      <p className="mt-1.5 text-xs text-amber-800 flex items-start gap-1.5 break-words">
+                        <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
+                        <span><strong>Gợi ý:</strong> {feedback.hint}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRetryAnswer}
+                  className="mt-3 min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Thử lại</span>
+                </button>
+              </div>
+            )}
             {Engine ? (
-              <Engine question={question} onComplete={(score, submittedAnswer) => { void handleEngineComplete(score, submittedAnswer); }} />
+              <Engine
+                key={`${question.id}-${engineKey}`}
+                question={question}
+                onComplete={(score, submittedAnswer) => { void handleEngineComplete(score, submittedAnswer); }}
+              />
             ) : (
               <div className="text-center text-rose-500 font-bold text-sm p-8">
-                ⚠️ Chưa có game engine cho question_type: "{question.question_type}".
+                ⚠️ Màn chơi này chưa có dạng câu hỏi "{question.question_type}" được hỗ trợ.
                 <br />
-                Kiểm tra <code>src/components/game-engines/registry.ts</code>.
+                Con hãy quay lại chọn trò chơi khác nhé!
               </div>
             )}
           </motion.div>
@@ -178,25 +253,27 @@ export default function QuestionRenderer({
 
             <h2 className="font-display text-2xl md:text-3xl text-emerald-600 mb-2">QUÁ TUYỆT VỜI! 🎉</h2>
             <p className="text-slate-600 text-sm md:text-base max-w-md mb-6 leading-relaxed">
-              Bạn nhỏ đã vận dụng tư duy xuất sắc giải mã thành công màn chơi này!
+              Bạn nhỏ đã giải xong màn chơi này rồi!
             </p>
 
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 md:gap-5 w-full max-w-md mb-6 sm:mb-8">
+            <div className={`grid ${showCoins ? 'grid-cols-3' : 'grid-cols-2'} gap-2 sm:gap-3 md:gap-5 w-full max-w-md mb-6 sm:mb-8`}>
               <div className="bg-blue-50 border border-blue-100 rounded-2xl p-2.5 sm:p-4 flex flex-col items-center min-w-0">
                 <span className="text-lg sm:text-xl md:text-2xl mb-1">⭐️</span>
                 <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Điểm số</span>
                 <span className="font-mono font-bold text-xs sm:text-sm md:text-base text-blue-700">+{scoreEarned}</span>
               </div>
-              <div className="bg-yellow-50 border border-yellow-100 rounded-2xl p-2.5 sm:p-4 flex flex-col items-center min-w-0">
+              <div className="bg-yellow-50 border border-yellow-100 rounded-2xl p-3 flex flex-col items-center min-w-0">
                 <span className="text-lg sm:text-xl md:text-2xl mb-1">⚡</span>
                 <span className="text-[10px] sm:text-xs text-slate-500 font-medium font-sans">Kinh nghiệm</span>
                 <span className="font-mono font-bold text-xs sm:text-sm md:text-base text-yellow-700">+{xpReward} XP</span>
               </div>
-              <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-2.5 sm:p-4 flex flex-col items-center min-w-0">
-                <span className="text-lg sm:text-xl md:text-2xl mb-1">🪙</span>
-                <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Sao Xu</span>
-                <span className="font-mono font-bold text-xs sm:text-sm md:text-base text-emerald-700">+{coinReward} xu</span>
-              </div>
+              {showCoins && (
+                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-2.5 sm:p-4 flex flex-col items-center min-w-0">
+                  <span className="text-lg sm:text-xl md:text-2xl mb-1">🪙</span>
+                  <span className="text-[10px] sm:text-xs text-slate-500 font-medium">Điểm thưởng</span>
+                  <span className="font-mono font-bold text-xs sm:text-sm md:text-base text-emerald-700">+{coinReward} xu</span>
+                </div>
+              )}
             </div>
 
             <button

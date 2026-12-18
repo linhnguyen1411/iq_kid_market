@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from .. import models, schemas
+from .. import models, schemas, game_config
 from ..database import get_db
 from ..auth_utils import require_roles, get_current_user_required, get_current_user_optional
 from ..daily_quests import update_quest_progress, XP_PER_LEVEL
@@ -162,7 +162,13 @@ def get_scratch_courses(
         lessons_data = []
         previous_lesson_completed = True  # Bài 1 luôn mở khóa mặc định
         is_course_free = (c.price or 0) <= 0
-        is_course_purchased = is_admin_or_teacher or is_course_free or (c.id in purchased_course_ids)
+        # Giai đoạn học miễn phí: mọi khóa học đều mở, không khóa theo mua khóa
+        is_course_purchased = (
+            not game_config.monetization_enabled()
+            or is_admin_or_teacher
+            or is_course_free
+            or (c.id in purchased_course_ids)
+        )
 
         for l in c.lessons:
             p = user_progress_map.get((c.id, l.lesson_num))
@@ -245,7 +251,11 @@ def get_scratch_course_detail(
     target_user_id = userId if (is_admin and userId) else (current_user.id if current_user else None)
 
     user_progress_map = {}
-    is_course_purchased = is_admin_or_teacher or (course.price or 0) <= 0
+    is_course_purchased = (
+        not game_config.monetization_enabled()
+        or is_admin_or_teacher
+        or (course.price or 0) <= 0
+    )
     if target_user_id:
         progresses = db.query(models.UserScratchProgress).filter_by(user_id=target_user_id, course_id=course_id).all()
         for p in progresses:
@@ -337,7 +347,7 @@ def get_scratch_lesson(
     if not is_admin_or_teacher and lesson_num > 1:
         course = db.get(models.ScratchCourse, course_id)
         course_price = (course.price or 0) if course else 0
-        if course_price > 0:
+        if game_config.monetization_enabled() and course_price > 0:
             has_bought = False
             if target_user_id:
                 has_bought = bool(
@@ -393,6 +403,12 @@ def purchase_scratch_course(
     current_user: models.User = Depends(get_current_user_required),
     db: Session = Depends(get_db),
 ):
+    if not game_config.monetization_enabled():
+        raise HTTPException(
+            status_code=403,
+            detail="Tính năng mua khóa học bằng xu đang tắt trong giai đoạn học miễn phí.",
+        )
+
     course = db.get(models.ScratchCourse, course_id)
     if not course:
         raise HTTPException(status_code=404, detail="Khóa học Scratch không tồn tại!")
@@ -486,7 +502,7 @@ def submit_scratch_lesson(
     if not is_admin_or_teacher and body.lessonNum > 1:
         course = db.get(models.ScratchCourse, body.courseId)
         course_price = (course.price or 0) if course else 0
-        if course_price > 0:
+        if game_config.monetization_enabled() and course_price > 0:
             has_bought = db.query(models.CoursePurchase).filter_by(
                 user_id=current_user.id, course_id=body.courseId
             ).first()
@@ -566,20 +582,21 @@ def submit_scratch_lesson(
         user.xp = (user.xp or 0) + xp_gain
         user.level = ((user.xp or 0) // XP_PER_LEVEL) + 1
 
-        # Thưởng xu vào ví học sinh (chỉ thưởng lần đầu tiên)
-        coin_gain = 10
-        wallet = user.wallet
-        if wallet:
-            wallet.balance += coin_gain
-            tx = models.WalletTransaction(
-                id=f"tx_scratch_{int(time.time()*1000)}",
-                wallet_user_id=wallet.user_id,
-                amount=coin_gain,
-                type="thưởng chơi game",
-                detail=f'Thưởng hoàn thành bài học Scratch: "{lesson.title}" (+{coin_gain} Sao IQ)',
-                created_at=now_dt,
-            )
-            db.add(tx)
+        # Giai đoạn học miễn phí: không thưởng xu/Sao IQ vào ví
+        if game_config.monetization_enabled():
+            coin_gain = 10
+            wallet = user.wallet
+            if wallet:
+                wallet.balance += coin_gain
+                tx = models.WalletTransaction(
+                    id=f"tx_scratch_{int(time.time()*1000)}",
+                    wallet_user_id=wallet.user_id,
+                    amount=coin_gain,
+                    type="thưởng chơi game",
+                    detail=f'Thưởng hoàn thành bài học Scratch: "{lesson.title}" (+{coin_gain} xu)',
+                    created_at=now_dt,
+                )
+                db.add(tx)
 
     db.commit()
     db.refresh(user)

@@ -1,9 +1,13 @@
 """Cấu hình màn chơi mặc định cho mọi bài học / game."""
 
+from . import config
+
 DEFAULT_LEVEL_COUNT = 20
 FREE_LEVEL_COUNT = 5
 # Giá mở khóa 15 màn còn lại khi AI tạo game (Sao IQ)
 DEFAULT_UNLOCK_PRICE = 15
+# Mỗi màn hoàn thành lần đầu được cộng 20 XP (mô hình XP thống nhất toàn hệ thống)
+LEVEL_XP_REWARD = 20
 
 # Thể loại chỉ dùng text/emoji/JSON — giáo viên import pack không cần upload media
 TEXT_PACK_TEMPLATES = frozenset({
@@ -20,7 +24,13 @@ TEXT_PACK_TEMPLATES = frozenset({
 })
 
 
+def monetization_enabled() -> bool:
+    return bool(config.PAYMENTS_ENABLED)
+
+
 def is_level_free(level_num: int) -> bool:
+    if not monetization_enabled():
+        return int(level_num) >= 1
     return 1 <= int(level_num) <= FREE_LEVEL_COUNT
 
 
@@ -31,7 +41,9 @@ def can_access_level(
     is_admin_preview: bool = False,
     is_creator: bool = False,
 ) -> bool:
-    """Màn 1–5 luôn mở; màn 6+ cần đã mua. Admin chơi thử và tác giả game mở toàn bộ."""
+    """Giai đoạn miễn phí: mọi màn mở. Khi bật thanh toán: màn 1–5 mở, màn 6+ cần đã mua."""
+    if not monetization_enabled():
+        return int(level_num) >= 1
     if is_admin_preview or is_creator:
         return int(level_num) >= 1
     return is_level_free(level_num) or bool(is_purchased)

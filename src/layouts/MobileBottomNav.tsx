@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Compass, Gamepad2, Code, Trophy,
-  Coins, User as UserIcon, ShieldCheck, Settings, GraduationCap
+  User as UserIcon, ShieldCheck, Settings, GraduationCap
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { paths } from '../routes/paths';
@@ -22,6 +22,7 @@ export const MobileBottomNav: React.FC = () => {
   const isAdmin = isLoggedIn && user!.role === 'admin';
   const isTeacher = isLoggedIn && user!.role === 'teacher';
   const isCreator = isLoggedIn && user!.role === 'creator';
+  const isParent = isLoggedIn && user!.role === 'parent';
 
   const fifthTab: MobileNavItem = isAdmin
     ? { to: paths.admin.root, label: 'Quản trị', icon: <ShieldCheck className="w-5 h-5" /> }
@@ -31,12 +32,14 @@ export const MobileBottomNav: React.FC = () => {
     ? { to: paths.studio, label: 'Studio', icon: <Settings className="w-5 h-5" /> }
     : isStudent
     ? { to: paths.studentClasses, label: 'Lớp của em', icon: <GraduationCap className="w-5 h-5" /> }
+    : isParent
+    ? { to: paths.profile, label: 'Quản lý bé', icon: <UserIcon className="w-5 h-5" /> }
     : { to: paths.profile, label: 'Tài khoản', icon: <UserIcon className="w-5 h-5" /> };
 
   const navItems: MobileNavItem[] = [
     { to: paths.home, label: 'Khám phá', icon: <Compass className="w-5 h-5" />, end: true },
     { to: paths.marketplace, label: 'Kho Game', icon: <Gamepad2 className="w-5 h-5" /> },
-    { to: paths.scratch, label: 'Lập trình', icon: <Code className="w-5 h-5" />, badge: 'HOT' },
+    { to: paths.scratch, label: 'Lập trình', icon: <Code className="w-5 h-5" /> },
     { to: paths.leaderboard, label: 'Bảng vàng', icon: <Trophy className="w-5 h-5" /> },
     fifthTab,
   ];

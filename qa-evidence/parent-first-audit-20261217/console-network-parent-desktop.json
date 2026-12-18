@@ -1,0 +1,44 @@
+{
+  "label": "parent-desktop",
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ],
+  "pageErrors": [],
+  "httpErrors": [
+    {
+      "method": "POST",
+      "url": "http://localhost:5189/api/games/purchase",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "http://localhost:5189/api/wallet/topup",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "http://localhost:5189/api/wallet/create-topup-intent",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "http://localhost:5189/api/wallet/confirm-topup",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "http://localhost:5189/api/wallet/confirm-topup",
+      "status": 403
+    },
+    {
+      "method": "POST",
+      "url": "http://localhost:5189/api/scratch/courses/sc4/purchase",
+      "status": 403
+    }
+  ]
+}

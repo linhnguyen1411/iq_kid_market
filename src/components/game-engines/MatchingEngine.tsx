@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { motion } from "motion/react";
-import { Check, Sparkles } from "lucide-react";
+import { Check, Sparkles, AlertCircle, Lightbulb } from "lucide-react";
 import { playSynthSound, shuffleArray } from "./soundUtils";
 import type { GameEngineProps } from "./types";
 
@@ -27,6 +27,11 @@ async function computeMatchHash(left: string, right: string, salt: string): Prom
 }
 
 export default function MatchingEngine({ question, onComplete }: GameEngineProps) {
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const questionRef = useRef(question);
+  questionRef.current = question;
+
   // Trích xuất và chuẩn hóa danh sách cặp (nếu có định dạng thô đầy đủ)
   const rawPairs: PairItem[] = useMemo(() => {
     let raw = question?.data?.pairs || question?.data?.matching_pairs || (question as any)?.pairs || [];
@@ -70,6 +75,7 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
   const [matchedLeftUids, setMatchedLeftUids] = useState<Set<string>>(new Set());
   const [matchedRightUids, setMatchedRightUids] = useState<Set<string>>(new Set());
   const [wrongMatch, setWrongMatch] = useState<{ leftUid: string; rightUid: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; hint: string } | null>(null);
 
   const [userMatchedPairs, setUserMatchedPairs] = useState<Array<{ left: string; right: string }>>([]);
 
@@ -98,70 +104,70 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
     setMatchedRightUids(new Set());
     setUserMatchedPairs([]);
     setWrongMatch(null);
+    setFeedback(null);
   }, [leftList, rightList, rawPairs.length]);
 
   // Kiểm tra ghép cặp khi đã chọn cả 2 bên
+  // Chỉ phụ thuộc vào 2 lựa chọn: re-render do đồng hồ/cha không được hủy bộ đếm reset cặp sai.
   useEffect(() => {
     if (!selectedLeftCard || !selectedRightCard) return;
 
     let isCancelled = false;
+    let resetTimer: ReturnType<typeof setTimeout> | null = null;
+    const leftCard = selectedLeftCard;
+    const rightCard = selectedRightCard;
+    const { match_hashes: hashes, match_salt: salt, hint, explanation } = questionRef.current?.data || {};
 
     const evaluateSelection = async () => {
       let isCorrect = false;
-      const leftText = selectedLeftCard.text;
-      const rightText = selectedRightCard.text;
-
-      const hashes = question?.data?.match_hashes;
-      const salt = question?.data?.match_salt;
 
       if (Array.isArray(hashes) && typeof salt === 'string' && hashes.length > 0) {
-        const h = await computeMatchHash(leftText, rightText, salt);
+        const h = await computeMatchHash(leftCard.text, rightCard.text, salt);
         isCorrect = hashes.includes(h);
       } else if (rawPairs.length > 0) {
-        isCorrect =
-          selectedLeftCard.pairIndex === selectedRightCard.pairIndex ||
-          rawPairs.some((p) => p.left === leftText && p.right === rightText);
+        isCorrect = rawPairs.some((p) => p.left === leftCard.text && p.right === rightCard.text);
       }
 
       if (isCancelled) return;
 
       if (isCorrect) {
         playSynthSound('correct');
+        setFeedback(null);
         const nextMatchedLefts = new Set(matchedLeftUids);
         const nextMatchedRights = new Set(matchedRightUids);
-        nextMatchedLefts.add(selectedLeftCard.uid);
-        nextMatchedRights.add(selectedRightCard.uid);
+        nextMatchedLefts.add(leftCard.uid);
+        nextMatchedRights.add(rightCard.uid);
 
         setMatchedLeftUids(nextMatchedLefts);
         setMatchedRightUids(nextMatchedRights);
 
-        const newPair = { left: leftText, right: rightText };
-        const updatedPairs = [...userMatchedPairs, newPair];
+        const updatedPairs = [...userMatchedPairs, { left: leftCard.text, right: rightCard.text }];
         setUserMatchedPairs(updatedPairs);
 
         setSelectedLeftCard(null);
         setSelectedRightCard(null);
 
-        // Nếu đã hoàn thành tất cả các cặp
         if (nextMatchedLefts.size === totalPairs && totalPairs > 0) {
           playSynthSound('victory');
           setTimeout(() => {
-            onComplete(question.points || 25, { pairs: updatedPairs });
+            onCompleteRef.current(questionRef.current.points || 25, { pairs: updatedPairs });
           }, 600);
         }
       } else {
         playSynthSound('incorrect');
-        setWrongMatch({
-          leftUid: selectedLeftCard.uid,
-          rightUid: selectedRightCard.uid,
+        setFeedback({
+          message: 'Chưa đúng cặp này rồi! Con hãy thử nối lại nhé.',
+          hint: hint || explanation || 'Con hãy đọc kỹ cả hai ô và tìm mối liên hệ phù hợp giữa chúng.',
         });
-        const timer = setTimeout(() => {
-          if (!isCancelled) {
-            setWrongMatch(null);
-            setSelectedLeftCard(null);
-            setSelectedRightCard(null);
-          }
-        }, 700);
+        setWrongMatch({
+          leftUid: leftCard.uid,
+          rightUid: rightCard.uid,
+        });
+        resetTimer = setTimeout(() => {
+          setWrongMatch(null);
+          setSelectedLeftCard(null);
+          setSelectedRightCard(null);
+        }, 1100);
       }
     };
 
@@ -169,28 +175,23 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
 
     return () => {
       isCancelled = true;
+      if (resetTimer) clearTimeout(resetTimer);
     };
-  }, [
-    selectedLeftCard,
-    selectedRightCard,
-    rawPairs,
-    totalPairs,
-    matchedLeftUids,
-    matchedRightUids,
-    userMatchedPairs,
-    question,
-    onComplete,
-  ]);
+  }, [selectedLeftCard, selectedRightCard, rawPairs, totalPairs, matchedLeftUids, matchedRightUids, userMatchedPairs]);
 
   const handleLeftClick = (card: MatchingCard) => {
     if (matchedLeftUids.has(card.uid)) return; // Đã ghép rồi
     playSynthSound('click');
+    setFeedback(null);
+    setWrongMatch(null);
     setSelectedLeftCard(selectedLeftCard?.uid === card.uid ? null : card);
   };
 
   const handleRightClick = (card: MatchingCard) => {
     if (matchedRightUids.has(card.uid)) return; // Đã ghép rồi
     playSynthSound('click');
+    setFeedback(null);
+    setWrongMatch(null);
     setSelectedRightCard(selectedRightCard?.uid === card.uid ? null : card);
   };
 
@@ -217,6 +218,23 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
           {completedCount} / {totalCount} cặp
         </span>
       </div>
+
+      {feedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-left"
+        >
+          <p className="flex items-start gap-2 text-xs sm:text-sm font-bold text-amber-900 break-words">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <span>{feedback.message}</span>
+          </p>
+          <p className="mt-1.5 pl-6 text-xs text-amber-800 flex items-start gap-1.5 break-words">
+            <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
+            <span><strong>Gợi ý:</strong> {feedback.hint}</span>
+          </p>
+        </div>
+      )}
 
       {/* Bảng ghép cặp 2 cột */}
       <div className="grid grid-cols-2 gap-2 sm:gap-6">

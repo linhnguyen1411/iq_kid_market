@@ -420,7 +420,11 @@ export default function AlgorithmMazeEngine({
     if (isClaimingReward) return;
     setIsClaimingReward(true);
     playSynthSound('victory');
-    setMessage(`🎉 Xuất sắc! Đang cập nhật +${lesson.xp_reward || 100} XP và chuyển sang màn tiếp theo... 🚀`);
+    setMessage(
+      lesson.xp_reward
+        ? `🎉 Xuất sắc! Đang ghi nhận kết quả và chuyển sang màn tiếp theo... 🚀`
+        : `🎉 Xuất sắc! Bé đã hoàn thành bài học! 🚀`
+    );
     try {
       await onLessonComplete(blocksWorkplace);
     } catch (e) {
@@ -596,10 +600,12 @@ export default function AlgorithmMazeEngine({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 min-h-[44px] bg-amber-400 border border-amber-500 text-black px-3 py-1.5 rounded-xl text-xs font-black shadow-2xs">
-            <Sparkles className="w-4 h-4 text-black" />
-            <span>+{lesson.xp_reward || 100} XP</span>
-          </div>
+          {Boolean(lesson.xp_reward) && (
+            <div className="flex items-center gap-1.5 min-h-[44px] bg-amber-400 border border-amber-500 text-black px-3 py-1.5 rounded-xl text-xs font-black shadow-2xs">
+              <Sparkles className="w-4 h-4 text-black" />
+              <span>+{lesson.xp_reward} XP</span>
+            </div>
+          )}
           <PlayFullscreenButton />
         </div>
       </div>
@@ -654,9 +660,11 @@ export default function AlgorithmMazeEngine({
             <div className="text-[10px] font-mono font-black uppercase tracking-wider text-white flex items-center gap-1.5 min-w-0">
               <Compass className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span className="truncate">SÂN KHẤU MÊ CUNG ({GRID_SIZE}x{GRID_SIZE})</span>
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-400 text-black shrink-0">
-                +{lesson.xp_reward || 100} XP
-              </span>
+              {Boolean(lesson.xp_reward) && (
+                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-400 text-black shrink-0">
+                  +{lesson.xp_reward} XP
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
@@ -1003,13 +1011,15 @@ export default function AlgorithmMazeEngine({
                   type="button"
                   onClick={handleClaimSuccessReward}
                   disabled={isClaimingReward}
-                  className="w-full py-3 bg-gradient-to-r from-amber-400 to-yellow-400 hover:opacity-95 text-black font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce disabled:opacity-80 disabled:cursor-wait"
+                  className="w-full py-3 bg-gradient-to-r from-amber-400 to-yellow-400 hover:opacity-95 text-black font-black text-xs rounded-xl flex items-center justify-center gap-2 shadow-lg cursor-pointer transition-all active:scale-98 animate-bounce motion-reduce:animate-none disabled:opacity-80 disabled:cursor-wait"
                 >
                   <Award className="w-5 h-5 text-black" />
                   <span>
                     {isClaimingReward
                       ? 'ĐANG CẬP NHẬT THƯỞNG & CHUYỂN MÀN...'
-                      : `NHẬN +${lesson.xp_reward || 100} XP & TIẾP TỤC ➜`}
+                      : lesson.xp_reward
+                      ? `NHẬN +${lesson.xp_reward} XP & TIẾP TỤC ➜`
+                      : 'HOÀN THÀNH BÀI HỌC ➜'}
                   </span>
                 </button>
               )}

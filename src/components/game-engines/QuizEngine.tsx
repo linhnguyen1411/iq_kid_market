@@ -8,11 +8,18 @@ export default function QuizEngine({ question, onComplete }: GameEngineProps) {
   const [selectedQuizChoice, setSelectedQuizChoice] = useState<string | null>(null);
   const [isQuizFailed, setIsQuizFailed] = useState(false);
   const [solved, setSolved] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const hintText =
+    question.data?.hint ||
+    question.data?.explanation ||
+    'Con hãy đọc kỹ đề bài và thử chọn lại đáp án đúng nhé.';
 
   useEffect(() => {
     setSelectedQuizChoice(null);
     setIsQuizFailed(false);
     setSolved(false);
+    setFeedback(null);
   }, [question]);
 
   const handleChoice = (val: string) => {
@@ -31,12 +38,14 @@ export default function QuizEngine({ question, onComplete }: GameEngineProps) {
       if (!isCorrect) {
         playSynthSound('incorrect');
         setIsQuizFailed(true);
+        setFeedback(`Chưa đúng rồi! ${hintText}`);
         setTimeout(() => setIsQuizFailed(false), 800);
         return;
       }
     }
 
     playSynthSound('correct');
+    setFeedback(null);
     setSolved(true);
     playSynthSound('victory');
     onComplete(question.points, { selectedOption: val });
@@ -47,6 +56,15 @@ export default function QuizEngine({ question, onComplete }: GameEngineProps) {
       <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-4 sm:p-6 mb-4 sm:mb-6 text-slate-800 font-bold text-center text-sm md:text-base w-full break-words">
         ❓ {question.prompt}
       </div>
+      {feedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full mb-4 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 text-left break-words"
+        >
+          💡 {feedback}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-2.5 sm:gap-3.5 w-full">
         {(question.data?.options || []).map((choice: string) => {
           const isSelected = selectedQuizChoice === choice;

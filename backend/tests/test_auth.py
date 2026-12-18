@@ -74,21 +74,40 @@ def test_reset_password_with_pin(client):
         "role": "student",
     })
 
-    # Sai PIN
-    res_wrong_pin = client.post("/api/auth/reset-password", json={
-        "username": "forgot_user",
-        "parent_pin": "999999",  # Sai PIN
-        "new_password": "new_password123",
-    })
-    assert res_wrong_pin.status_code == 400
-
-    # Đúng PIN mặc định 1234
-    res_ok = client.post("/api/auth/reset-password", json={
+    # Endpoint PIN tĩnh cũ đã bị vô hiệu hóa
+    legacy = client.post("/api/auth/reset-password", json={
         "username": "forgot_user",
         "parent_pin": "1234",
         "new_password": "new_password123",
     })
+    assert legacy.status_code == 410
+
+    # Yêu cầu đặt lại mật khẩu (non-production trả dev_reset_token để kiểm thử)
+    forgot = client.post("/api/auth/password/forgot", json={"identifier": "forgot_user"})
+    assert forgot.status_code == 200
+    token = forgot.json().get("dev_reset_token")
+    assert token
+
+    # Mã sai bị từ chối
+    bad = client.post("/api/auth/password/reset", json={
+        "token": "wrong-token",
+        "new_password": "new_password123",
+    })
+    assert bad.status_code == 400
+
+    # Mã đúng đặt lại mật khẩu thành công
+    res_ok = client.post("/api/auth/password/reset", json={
+        "token": token,
+        "new_password": "new_password123",
+    })
     assert res_ok.status_code == 200
+
+    # Dùng lại mã cũ bị từ chối (single-use)
+    reuse = client.post("/api/auth/password/reset", json={
+        "token": token,
+        "new_password": "another_password123",
+    })
+    assert reuse.status_code == 400
 
     # Đăng nhập với mật khẩu mới
     res_login = client.post("/api/auth/login", json={

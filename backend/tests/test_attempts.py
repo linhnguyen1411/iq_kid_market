@@ -43,15 +43,17 @@ def _mini_game(db_session, game_id="g_mini_xp"):
 
 
 def test_submit_attempt_awards_only_on_full_game_clear(client, student_auth, db_session):
-    """XP/xu chỉ cộng 1 lần khi hoàn thành hết màn; màn lẻ và chơi lại = 0."""
+    """Mô hình XP thống nhất: mỗi màn hoàn thành lần đầu +20 XP; chơi lại = 0.
+    Giai đoạn miễn phí (payments off): không cộng xu."""
     _mini_game(db_session)
     uid = student_auth["user_id"]
     headers = student_auth["headers"]
     wallet = db_session.get(models.Wallet, uid)
     balance_before = wallet.balance
     user = db_session.get(models.User, uid)
+    xp_before = user.xp or 0
 
-    # Màn 1 — chưa clear hết game → không thưởng game
+    # Màn 1 — lần đầu hoàn thành → +20 XP, chưa clear toàn game
     res1 = client.post("/api/attempts/submit", json={
         "userId": uid,
         "gameId": "g_mini_xp",
@@ -61,17 +63,17 @@ def test_submit_attempt_awards_only_on_full_game_clear(client, student_auth, db_
     assert res1.status_code == 200
     data1 = res1.json()
     assert data1["success"] is True
-    assert data1["xpAwarded"] == 0
+    assert data1["xpAwarded"] == 20
     assert data1["coinReward"] == 0
     assert data1.get("gameCleared") is False
     assert data1.get("alreadyRewarded") is False
 
     db_session.refresh(user)
     db_session.refresh(wallet)
-    xp_after_partial = user.xp or 0  # có thể gồm bonus achievement, không gồm XP game
+    assert (user.xp or 0) == xp_before + 20
     assert wallet.balance == balance_before
 
-    # Màn 2 — clear lần đầu → thưởng tổng XP/xu của game
+    # Màn 2 — lần đầu hoàn thành → +20 XP, clear toàn game (không cộng xu khi payments off)
     res2 = client.post("/api/attempts/submit", json={
         "userId": uid,
         "gameId": "g_mini_xp",
@@ -80,15 +82,15 @@ def test_submit_attempt_awards_only_on_full_game_clear(client, student_auth, db_
     }, headers=headers)
     assert res2.status_code == 200
     data2 = res2.json()
-    assert data2["xpAwarded"] == 250  # 100 + 150
-    assert data2["coinReward"] == 30  # 10 + 20
+    assert data2["xpAwarded"] == 20
+    assert data2["coinReward"] == 0
     assert data2.get("gameCleared") is True
     assert data2.get("alreadyRewarded") is False
 
     db_session.refresh(user)
     db_session.refresh(wallet)
-    assert (user.xp or 0) == xp_after_partial + 250
-    assert wallet.balance == balance_before + 30
+    assert (user.xp or 0) == xp_before + 40
+    assert wallet.balance == balance_before
 
     # Chơi lại màn 1 — không thưởng thêm
     res3 = client.post("/api/attempts/submit", json={
@@ -105,8 +107,8 @@ def test_submit_attempt_awards_only_on_full_game_clear(client, student_auth, db_
 
     db_session.refresh(user)
     db_session.refresh(wallet)
-    assert (user.xp or 0) == xp_after_partial + 250
-    assert wallet.balance == balance_before + 30
+    assert (user.xp or 0) == xp_before + 40
+    assert wallet.balance == balance_before
 
 
 def test_daily_streak_progression(client, student_auth, db_session):
@@ -148,16 +150,46 @@ def test_daily_streak_progression(client, student_auth, db_session):
     assert res3.json()["newStreak"] == 2
 
 
-def test_leaderboard_filters(client):
-    # Toàn trường
+def test_leaderboard_filters(client, student_auth, db_session):
+    # Mặc định bảo vệ trẻ em: chưa opt-in thì bảng xếp hạng công khai rỗng
+    res_empty = client.get("/api/scores/leaderboard")
+    assert res_empty.status_code == 200
+    assert res_empty.json() == []
+
+    # Phụ huynh bật opt-in kèm biệt danh
+    uid = student_auth["user_id"]
+    user = db_session.get(models.User, uid)
+    user.leaderboard_opt_in = True
+    user.leaderboard_nickname = "Bạn G1"
+    db_session.commit()
+
+    # Toàn trường: chỉ hiện biệt danh, không lộ tên thật/username/khối lớp/user id gốc
     res_all = client.get("/api/scores/leaderboard")
     assert res_all.status_code == 200
     assert len(res_all.json()) > 0
+    row = res_all.json()[0]
+    assert row["name"] == "Bạn G1"
+    assert row["grade"] is None
+    assert row["userId"] != uid
+    assert row["userId"].startswith("anon_")
 
-    # Theo game g1
+    # Theo game g1 (sau khi có attempt hợp lệ)
+    pairs_l1 = [{"left": "Cat 🐱", "right": "Con mèo"}, {"left": "Dog 🐶", "right": "Con chó"}, {"left": "Fish 🐟", "right": "Con cá"}, {"left": "Bird 🐦", "right": "Con chim"}]
+    client.post("/api/attempts/submit", json={
+        "userId": uid,
+        "gameId": "g1",
+        "levelNum": 1,
+        "submittedAnswer": {"pairs": pairs_l1},
+    }, headers=student_auth["headers"])
     res_g1 = client.get("/api/scores/leaderboard?gameId=g1")
     assert res_g1.status_code == 200
     assert len(res_g1.json()) > 0
+
+    # Tắt opt-in -> ẩn ngay lập tức
+    resp = client.put("/api/auth/privacy-settings", json={"leaderboard_opt_in": False}, headers=student_auth["headers"])
+    assert resp.status_code == 200
+    assert client.get("/api/scores/leaderboard").json() == []
+    assert client.get("/api/scores/leaderboard?gameId=g1").json() == []
 
 
 def test_user_achievements_not_unlocked_on_single_level(client, student_auth):

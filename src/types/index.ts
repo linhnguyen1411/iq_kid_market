@@ -1,4 +1,4 @@
-export type Role = 'student' | 'teacher' | 'creator' | 'admin';
+export type Role = 'parent' | 'student' | 'teacher' | 'creator' | 'admin';
 
 export interface User {
   id: string;
@@ -12,6 +12,30 @@ export interface User {
   streak: number;
   is_guest?: boolean;
   last_active_date?: string | null;
+  parent_id?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  consent_accepted_at?: string | null;
+  consent_version?: string | null;
+  leaderboard_opt_in?: boolean;
+  leaderboard_nickname?: string | null;
+}
+
+export interface ChildProfile {
+  id: string;
+  nickname: string;
+  grade: number | null;
+  avatar: string;
+  xp: number;
+  level: number;
+  streak: number;
+  leaderboard_opt_in: boolean;
+  leaderboard_nickname: string | null;
+  parent_id: string;
+}
+
+export interface SessionFeatures {
+  paymentsEnabled?: boolean;
 }
 
 export interface WalletTransaction {
@@ -29,10 +53,93 @@ export interface Wallet {
   transactions: WalletTransaction[];
 }
 
+export interface TopupOrderEvent {
+  id: number;
+  action: string;
+  actor_id?: string | null;
+  actor_name?: string | null;
+  note?: string | null;
+  created_at?: string | null;
+}
+
+export interface TopupOrder {
+  tx_id: string;
+  order_code: string;
+  user_id: string;
+  user_username?: string | null;
+  user_name?: string | null;
+  user_role?: string | null;
+  amount: number;
+  cash_amount: number;
+  iq_star_amount: number;
+  bonus_amount: number;
+  total_stars: number;
+  status: 'PENDING' | 'COMPLETED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | string;
+  payment_reference?: string | null;
+  transfer_content?: string | null;
+  created_by?: string | null;
+  created_by_name?: string | null;
+  created_at?: string | null;
+  completed_at?: string | null;
+  confirmed_by?: string | null;
+  reviewed_by?: string | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  review_note?: string | null;
+  bank_configured?: boolean;
+  qr_url?: string;
+  bank_name?: string;
+  bank_account?: string;
+  account_holder?: string;
+  events?: TopupOrderEvent[];
+}
+
+export interface TopupTier {
+  amount: number;
+  stars: number;
+  bonus: number;
+  total: number;
+}
+
+export interface FamilyWallet {
+  user_id: string;
+  name: string;
+  username: string;
+  role: string;
+  is_child: boolean;
+  balance: number;
+  transactions: WalletTransaction[];
+}
+
+export interface WalletOverview {
+  payments_enabled: boolean;
+  bank_configured: boolean;
+  bank_missing_message?: string | null;
+  tiers: TopupTier[];
+  wallets: FamilyWallet[];
+}
+
+export interface ParentTopupOrdersResponse {
+  bank_configured: boolean;
+  orders: TopupOrder[];
+}
+
+export interface AdminTopupListResponse {
+  items: TopupOrder[];
+  total: number;
+  limit: number;
+  offset: number;
+  counts: Record<string, number>;
+  statuses: string[];
+  bank_configured: boolean;
+}
+
 export interface UserSession {
   user: User;
   wallet: Wallet;
   purchases: string[];
+  children?: ChildProfile[];
+  features?: SessionFeatures;
 }
 
 export interface Question {
@@ -73,6 +180,9 @@ export interface Game {
   rating_avg: number;
   plays_count: number;
   is_seed?: boolean;
+  level_count?: number;
+  total_xp?: number;
+  all_levels_free?: boolean;
   levels: Level[];
 }
 
@@ -193,12 +303,13 @@ export interface ScratchLesson {
   xp_reward: number;
   coin_reward: number;
   hint_text?: string;
-  engine_type?: 'algorithm_maze' | 'scratch_studio';
+  engine_type?: 'algorithm_maze' | 'scratch_studio' | 'block_sequence' | 'block_quiz' | 'block_predict' | 'block_debug';
   content?: string;
   start_scene_json?: string;
   isLocked?: boolean;
   lockReason?: 'need_purchase' | 'need_previous' | null;
   completed?: boolean;
+  stars?: number;
 }
 
 export interface ScratchCourse {
@@ -211,7 +322,10 @@ export interface ScratchCourse {
   course_type?: 'algorithm_maze' | 'scratch_studio';
   price?: number;
   isPurchased?: boolean;
-  lessons_count: number;
+  lessons_count?: number;
+  total_lessons?: number;
+  completedLessons?: number;
+  progressPercent?: number;
   lessons: ScratchLesson[];
   completed_lessons_count?: number;
   is_completed?: boolean;

@@ -2352,6 +2352,16 @@ def admin_delete_user(
         raise HTTPException(status_code=404, detail="Không tìm thấy người dùng để xóa!")
 
     # Cascade xóa an toàn các bảng phụ thuộc
+    db.query(models.IdempotencyKey).filter(models.IdempotencyKey.user_id == user_id).delete(synchronize_session=False)
+    topup_intent_ids = [
+        row[0]
+        for row in db.query(models.TopupIntent.id).filter(models.TopupIntent.user_id == user_id).all()
+    ]
+    if topup_intent_ids:
+        db.query(models.TopupOrderEvent).filter(
+            models.TopupOrderEvent.intent_id.in_(topup_intent_ids)
+        ).delete(synchronize_session=False)
+    db.query(models.TopupIntent).filter(models.TopupIntent.user_id == user_id).delete(synchronize_session=False)
     db.query(models.WalletTransaction).filter(models.WalletTransaction.wallet_user_id == user_id).delete(synchronize_session=False)
     db.query(models.Wallet).filter(models.Wallet.user_id == user_id).delete(synchronize_session=False)
     db.query(models.Purchase).filter(models.Purchase.user_id == user_id).delete(synchronize_session=False)

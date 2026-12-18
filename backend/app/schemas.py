@@ -19,6 +19,10 @@ class UserOut(BaseModel):
     level: int
     streak: int
     is_guest: bool = False
+    parent_id: Optional[str] = None
+    email: Optional[str] = None
+    leaderboard_opt_in: bool = False
+    leaderboard_nickname: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -48,12 +52,53 @@ class SessionOut(BaseModel):
 
 # ---------- Authentication Schemas ----------
 class RegisterIn(BaseModel):
-    username: str
+    username: Optional[str] = None
     password: str
     name: str
-    role: Optional[str] = "student"  # student | teacher | creator | admin
+    role: Optional[str] = "student"  # parent | student | teacher | creator
     grade: Optional[int] = 1
     avatar: Optional[str] = "smile_tiger"
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    consent_accepted: Optional[bool] = False
+    # Thông tin hồ sơ con tối giản (biệt danh) khi tạo tài khoản phụ huynh
+    child_nickname: Optional[str] = None
+    child_grade: Optional[int] = None
+    child_avatar: Optional[str] = None
+
+
+class ParentChildCreateIn(BaseModel):
+    nickname: str
+    grade: Optional[int] = 1
+    avatar: Optional[str] = "smile_tiger"
+    leaderboard_opt_in: Optional[bool] = False
+    leaderboard_nickname: Optional[str] = None
+
+
+class ParentChildUpdateIn(BaseModel):
+    nickname: Optional[str] = None
+    grade: Optional[int] = None
+    avatar: Optional[str] = None
+    leaderboard_opt_in: Optional[bool] = None
+    leaderboard_nickname: Optional[str] = None
+
+
+class PrivacySettingsIn(BaseModel):
+    leaderboard_opt_in: bool
+    leaderboard_nickname: Optional[str] = None
+
+
+class ForgotPasswordIn(BaseModel):
+    identifier: str
+
+
+class ResetPasswordTokenIn(BaseModel):
+    token: str
+    new_password: str
+
+
+class DeleteAccountIn(BaseModel):
+    password: Optional[str] = None
 
 
 class AdminCreateUserIn(BaseModel):
@@ -136,7 +181,7 @@ class TopupIn(BaseModel):
 
 
 class CreateTopupIntentIn(BaseModel):
-    userId: str
+    userId: Optional[str] = None
     amount: int
     method: Optional[str] = "VietQR"
 
@@ -155,6 +200,14 @@ class ConfirmTopupIn(BaseModel):
     tx_id: str
     userId: Optional[str] = None
     amount: Optional[int] = None
+
+
+class TopupOrderActionIn(BaseModel):
+    note: Optional[str] = None
+
+
+class TopupOrderRejectIn(BaseModel):
+    reason: str
 
 
 class RevenueShareSettingIn(BaseModel):
@@ -211,6 +264,9 @@ class GameOut(BaseModel):
     is_published: bool
     rating_avg: float
     plays_count: int
+    level_count: Optional[int] = None
+    total_xp: Optional[int] = None
+    all_levels_free: Optional[bool] = None
     current_version_num: Optional[int] = 1
     quality_score: Optional[int] = None
     quality_grade: Optional[str] = None
@@ -509,6 +565,10 @@ class SubmitAttemptOut(BaseModel):
     gameCleared: bool = False
     # True nếu user đã từng nhận thưởng clear game này trước đó
     alreadyRewarded: bool = False
+    # Chế độ khách (chưa đăng nhập / tài khoản khách): chỉ chấm điểm & phản hồi, không lưu tiến trình
+    guest: bool = False
+    retryAllowed: bool = False
+    requiresAccount: bool = False
 
 
 def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
@@ -527,11 +587,9 @@ def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
 
     if q_type in ("quiz", "true_false", "fill_blank"):
         clean.pop("answer", None)
-        clean.pop("explanation", None)
     elif q_type == "math":
         clean.pop("answer", None)
         clean.pop("result", None)
-        clean.pop("explanation", None)
     elif q_type == "sequence":
         # Đảm bảo options tồn tại trước khi xóa answer để tránh màn chơi bị trống lựa chọn
         if "options" not in clean or not isinstance(clean.get("options"), list) or not clean.get("options"):
@@ -546,7 +604,6 @@ def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
                 random.shuffle(opts)
                 clean["options"] = list(dict.fromkeys(opts))
         clean.pop("answer", None)
-        clean.pop("explanation", None)
     elif q_type == "sorting":
         # Xáo trộn thứ tự các thẻ để tránh rò rỉ thứ tự ban đầu
         if isinstance(clean.get("items"), list):
@@ -556,7 +613,6 @@ def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
         clean.pop("correct_order", None)
         clean.pop("target_order", None)
         clean.pop("correct_sequence_ids", None)
-        clean.pop("explanation", None)
     elif q_type in ("language", "unscramble"):
         # Nếu là dạng unscramble: chuẩn bị scrambled_words / tokens nếu chỉ có correct_order / answer
         if "correct_order" in clean and ("scrambled_words" not in clean or not clean.get("scrambled_words")):
@@ -570,36 +626,26 @@ def sanitize_question_data_for_learner(question_type: str, data: Any) -> Any:
         clean.pop("target_word", None)
         clean.pop("target_sentence", None)
         clean.pop("correct_order", None)
-        clean.pop("explanation", None)
     elif q_type in ("logic", "logic_grid"):
         clean.pop("answer", None)
-        clean.pop("explanation", None)
-        clean.pop("hint", None)
     elif q_type == "memory":
         clean.pop("solution", None)
-        clean.pop("explanation", None)
     elif q_type == "flashcard":
         clean.pop("solution", None)
-        clean.pop("explanation", None)
     elif q_type == "coding":
         clean.pop("answer", None)
         clean.pop("expected_output", None)
         clean.pop("target_block_sequence", None)
-        clean.pop("explanation", None)
     elif q_type == "scratch":
         clean.pop("target_block_sequence", None)
         clean.pop("expected_path", None)
-        clean.pop("explanation", None)
     elif q_type == "observation":
         clean.pop("answer", None)
-        clean.pop("hint", None)
         clean.pop("solution", None)
         clean.pop("target_row", None)
         clean.pop("target_col", None)
         clean.pop("target_coordinates", None)
-        clean.pop("explanation", None)
     elif q_type == "matching":
-        clean.pop("explanation", None)
         raw_pairs = clean.pop("pairs", None) or clean.pop("matching_pairs", None) or []
         if isinstance(raw_pairs, list) and raw_pairs:
             salt = uuid.uuid4().hex[:12]

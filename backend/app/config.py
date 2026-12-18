@@ -5,6 +5,16 @@ def _env(name: str, default: str = "") -> str:
     return (os.getenv(name, default) or default).strip()
 
 
+def _env_bool(name: str, default: str = "false") -> bool:
+    return _env(name, default).lower() in ("1", "true", "yes", "on")
+
+
+# Giai đoạn học miễn phí: mặc định TẮT toàn bộ ví, xu, nạp tiền, mở khóa trả phí.
+# Chỉ bật lại khi có xác nhận riêng và cấu hình thanh toán thật đã được duyệt.
+PAYMENTS_ENABLED = _env_bool("IQKIDS_FEATURE_PAYMENTS", "false")
+CONSENT_VERSION = _env("IQKIDS_CONSENT_VERSION", "2026-12-17")
+
+
 SERVICE_KEY = _env("IQKIDS_SERVICE_KEY", "iqkids")
 SERVICE_VERSION = _env("IQKIDS_VERSION", "1.0.0")
 APP_ENV = (

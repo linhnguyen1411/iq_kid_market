@@ -15,7 +15,7 @@ class User(Base):
     username = Column(String(50), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=True)  # Hash mật khẩu an toàn bằng bcrypt
     name = Column(String(150), nullable=False)
-    role = Column(String(20), nullable=False, default="student", index=True)  # student|teacher|creator|admin
+    role = Column(String(20), nullable=False, default="student", index=True)  # parent|student|teacher|creator|admin
     grade = Column(Integer, nullable=True, index=True)
     avatar = Column(String(50), default="smile_tiger")
     xp = Column(Integer, default=0, index=True)
@@ -23,6 +23,13 @@ class User(Base):
     streak = Column(Integer, default=0, index=True)
     last_active_date = Column(DateTime, nullable=True)
     is_guest = Column(Boolean, default=False, nullable=False, index=True)
+    email = Column(String(200), nullable=True, index=True)
+    phone = Column(String(30), nullable=True)
+    parent_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    consent_accepted_at = Column(DateTime, nullable=True)
+    consent_version = Column(String(30), nullable=True)
+    leaderboard_opt_in = Column(Boolean, default=False, nullable=False, index=True)
+    leaderboard_nickname = Column(String(50), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     wallet = relationship("Wallet", uselist=False, back_populates="user", cascade="all, delete-orphan")
@@ -84,13 +91,37 @@ class TopupIntent(Base):
     cash_amount = Column(Integer, nullable=False)
     iq_star_amount = Column(Integer, nullable=False)
     bonus_amount = Column(Integer, default=0, nullable=False)
-    status = Column(String(20), default="PENDING", nullable=False, index=True)  # PENDING | COMPLETED | EXPIRED | CANCELLED
+    status = Column(String(20), default="PENDING", nullable=False, index=True)  # PENDING | COMPLETED | REJECTED | CANCELLED | EXPIRED
     payment_reference = Column(String(100), nullable=True, index=True)
+    created_by = Column(String(50), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     completed_at = Column(DateTime, nullable=True)
     confirmed_by = Column(String(50), nullable=True)
+    reviewed_by = Column(String(50), nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    review_note = Column(String(255), nullable=True)
 
     user = relationship("User", back_populates="topup_intents")
+    events = relationship(
+        "TopupOrderEvent",
+        back_populates="intent",
+        cascade="all, delete-orphan",
+        order_by="TopupOrderEvent.created_at.asc()",
+    )
+
+
+class TopupOrderEvent(Base):
+    """Nhật ký thao tác trên đơn nạp ví thủ công (tạo/duyệt/từ chối/hủy)."""
+    __tablename__ = "topup_order_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    intent_id = Column(String(60), ForeignKey("topup_intents.id", ondelete="CASCADE"), nullable=False, index=True)
+    action = Column(String(30), nullable=False)  # CREATED | APPROVED | REJECTED | CANCELLED | EXPIRED
+    actor_id = Column(String(50), nullable=True, index=True)
+    note = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    intent = relationship("TopupIntent", back_populates="events")
 
 
 class IdempotencyKey(Base):
@@ -418,6 +449,18 @@ class LoginRewardClaim(Base):
     coin_reward = Column(Integer, nullable=False)
 
     user = relationship("User")
+
+
+class PasswordResetToken(Base):
+    """Mã đặt lại mật khẩu dùng một lần (lưu hash SHA-256, hết hạn sau 15 phút)."""
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(String(80), primary_key=True)
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(64), nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
 class Question(Base):

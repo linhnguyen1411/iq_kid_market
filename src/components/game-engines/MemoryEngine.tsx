@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion } from "motion/react";
+import { Lightbulb } from "lucide-react";
 import { playSynthSound, shuffleArray } from "./soundUtils";
 import type { GameEngineProps } from "./types";
 
@@ -10,6 +11,8 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
   const [flipsCount, setFlipsCount] = useState(0);
   const [solved, setSolved] = useState(false);
   const [matchedPairs, setMatchedPairs] = useState<Array<{ left: string; right: string }>>([]);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [showHint, setShowHint] = useState(false);
 
   useEffect(() => {
     const items = question.data?.items || [];
@@ -24,6 +27,8 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
     setFlipsCount(0);
     setSolved(false);
     setMatchedPairs([]);
+    setFeedback(null);
+    setShowHint(false);
   }, [question]);
 
   const handleCardClick = (idx: number) => {
@@ -33,6 +38,7 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
     if (selectedCardIdxs.length >= 2) return;
 
     playSynthSound('click');
+    setFeedback(null);
     setFlipsCount(f => f + 1);
 
     const updatedCards = [...memCards];
@@ -79,6 +85,7 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
       } else {
         setTimeout(() => {
           playSynthSound('incorrect');
+          setFeedback('Hai thẻ này chưa giống nhau. Con hãy nhớ vị trí của chúng rồi thử lại nhé!');
           const resetList = updatedCards.map((c, i) => {
             if (i === idx1 || i === idx2) {
               return { ...c, isFlipped: false };
@@ -98,6 +105,40 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
         <span>Chủ Đề: {question.data?.theme === 'con_vat' ? "Sở Thú 🦁" : question.data?.theme === 'trai_cay' ? "Trái Cây 🍎" : "Trường Học 🎒"}</span>
         <span>Lượt lật: {flipsCount}</span>
       </div>
+
+      {feedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full max-w-sm mb-3 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-xs font-bold text-amber-900 flex items-start gap-2"
+        >
+          <span className="shrink-0">💡</span>
+          <span className="min-w-0 break-words">{feedback}</span>
+        </div>
+      )}
+
+      {!feedback && !solved && (
+        <div className="w-full max-w-sm mb-3">
+          {showHint ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900 flex items-start gap-1.5 break-words">
+              <Lightbulb className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
+              <span><strong>Gợi ý:</strong> {question.data?.hint || 'Hãy lật từng thẻ và ghi nhớ vị trí của các hình giống nhau.'}</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setShowHint(true);
+                playSynthSound('click');
+              }}
+              className="min-h-[44px] mx-auto px-4 py-2 rounded-full bg-indigo-50 border border-indigo-200/60 text-xs font-bold text-indigo-600 flex items-center gap-1.5 cursor-pointer"
+            >
+              <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+              <span>Xem gợi ý</span>
+            </button>
+          )}
+        </div>
+      )}
 
       <div
         id="memory_grid"

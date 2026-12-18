@@ -9,25 +9,26 @@ from app.sanitizer import sanitize_text, sanitize_content_payload, validate_impo
 # ============================================================================
 # P0-1: WALLET CONFIRM-TOPUP AUTHORIZATION & IDEMPOTENCY
 # ============================================================================
-def test_p0_1_wallet_confirm_topup_authorization(client, student_auth, teacher_auth, admin_auth):
+def test_p0_1_wallet_confirm_topup_authorization(client, parent_auth, teacher_auth, admin_auth, payments_enabled):
     """
     Student và Teacher không thể tự xác nhận nạp tiền.
     Chỉ Admin mới có quyền xác nhận nạp tiền vào ví.
     """
-    # 1. Tạo intent nạp tiền VietQR 50.000 VND
+    child_id = parent_auth["child_id"]
+    # 1. Phụ huynh tạo yêu cầu nạp tiền VietQR 50.000 VND cho ví con
     intent_res = client.post(
         "/api/wallet/create-topup-intent",
-        headers=student_auth["headers"],
-        json={"userId": student_auth["user_id"], "amount": 50000},
+        headers=parent_auth["headers"],
+        json={"userId": child_id, "amount": 50000},
     )
     assert intent_res.status_code == 200
     tx_id = intent_res.json()["tx_id"]
 
-    # 2. Student tự confirm-topup -> 403 Forbidden
+    # 2. Phụ huynh / học sinh tự confirm-topup -> 403 Forbidden
     student_confirm = client.post(
         "/api/wallet/confirm-topup",
-        headers=student_auth["headers"],
-        json={"userId": student_auth["user_id"], "tx_id": tx_id, "amount": 50000},
+        headers=parent_auth["headers"],
+        json={"userId": child_id, "tx_id": tx_id, "amount": 50000},
     )
     assert student_confirm.status_code == 403
 
@@ -35,7 +36,7 @@ def test_p0_1_wallet_confirm_topup_authorization(client, student_auth, teacher_a
     teacher_confirm = client.post(
         "/api/wallet/confirm-topup",
         headers=teacher_auth["headers"],
-        json={"userId": student_auth["user_id"], "tx_id": tx_id, "amount": 50000},
+        json={"userId": child_id, "tx_id": tx_id, "amount": 50000},
     )
     assert teacher_confirm.status_code == 403
 
@@ -43,7 +44,7 @@ def test_p0_1_wallet_confirm_topup_authorization(client, student_auth, teacher_a
     admin_confirm = client.post(
         "/api/wallet/confirm-topup",
         headers=admin_auth["headers"],
-        json={"userId": student_auth["user_id"], "tx_id": tx_id, "amount": 50000},
+        json={"userId": child_id, "tx_id": tx_id, "amount": 50000},
     )
     assert admin_confirm.status_code == 200
     assert admin_confirm.json()["success"] is True
@@ -52,7 +53,7 @@ def test_p0_1_wallet_confirm_topup_authorization(client, student_auth, teacher_a
     reconfirm = client.post(
         "/api/wallet/confirm-topup",
         headers=admin_auth["headers"],
-        json={"userId": student_auth["user_id"], "tx_id": tx_id, "amount": 50000},
+        json={"userId": child_id, "tx_id": tx_id, "amount": 50000},
     )
     assert reconfirm.status_code == 400
     assert "đã được xác nhận" in reconfirm.json()["detail"].lower()
@@ -146,7 +147,7 @@ def test_p0_3_payload_size_and_depth_limits(client, teacher_auth):
 # ============================================================================
 # P0-4: CREATOR FREE PLAY (OPEN ALL 20 LEVELS FOR CREATOR)
 # ============================================================================
-def test_p0_4_creator_free_play_and_lockout(client, teacher_auth, student_auth):
+def test_p0_4_creator_free_play_and_lockout(client, teacher_auth, student_auth, payments_enabled):
     """
     Tác giả được chơi toàn bộ các màn (1-20) trên game do chính mình tạo mà không cần mua.
     Người dùng khác không mua sẽ bị chặn từ màn 6 trở đi với lỗi 403.

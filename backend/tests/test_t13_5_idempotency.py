@@ -174,11 +174,12 @@ def test_4_payload_mismatch_with_same_key_returns_422(client, student_auth, teac
     assert "không khớp" in res2.json()["detail"].lower()
 
 
-def test_5_topup_intent_idempotency_replay(client, student_auth, db_session):
+def test_5_topup_intent_idempotency_replay(client, parent_auth, db_session):
     """Endpoint tạo QR nạp tiền create-topup-intent hỗ trợ Idempotency-Key: retry trả lại đúng mã tx_id và QR cũ."""
+    child_id = parent_auth["child_id"]
     key = f"key_topup_{uuid.uuid4().hex[:8]}"
-    headers = {**student_auth["headers"], "Idempotency-Key": key}
-    payload = {"amount": 50000, "userId": student_auth["user_id"]}
+    headers = {**parent_auth["headers"], "Idempotency-Key": key}
+    payload = {"amount": 50000, "userId": child_id}
 
     res1 = client.post("/api/wallet/create-topup-intent", json=payload, headers=headers)
     assert res1.status_code == 200
@@ -195,26 +196,27 @@ def test_5_topup_intent_idempotency_replay(client, student_auth, db_session):
     assert qr1 == qr2
 
     # Chỉ có đúng 1 bản ghi TopupIntent trong CSDL
-    intents = db_session.query(models.TopupIntent).filter_by(user_id=student_auth["user_id"], cash_amount=50000).all()
+    intents = db_session.query(models.TopupIntent).filter_by(user_id=child_id, cash_amount=50000).all()
     assert len(intents) == 1
 
 
-def test_6_confirm_topup_idempotency_replay(client, student_auth, admin_auth, db_session):
+def test_6_confirm_topup_idempotency_replay(client, parent_auth, admin_auth, db_session):
     """Admin xác nhận nạp tiền confirm-topup hỗ trợ Idempotency-Key: retry trả về kết quả thành công mà không cộng ví 2 lần."""
-    # Tạo intent trước
+    child_id = parent_auth["child_id"]
+    # Phụ huynh tạo đơn nạp tiền cho ví con trước
     res_intent = client.post("/api/wallet/create-topup-intent", json={
         "amount": 20000,
-        "userId": student_auth["user_id"]
-    }, headers=student_auth["headers"])
+        "userId": child_id
+    }, headers=parent_auth["headers"])
     assert res_intent.status_code == 200
     tx_id = res_intent.json()["tx_id"]
 
-    w_student = db_session.get(models.Wallet, student_auth["user_id"])
-    bal_before = w_student.balance
+    w_child = db_session.get(models.Wallet, child_id)
+    bal_before = w_child.balance
 
     key = f"key_confirm_{uuid.uuid4().hex[:8]}"
     headers_admin = {**admin_auth["headers"], "Idempotency-Key": key}
-    payload = {"tx_id": tx_id, "amount": 20000, "userId": student_auth["user_id"]}
+    payload = {"tx_id": tx_id, "amount": 20000, "userId": child_id}
 
     # Lần 1: Xác nhận thành công
     res1 = client.post("/api/wallet/confirm-topup", json=payload, headers=headers_admin)
@@ -222,8 +224,8 @@ def test_6_confirm_topup_idempotency_replay(client, student_auth, admin_auth, db
     data1 = res1.json()
     assert data1["success"] is True
 
-    db_session.refresh(w_student)
-    assert w_student.balance == bal_before + 20
+    db_session.refresh(w_child)
+    assert w_child.balance == bal_before + 20
 
     # Lần 2: Retry cùng key xác nhận
     res2 = client.post("/api/wallet/confirm-topup", json=payload, headers=headers_admin)
@@ -232,8 +234,8 @@ def test_6_confirm_topup_idempotency_replay(client, student_auth, admin_auth, db
     assert data2["success"] is True
 
     # Ví học sinh không bị cộng lần thứ 2
-    db_session.refresh(w_student)
-    assert w_student.balance == bal_before + 20
+    db_session.refresh(w_child)
+    assert w_child.balance == bal_before + 20
 
 
 def test_7_cross_user_same_key_isolation(client, student_auth, teacher_auth, db_session):
@@ -311,3 +313,9 @@ def test_8_failed_purchase_does_not_poison_key_for_retry(client, student_auth, t
 
     db_session.refresh(wallet)
     assert wallet.balance == 50
+
+
+@pytest.fixture(autouse=True)
+def _enable_payments_for_legacy_tests(payments_enabled):
+    """Các test cũ kiểm tra hành vi khi monetization được bật (mặc định đang tắt)."""
+    yield

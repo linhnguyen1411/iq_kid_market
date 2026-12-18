@@ -7,11 +7,13 @@ export default function CodingEngine({ question, onComplete }: GameEngineProps) 
   const [selectedCodingChoice, setSelectedCodingChoice] = useState<string | null>(null);
   const [isCodingFailed, setIsCodingFailed] = useState(false);
   const [solved, setSolved] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedCodingChoice(null);
     setIsCodingFailed(false);
     setSolved(false);
+    setFeedback(null);
   }, [question]);
 
   const handleChoice = (val: string) => {
@@ -24,12 +26,18 @@ export default function CodingEngine({ question, onComplete }: GameEngineProps) 
       if (val.trim().toLowerCase() !== targetAnswer) {
         playSynthSound('incorrect');
         setIsCodingFailed(true);
+        setFeedback(
+          question.data?.hint ||
+            question.data?.explanation ||
+            'Chưa đúng rồi! Con hãy đọc lại đoạn mã và thử chọn phương án sửa lỗi khác nhé.',
+        );
         setTimeout(() => setIsCodingFailed(false), 800);
         return;
       }
     }
 
     playSynthSound('correct');
+    setFeedback(null);
     setSolved(true);
     playSynthSound('victory');
     onComplete(question.points, { selectedOption: val, answer: val });
@@ -47,6 +55,15 @@ export default function CodingEngine({ question, onComplete }: GameEngineProps) 
       </div>
 
       <p className="text-xxs font-mono text-slate-400 font-bold uppercase tracking-widest mb-3 text-center">Phương án sửa lỗi chính xác:</p>
+      {feedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full mb-4 rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 text-left break-words"
+        >
+          💡 {feedback}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-2.5 sm:gap-3 w-full">
         {(question.data?.options || []).map((choice: string) => {
           const isSelected = selectedCodingChoice === choice;

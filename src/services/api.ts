@@ -8,8 +8,22 @@ import {
   ClassroomActivity, ActivityParticipant, ClassroomActivityDetail,
   ActivityProgressMatrix, ActivityProgressItem,
   JoinClassPreview, JoinActivityPreview,
-  LiveSession, LiveSnapshot, LiveTicketOut
+  LiveSession, LiveSnapshot, LiveTicketOut,
+  ChildProfile, SessionFeatures, User, Wallet,
+  TopupOrder, WalletOverview, ParentTopupOrdersResponse, AdminTopupListResponse,
 } from '../types';
+
+export interface AuthResponse {
+  access_token: string;
+  refresh_token?: string;
+  token_type?: string;
+  user: User;
+  wallet: Wallet;
+  purchases: string[];
+  children?: ChildProfile[];
+  features?: SessionFeatures;
+  entered_child?: ChildProfile;
+}
 
 
 const BASE_URL = '/api';
@@ -103,7 +117,7 @@ export const api = {
   // ---------- AUTH & USER ----------
   auth: {
     guest: (data: { display_name: string }) =>
-      apiRequest<{ access_token: string; refresh_token: string; user: any; wallet: any }>('/auth/guest', {
+      apiRequest<AuthResponse>('/auth/guest', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
@@ -114,14 +128,27 @@ export const api = {
         body: JSON.stringify(data),
       }),
 
-    register: (data: { username: string; password?: string; name: string; role?: string; grade?: number | null; avatar?: string }) =>
-      apiRequest<{ access_token: string; refresh_token: string; user: any }>('/auth/register', {
+    register: (data: {
+      username?: string;
+      password: string;
+      name: string;
+      role?: string;
+      grade?: number | null;
+      avatar?: string;
+      email?: string;
+      phone?: string;
+      consent_accepted?: boolean;
+      child_nickname?: string;
+      child_grade?: number | null;
+      child_avatar?: string;
+    }) =>
+      apiRequest<AuthResponse>('/auth/register', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
 
     login: (data: { username: string; password?: string }) =>
-      apiRequest<{ access_token: string; refresh_token: string; user: any }>('/auth/login', {
+      apiRequest<AuthResponse>('/auth/login', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
@@ -132,20 +159,40 @@ export const api = {
         body: JSON.stringify({ refresh_token: refreshToken }),
       }),
 
-    getMe: () =>
-      apiRequest<{
-        access_token?: string;
-        refresh_token?: string;
-        token_type?: string;
-        user: any;
-        wallet: { balance: number; transactions: any[] };
-        purchases: string[];
-      }>('/auth/me'),
+    getMe: () => apiRequest<AuthResponse>('/auth/me'),
 
-    resetPassword: (data: { username: string; parent_pin: string; new_password: string }) =>
-      apiRequest<{ success: boolean; message: string }>('/auth/reset-password', {
+    forgotPassword: (identifier: string) =>
+      apiRequest<{
+        success: boolean;
+        message: string;
+        dev_reset_token?: string;
+        expires_in_minutes?: number;
+      }>('/auth/password/forgot', {
+        method: 'POST',
+        body: JSON.stringify({ identifier }),
+      }),
+
+    resetPasswordWithToken: (data: { token: string; new_password: string }) =>
+      apiRequest<{ success: boolean; message: string }>('/auth/password/reset', {
         method: 'POST',
         body: JSON.stringify(data),
+      }),
+
+    updatePrivacySettings: (data: { leaderboard_opt_in: boolean; leaderboard_nickname?: string | null }) =>
+      apiRequest<{
+        success: boolean;
+        leaderboard_opt_in: boolean;
+        leaderboard_nickname: string | null;
+        user: any;
+      }>('/auth/privacy-settings', {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+
+    deleteAccount: (data?: { password?: string }) =>
+      apiRequest<{ success: boolean; message: string; userId: string }>('/auth/account', {
+        method: 'DELETE',
+        body: JSON.stringify(data || {}),
       }),
 
     changePassword: (data: { userId: string; old_password: string; new_password: string }) =>
@@ -159,6 +206,49 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(data),
       }),
+  },
+
+  // ---------- PARENT / CHILDREN ----------
+  parent: {
+    listChildren: () => apiRequest<ChildProfile[]>('/parent/children'),
+
+    addChild: (data: {
+      nickname: string;
+      grade?: number | null;
+      avatar?: string;
+      leaderboard_opt_in?: boolean;
+      leaderboard_nickname?: string | null;
+    }) =>
+      apiRequest<ChildProfile>('/parent/children', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+
+    updateChild: (
+      childId: string,
+      data: {
+        nickname?: string;
+        grade?: number | null;
+        avatar?: string;
+        leaderboard_opt_in?: boolean;
+        leaderboard_nickname?: string | null;
+      },
+    ) =>
+      apiRequest<ChildProfile>(`/parent/children/${encodeURIComponent(childId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+
+    deleteChild: (childId: string) =>
+      apiRequest<{ success: boolean; message: string }>(`/parent/children/${encodeURIComponent(childId)}`, {
+        method: 'DELETE',
+      }),
+
+    enterChild: (childId: string) =>
+      apiRequest<AuthResponse & { entered_child: ChildProfile }>(
+        `/parent/children/${encodeURIComponent(childId)}/enter`,
+        { method: 'POST' },
+      ),
   },
 
   // ---------- SESSION ----------
@@ -248,6 +338,9 @@ export const api = {
         message?: string;
         gameCleared?: boolean;
         alreadyRewarded?: boolean;
+        guest?: boolean;
+        retryAllowed?: boolean;
+        requiresAccount?: boolean;
       }>('/attempts/submit', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -278,29 +371,22 @@ export const api = {
 
   // ---------- WALLET & PAYMENT ----------
   wallet: {
-    createTopupIntent: (userId: string, amount: number) =>
-      apiRequest<{
-        tx_id: string;
-        amount: number;
-        iq_star_amount?: number;
-        bonus_amount?: number;
-        total_stars?: number;
-        qr_url: string;
-        static_qr_url?: string;
-        bank_name: string;
-        bank_account: string;
-        account_holder: string;
-        transfer_content: string;
-      }>('/wallet/create-topup-intent', {
+    getWalletOverview: () => apiRequest<WalletOverview>('/wallet/overview'),
+
+    listTopupOrders: () => apiRequest<ParentTopupOrdersResponse>('/wallet/topup-orders'),
+
+    createTopupOrder: (data: { userId?: string; amount: number }, idempotencyKey?: string) =>
+      apiRequest<TopupOrder>('/wallet/topup-orders', {
         method: 'POST',
-        body: JSON.stringify({ userId, amount }),
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+        body: JSON.stringify(data),
       }),
 
-    confirmTopup: (userId: string, txId: string, amount: number) =>
-      apiRequest<{ success: boolean; balance: number; message: string }>('/wallet/confirm-topup', {
-        method: 'POST',
-        body: JSON.stringify({ userId, tx_id: txId, amount }),
-      }),
+    cancelTopupOrder: (txId: string) =>
+      apiRequest<{ success: boolean; message: string; order: TopupOrder }>(
+        `/wallet/topup-orders/${encodeURIComponent(txId)}/cancel`,
+        { method: 'POST' },
+      ),
 
     getCreatorEarnings: () => apiRequest<any>('/wallet/creator-earnings'),
   },
@@ -334,6 +420,8 @@ export const api = {
         nextLessonNum: number | null;
         message: string;
         hint?: string;
+        alreadyRewarded?: boolean;
+        starsEarned?: number;
       }>('/scratch/lessons/submit', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -953,6 +1041,36 @@ export const api = {
       apiRequest<{ success: boolean; message: string; deactivated?: boolean }>(
         `/admin/categories/${encodeURIComponent(code)}`,
         { method: 'DELETE' },
+      ),
+
+    listTopups: (params?: { status?: string; search?: string; limit?: number; offset?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.status) q.set('status', params.status);
+      if (params?.search) q.set('search', params.search);
+      if (params?.limit) q.set('limit', String(params.limit));
+      if (params?.offset) q.set('offset', String(params.offset));
+      const qs = q.toString();
+      return apiRequest<AdminTopupListResponse>(`/admin/topups${qs ? `?${qs}` : ''}`);
+    },
+
+    approveTopup: (txId: string, note?: string, idempotencyKey?: string) =>
+      apiRequest<{
+        success: boolean;
+        balance: number;
+        starsCredited: number;
+        bonusCredited: number;
+        message: string;
+        order: TopupOrder;
+      }>(`/admin/topups/${encodeURIComponent(txId)}/approve`, {
+        method: 'POST',
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+        body: JSON.stringify(note ? { note } : {}),
+      }),
+
+    rejectTopup: (txId: string, reason: string) =>
+      apiRequest<{ success: boolean; message: string; order: TopupOrder }>(
+        `/admin/topups/${encodeURIComponent(txId)}/reject`,
+        { method: 'POST', body: JSON.stringify({ reason }) },
       ),
   },
 

@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Volume2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Volume2, Square } from "lucide-react";
 import { playSynthSound } from "./soundUtils";
 import type { GameEngineProps } from "./types";
 
@@ -7,11 +7,26 @@ import type { GameEngineProps } from "./types";
 export default function FlashcardEngine({ question, onComplete }: GameEngineProps) {
   const [flashcardIdx, setFlashcardIdx] = useState(0);
   const [cardFlipped, setCardFlipped] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  const stopSpeaking = () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    utteranceRef.current = null;
+    setIsSpeaking(false);
+  };
 
   useEffect(() => {
     setFlashcardIdx(0);
     setCardFlipped(false);
   }, [question]);
+
+  useEffect(() => {
+    stopSpeaking();
+    return () => stopSpeaking();
+  }, [question, flashcardIdx, cardFlipped]);
 
   const handleLearnComplete = () => {
     playSynthSound('correct');
@@ -57,16 +72,48 @@ export default function FlashcardEngine({ question, onComplete }: GameEngineProp
             const c = (question.data?.cards || [])[flashcardIdx];
             if (c) {
               playSynthSound('click');
+              if (isSpeaking) {
+              stopSpeaking();
+              return;
+            }
               const textToSpeak = cardFlipped ? c.back : c.front;
-              const cleanText = textToSpeak.replace(/🇦🇳|🇬🇧|🇻🇳|🇺🇸/g, "");
-              const utterance = new SpeechSynthesisUtterance(cleanText);
-              utterance.rate = 0.95;
-              window.speechSynthesis.speak(utterance);
+              const cleanText = textToSpeak.replace(/🇬🇧|🇻🇳|🇺🇸/g, "");
+              if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                stopSpeaking();
+                const utterance = new SpeechSynthesisUtterance(cleanText);
+                utterance.rate = 0.95;
+                utterance.onend = () => {
+                  if (utteranceRef.current === utterance) {
+                    utteranceRef.current = null;
+                    setIsSpeaking(false);
+                  }
+                };
+                utterance.onerror = () => {
+                  if (utteranceRef.current === utterance) {
+                    utteranceRef.current = null;
+                    setIsSpeaking(false);
+                  }
+                };
+                utteranceRef.current = utterance;
+                setIsSpeaking(true);
+                window.speechSynthesis.speak(utterance);
+              }
             }
           }}
-          className="p-3 px-4 min-h-[48px] flex-1 sm:flex-none bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors font-bold flex items-center justify-center gap-1 text-xs cursor-pointer whitespace-nowrap"
+          aria-label={isSpeaking ? "Dừng đọc" : "Đọc âm thanh thẻ"}
+          className={`p-3 px-4 min-h-[48px] flex-1 sm:flex-none rounded-xl transition-colors font-bold flex items-center justify-center gap-1 text-xs cursor-pointer whitespace-nowrap ${
+            isSpeaking ? "bg-amber-100 text-amber-800 ring-2 ring-amber-300" : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+          }`}
         >
-          <Volume2 className="w-4 h-4 text-kids-purple animate-bounce shrink-0" /> Đọc âm thanh
+          {isSpeaking ? (
+            <>
+              <Square className="w-4 h-4 text-amber-700 fill-current shrink-0" /> Dừng đọc
+            </>
+          ) : (
+            <>
+              <Volume2 className="w-4 h-4 text-kids-purple shrink-0" /> Đọc âm thanh
+            </>
+          )}
         </button>
 
         {flashcardIdx < (question.data?.cards || []).length - 1 ? (

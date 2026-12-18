@@ -240,7 +240,7 @@ def test_admin_approval_promotes_draft_to_published_and_archives_v1(
 
 
 def test_purchase_and_attempt_records_game_version_id(
-    client, admin_auth, teacher_auth, student_auth, db_session
+    client, admin_auth, teacher_auth, student_auth, db_session, payments_enabled
 ):
     """Mua game và gửi attempt ghi nhận chính xác game_version_id của snapshot xuất bản."""
     res_create = client.post(
@@ -445,7 +445,8 @@ def test_engine_content_contract_sanitization_across_all_engines():
     obs_data = {"image_url": "img.png", "target_object": "apple", "solution": {"x": 10, "y": 20}, "hint": "Gần góc"}
     san_obs = sanitize_question_data_for_learner("observation", obs_data)
     assert "solution" not in san_obs
-    assert "hint" not in san_obs
+    # Gợi ý hợp lệ được giữ lại để phản hồi khi trẻ trả lời sai (P0 learning loop)
+    assert san_obs.get("hint") == "Gần góc"
     assert san_obs["target_object"] == "apple"
 
     # 10. Logic Grid

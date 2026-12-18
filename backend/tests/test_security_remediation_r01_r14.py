@@ -50,24 +50,26 @@ def test_r01_registration_cannot_escalate_to_admin(client):
 
 
 def test_r01_password_reset_rate_limiting_and_anti_enumeration(client):
-    """R01: Password reset endpoint must rate limit failed attempts and not leak user existence."""
-    # 1. Non-existent username returns generic error
-    res = client.post("/api/auth/reset-password", json={
+    """R01: Endpoint PIN cũ bị gỡ (410); Quên mật khẩu trả phản hồi trung tính, không lộ tài khoản và có rate limit."""
+    # 1. Endpoint PIN tĩnh cũ đã ngừng hỗ trợ
+    res_legacy = client.post("/api/auth/reset-password", json={
         "username": "non_existent_user_9999",
         "parent_pin": "wrong_pin",
         "new_password": "NewPassword123!",
     })
-    assert res.status_code == 400
-    assert "Thông tin xác thực hoặc tài khoản không hợp lệ" in res.json()["detail"]
+    assert res_legacy.status_code == 410
 
-    # 2. Repeated failed attempts trigger 429 Too Many Requests
+    # 2. Identifier không tồn tại vẫn trả thông báo trung tính, không có reset token
+    res_unknown = client.post("/api/auth/password/forgot", json={"identifier": "non_existent_user_9999"})
+    assert res_unknown.status_code == 200
+    assert res_unknown.json()["success"] is True
+    assert "dev_reset_token" not in res_unknown.json()
+
+    # 3. Gọi liên tục quá giới hạn sẽ bị chặn 429
     blocked = False
-    for _ in range(7):
-        res_fail = client.post("/api/auth/reset-password", json={
-            "username": "some_user",
-            "parent_pin": "bad_pin",
-            "new_password": "NewPassword123!",
-        })
+    for i in range(7):
+        res_fail = client.post("/api/auth/password/forgot", json={"identifier": f"some_user_{i}"})
+        assert res_fail.status_code in (200, 429)
         if res_fail.status_code == 429:
             blocked = True
             break
@@ -107,13 +109,13 @@ def test_r10_tier_bonus_star_calculation():
     assert calculate_topup_stars(200000) == (200, 50)  # +25%
 
 
-def test_r02_topup_intent_lifecycle_and_anti_tamper(client, student_auth, admin_auth, db_session):
+def test_r02_topup_intent_lifecycle_and_anti_tamper(client, parent_auth, admin_auth, db_session, payments_enabled):
     """R02: Intent is created PENDING, server determines credited stars, replayed confirms rejected."""
-    student_id = student_auth["user_id"]
-    headers = student_auth["headers"]
+    student_id = parent_auth["child_id"]
+    headers = parent_auth["headers"]
     admin_headers = admin_auth["headers"]
 
-    # 1. Create Topup Intent for 100,000 VND
+    # 1. Phụ huynh tạo đơn nạp tiền cho ví con (100,000 VND)
     res_intent = client.post("/api/wallet/create-topup-intent", json={
         "userId": student_id,
         "amount": 100000,
@@ -265,7 +267,7 @@ def test_r04_scratch_project_export_and_detail_isolation(client, student_auth, t
 # R05 & R13: PostgreSQL Real Concurrency & Double Purchase Race Condition
 # =====================================================================
 
-def test_r05_r13_real_postgres_unique_constraint_and_double_purchase_race():
+def test_r05_r13_real_postgres_unique_constraint_and_double_purchase_race(payments_enabled):
     """
     R05 & R13:
     1. Verifies unique constraint `uq_user_game_purchase` exists in PostgreSQL.
@@ -460,6 +462,10 @@ def test_r09_scratch_user_id_spoofing_and_target_sequence(client, student_auth, 
 def test_r11_leaderboard_timeframes(client, student_auth, db_session):
     """R11: Leaderboard correctly aggregates scores based on daily, weekly, monthly cutoff."""
     student_id = student_auth["user_id"]
+    student_user = db_session.get(models.User, student_id)
+    student_user.leaderboard_opt_in = True
+    student_user.leaderboard_nickname = "Bạn Test K11"
+    db_session.commit()
     now = datetime.utcnow()
 
     # Create attempts at various timestamps
@@ -499,21 +505,21 @@ def test_r11_leaderboard_timeframes(client, student_auth, db_session):
     # Daily leaderboard: should only sum 50
     res_daily = client.get("/api/scores/leaderboard?timeframe=daily")
     assert res_daily.status_code == 200
-    daily_users = [u for u in res_daily.json() if u["userId"] == student_id]
+    daily_users = [u for u in res_daily.json() if u["name"] == "Bạn Test K11"]
     assert len(daily_users) == 1
     assert daily_users[0]["score"] == 50
 
     # Weekly leaderboard: 50 + 30 = 80
     res_weekly = client.get("/api/scores/leaderboard?timeframe=weekly")
     assert res_weekly.status_code == 200
-    weekly_users = [u for u in res_weekly.json() if u["userId"] == student_id]
+    weekly_users = [u for u in res_weekly.json() if u["name"] == "Bạn Test K11"]
     assert len(weekly_users) == 1
     assert weekly_users[0]["score"] == 80
 
     # Monthly leaderboard: 50 + 30 + 20 = 100
     res_monthly = client.get("/api/scores/leaderboard?timeframe=monthly")
     assert res_monthly.status_code == 200
-    monthly_users = [u for u in res_monthly.json() if u["userId"] == student_id]
+    monthly_users = [u for u in res_monthly.json() if u["name"] == "Bạn Test K11"]
     assert len(monthly_users) == 1
     assert monthly_users[0]["score"] == 100
 

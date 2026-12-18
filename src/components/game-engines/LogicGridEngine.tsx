@@ -26,6 +26,7 @@ export default function LogicGridEngine({ question, onComplete }: GameEngineProp
   const [isWrong, setIsWrong] = useState(false);
   const [solved, setSolved] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   const handleSelectOption = (opt: string) => {
     if (solved) return;
@@ -36,6 +37,11 @@ export default function LogicGridEngine({ question, onComplete }: GameEngineProp
       if (opt.trim() !== correctAnswer) {
         setIsWrong(true);
         playSynthSound('incorrect');
+        setFeedback(
+          data.hint ||
+            'Chưa đúng rồi! Con hãy quan sát quy luật theo hàng và cột rồi thử lại nhé.',
+        );
+        setShowHint(true);
         setTimeout(() => {
           setIsWrong(false);
           setSelectedOption(null);
@@ -46,6 +52,7 @@ export default function LogicGridEngine({ question, onComplete }: GameEngineProp
 
     setSolved(true);
     setIsWrong(false);
+    setFeedback(null);
     playSynthSound('victory');
     onComplete(question.points, { selectedOption: opt, answer: opt });
   };
@@ -110,6 +117,16 @@ export default function LogicGridEngine({ question, onComplete }: GameEngineProp
         </div>
       </div>
 
+      {feedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="w-full rounded-2xl border-2 border-amber-200 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 text-left break-words"
+        >
+          💡 {feedback}
+        </div>
+      )}
+
       {/* Hint Section */}
       {data.hint && (
         <div className="w-full">
@@ -127,7 +144,7 @@ export default function LogicGridEngine({ question, onComplete }: GameEngineProp
             </button>
           ) : (
             <div className="p-3 bg-amber-50 rounded-2xl border border-amber-200 text-amber-900 text-xs font-medium text-center animate-in fade-in break-words">
-              💡 <strong>Gợi ý:</strong> {data.hint}
+              💡 <strong>Gợi ý:</strong> {data.hint || 'Con hãy quan sát quy luật xuất hiện của các hình theo hàng và cột.'}
             </div>
           )}
         </div>

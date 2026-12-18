@@ -115,8 +115,9 @@ def run_seed(db: Session, force: bool = False) -> None:
                 creator_name=None,
                 review_status="approved",
                 is_published=g.get("is_published", True),
-                rating_avg=g.get("rating_avg", 4.8),
-                plays_count=g.get("plays_count", 0),
+                # Không nạp số liệu mẫu giả (lượt chơi, đánh giá) như dữ liệu thật
+                rating_avg=0,
+                plays_count=0,
                 is_seed=True,
                 levels=g.get("levels", []),
             ))
@@ -236,18 +237,8 @@ def ensure_admin_user(db: Session) -> None:
             db.add(models.PlatformSetting(key=s_key, value=s_val, description=s_desc))
     db.commit()
 
-    # Migrate role phụ huynh → học sinh (ví xu thuộc học sinh)
-    parents = db.query(models.User).filter(models.User.role == "parent").all()
-    if parents:
-        for u in parents:
-            u.role = "student"
-            if u.grade is None:
-                u.grade = 1
-            if u.username == "phu_huynh_dung":
-                u.username = "kid_dung"
-                u.name = "Minh Dũng 🦊"
-        db.commit()
-        print(f"[seed] Đã chuyển {len(parents)} tài khoản phụ huynh → học sinh.")
+    # Không tự động chuyển tài khoản phụ huynh thành học sinh:
+    # vai trò parent là chủ tài khoản hợp lệ, quản lý hồ sơ con qua /api/parent.
 
 
 DEFAULT_GAME_CATEGORIES = [
@@ -479,6 +470,27 @@ def ensure_scratch_catalog(db: Session) -> None:
     except Exception as e:
         print(f"[seed_catalog] Lỗi cập nhật scratch catalog: {e}")
         db.rollback()
+def cleanup_demo_metrics(db: Session) -> None:
+    """Đặt lại chỉ số mẫu giả (lượt chơi/đánh giá) của game seed về 0 để không hiển thị như số liệu thật."""
+    try:
+        changed = (
+            db.query(models.Game)
+            .filter(models.Game.is_seed == True)  # noqa: E712
+            .filter((models.Game.plays_count != 0) | (models.Game.rating_avg != 0))
+            .update({"plays_count": 0, "rating_avg": 0}, synchronize_session=False)
+        )
+        # Tài khoản seed demo không tự bật bảng xếp hạng công khai
+        db.query(models.User).filter(models.User.id.in_(["u1", "u3"])).update(
+            {"leaderboard_opt_in": False, "leaderboard_nickname": None},
+            synchronize_session=False,
+        )
+        if changed:
+            db.commit()
+    except Exception as e:
+        print(f"[seed_cleanup] Bỏ qua dọn chỉ số mẫu: {e}")
+        db.rollback()
+
+
 if __name__ == "__main__":
     from .database import SessionLocal, engine, Base
     Base.metadata.create_all(bind=engine)

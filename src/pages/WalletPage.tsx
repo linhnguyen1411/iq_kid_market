@@ -1,437 +1,757 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  CreditCard, Coins, ArrowUpRight, ArrowDownLeft, 
-  Sparkles, CheckCircle2, QrCode, X, DollarSign, ShieldCheck, TrendingUp, Copy, Check, Download
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Coins, ArrowLeft, ShieldCheck, Wallet as WalletIcon, Clock,
+  CheckCircle2, XCircle, AlertTriangle, RefreshCw, QrCode, Ban, Copy, Check,
 } from 'lucide-react';
+import { SeoHead } from '../components/common/SeoHead';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { paths } from '../routes/paths';
+import { TopupOrder, TopupTier, WalletOverview, WalletTransaction } from '../types';
 
-export const WalletPage: React.FC = () => {
-  const { user, wallet, updateUserWallet, refreshSession, authToken, openAuthModal } = useAuth();
+const ORDER_STATUS_META: Record<string, { label: string; className: string }> = {
+  PENDING: { label: 'Chờ quản trị viên duyệt', className: 'bg-amber-50 text-amber-800 border-amber-200' },
+  COMPLETED: { label: 'Đã duyệt & cộng ví', className: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  REJECTED: { label: 'Bị từ chối', className: 'bg-rose-50 text-rose-800 border-rose-200' },
+  CANCELLED: { label: 'Đã hủy', className: 'bg-slate-100 text-slate-600 border-slate-200' },
+  EXPIRED: { label: 'Hết hạn', className: 'bg-slate-100 text-slate-600 border-slate-200' },
+};
 
-  const [topupAmount, setTopupAmount] = useState<number>(50000);
-  const [loading, setLoading] = useState(false);
-  const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [topupIntent, setTopupIntent] = useState<{
-    tx_id: string;
-    amount: number;
-    qr_url: string;
-    static_qr_url?: string;
-    bank_name: string;
-    bank_account: string;
-    account_holder: string;
-    transfer_content: string;
-  } | null>(null);
-  const [showQRModal, setShowQRModal] = useState(false);
-  const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+const EVENT_ACTION_LABEL: Record<string, string> = {
+  CREATED: 'Tạo đơn',
+  APPROVED: 'Duyệt & cộng ví',
+  REJECTED: 'Từ chối',
+  CANCELLED: 'Hủy đơn',
+  EXPIRED: 'Hết hạn',
+};
 
-  // Creator earnings
-  const [creatorEarnings, setCreatorEarnings] = useState<any>(null);
+function formatVnd(value: number): string {
+  return Number(value || 0).toLocaleString('vi-VN');
+}
 
-  const isCreatorOrTeacher = user?.role === 'teacher' || user?.role === 'creator' || user?.role === 'admin';
+function formatDateTime(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
-  useEffect(() => {
-    if (isCreatorOrTeacher) {
-      api.wallet.getCreatorEarnings()
-        .then((data) => setCreatorEarnings(data))
-        .catch((err) => console.warn('Lỗi tải thu nhập tác giả:', err));
-    }
-  }, [isCreatorOrTeacher, user?.id]);
-
-  if (!authToken || !user) {
-    return (
-      <div className="mx-auto max-w-lg rounded-3xl border border-amber-100 bg-white p-8 text-center shadow-sm">
-        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-3xl">🪙</div>
-        <h2 className="mb-2 text-xl font-black text-slate-800">Đăng nhập để mở ví Sao IQ</h2>
-        <p className="mb-5 text-sm text-slate-500">
-          Ví và lịch sử giao dịch chỉ khả dụng sau khi xác thực JWT.
-        </p>
-        <button
-          type="button"
-          onClick={() => openAuthModal('login')}
-          className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-sm font-bold text-white"
-        >
-          Đăng nhập ngay
-        </button>
-      </div>
-    );
+function makeIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
   }
+  return `topup-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
 
-  const topupOptions = [
-    { amount: 10000, label: '10 Sao IQ', vnd: '10.000đ', bonus: '+0%' },
-    { amount: 20000, label: '20 Sao IQ', vnd: '20.000đ', bonus: '+0%' },
-    { amount: 50000, label: '55 Sao IQ', vnd: '50.000đ', bonus: '+5 Sao (+10%)', popular: true },
-    { amount: 100000, label: '120 Sao IQ', vnd: '100.000đ', bonus: '+20 Sao (+20%)' },
-    { amount: 200000, label: '250 Sao IQ', vnd: '200.000đ', bonus: '+50 Sao (+25%)' },
-  ];
+function orderStatusBadge(status: string) {
+  const meta = ORDER_STATUS_META[status] || { label: status, className: 'bg-slate-100 text-slate-600 border-slate-200' };
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold ${meta.className}`}>
+      {status === 'COMPLETED' ? <CheckCircle2 className="w-3.5 h-3.5" /> :
+        status === 'REJECTED' ? <XCircle className="w-3.5 h-3.5" /> :
+        status === 'PENDING' ? <Clock className="w-3.5 h-3.5" /> :
+        <Ban className="w-3.5 h-3.5" />}
+      {meta.label}
+    </span>
+  );
+}
 
-  const handleCreateIntent = async () => {
-    if (!user) return;
-    setLoading(true);
-    setFeedbackMsg(null);
+const CopyValueButton: React.FC<{ value: string; label: string }> = ({ value, label }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
     try {
-      const data = await api.wallet.createTopupIntent(user.id, topupAmount);
-      setTopupIntent(data);
-      setShowQRModal(true);
-    } catch (err: any) {
-      setFeedbackMsg({ type: 'error', message: err.message || 'Lỗi tạo yêu cầu nạp tiền VietQR' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleConfirmTopup = async () => {
-    if (!user || !topupIntent) return;
-    setLoading(true);
-    try {
-      const res = await api.wallet.confirmTopup(user.id, topupIntent.tx_id, topupIntent.amount);
-      if (res.success) {
-        const nextBal = Number(res.balance);
-        if (Number.isFinite(nextBal)) {
-          updateUserWallet(nextBal);
-        }
-        await refreshSession();
-        setShowQRModal(false);
-        setTopupIntent(null);
-        setFeedbackMsg({ type: 'success', message: res.message || 'Đã nạp tiền thành công vào ví!' });
-      }
-    } catch (err: any) {
-      setFeedbackMsg({ type: 'error', message: err.message || 'Lỗi xác nhận nạp tiền' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const [savingQr, setSavingQr] = useState(false);
-
-  const handleCopy = (text: string, field: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedField(field);
-    setTimeout(() => setCopiedField(null), 2000);
-  };
-
-  const handleSaveQr = async () => {
-    if (!topupIntent) return;
-    const targetQrUrl = topupIntent.static_qr_url || topupIntent.qr_url;
-    if (!targetQrUrl) return;
-
-    setSavingQr(true);
-    try {
-      const res = await fetch(targetQrUrl);
-      if (!res.ok) throw new Error('Fetch QR image failed');
-      const blob = await res.blob();
-      const file = new File([blob], 'vietqr-iqkids.png', { type: blob.type || 'image/png' });
-
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: 'Mã VietQR IQ Kids',
-          });
-          setFeedbackMsg({ type: 'success', message: 'Đã mở bảng lưu/chia sẻ ảnh mã QR!' });
-        } catch (shareErr: any) {
-          if (shareErr.name === 'AbortError') {
-            return;
-          }
-          throw shareErr;
-        }
-      } else {
-        const objectUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = objectUrl;
-        a.download = 'vietqr-iqkids.png';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(objectUrl);
-        setFeedbackMsg({ type: 'success', message: 'Đã tải ảnh mã QR về máy thành công!' });
-      }
-    } catch (err: any) {
-      console.warn('Lỗi lưu ảnh QR trực tiếp, mở ảnh ở thẻ mới:', err);
-      window.open(targetQrUrl, '_blank');
-      setFeedbackMsg({ type: 'success', message: 'Đã mở ảnh mã QR ở thẻ mới. Nhấn giữ ảnh để lưu vào máy nhé!' });
-    } finally {
-      setSavingQr(false);
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
     }
   };
 
   return (
-    <div className="max-w-5xl mx-auto flex flex-col gap-8 text-left">
-      {/* Wallet Balance Hero Card */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-        <div className="md:col-span-6 bg-gradient-to-tr from-slate-900 via-indigo-950 to-purple-900 text-white rounded-3xl p-6 md:p-8 shadow-xl border border-indigo-500/20 relative overflow-hidden flex flex-col justify-between h-56">
-          <div className="flex items-center justify-between z-10">
-            <div className="flex items-center gap-2">
-              <Coins className="w-6 h-6 text-amber-400 animate-spin" />
-              <span className="font-mono text-xs font-bold tracking-widest text-indigo-300">VIETQR NAPAS 24/7</span>
+    <button
+      type="button"
+      onClick={handleCopy}
+      aria-label={`Sao chép ${label}`}
+      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors shrink-0"
+    >
+      {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+      <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
+    </button>
+  );
+};
+
+const PaymentInstructions: React.FC<{ order: TopupOrder }> = ({ order }) => {
+  if (order.status !== 'PENDING') return null;
+  const hasPaymentInfo = Boolean(order.qr_url && order.bank_account && order.account_holder);
+  return (
+    <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
+      <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-indigo-700">
+        <QrCode className="w-4 h-4" />
+        <span>Hướng dẫn chuyển khoản</span>
+      </div>
+      {hasPaymentInfo ? (
+        <div className="mt-3 flex flex-col sm:flex-row gap-4">
+          <img
+            src={order.qr_url}
+            alt={`Mã VietQR cho đơn ${order.order_code}`}
+            className="w-44 h-44 sm:w-48 sm:h-48 object-contain rounded-2xl border border-slate-200 bg-white p-2 mx-auto sm:mx-0 shrink-0"
+            loading="lazy"
+          />
+          <div className="flex-1 min-w-0 space-y-2 text-xs sm:text-sm">
+            <div>
+              <p className="text-[11px] font-bold uppercase text-slate-500">Ngân hàng</p>
+              <p className="font-extrabold text-slate-800 break-words">{order.bank_name || '—'}</p>
             </div>
-            <span className="text-[10px] font-bold bg-white/10 px-3 py-1 rounded-full border border-white/20">
-              Chính Thức
-            </span>
-          </div>
-
-          <div className="z-10 my-auto">
-            <span className="text-xs text-slate-400 block mb-1">Số dư khả dụng</span>
-            <div className="text-3xl md:text-4xl font-black text-amber-400 font-mono tracking-tight">
-              {(wallet?.balance || 0).toLocaleString('vi-VN')} <span className="text-lg text-white font-sans">Sao IQ</span>
+            <div>
+              <p className="text-[11px] font-bold uppercase text-slate-500">Chủ tài khoản</p>
+              <p className="font-extrabold text-slate-800 break-words">{order.account_holder}</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase text-slate-500">Số tài khoản</p>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <span className="font-mono font-extrabold text-slate-900 break-all">{order.bank_account}</span>
+                <CopyValueButton value={order.bank_account} label="số tài khoản" />
+              </div>
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase text-slate-500">Số tiền</p>
+              <p className="font-black text-indigo-700">{formatVnd(order.cash_amount)}đ</p>
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase text-slate-500">Nội dung chuyển khoản</p>
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                <span className="font-mono font-extrabold text-slate-900 break-all">
+                  {order.transfer_content || order.payment_reference}
+                </span>
+                <CopyValueButton
+                  value={order.transfer_content || order.payment_reference || ''}
+                  label="nội dung chuyển khoản"
+                />
+              </div>
             </div>
           </div>
+        </div>
+      ) : (
+        <p className="mt-2 text-xs sm:text-sm text-indigo-900 leading-relaxed">
+          Hệ thống chưa có thông tin tài khoản nhận tiền chính thức để hiển thị. Vui lòng không chuyển khoản
+          cho đến khi quản trị viên cấu hình và xác nhận tài khoản nhận tiền.
+        </p>
+      )}
+      <p className="mt-3 text-xs text-indigo-900/80 leading-relaxed">
+        Vui lòng chuyển đúng số tiền và đúng nội dung chuyển khoản. Sau khi nhận được tiền, quản trị viên
+        sẽ đối soát và duyệt cộng <strong>{order.total_stars} Sao IQ</strong> vào ví. Đơn chỉ được cộng ví một lần.
+      </p>
+    </div>
+  );
+};
 
-          <div className="flex items-center justify-between text-xs text-slate-400 z-10 pt-2 border-t border-white/10">
-            <span>Chủ ví: <strong className="text-white font-bold">{user?.name}</strong></span>
-            <span className="font-mono">ID: {user?.id}</span>
+const TransactionList: React.FC<{ transactions: WalletTransaction[] }> = ({ transactions }) => {
+  if (!transactions.length) {
+    return <p className="text-xs text-slate-500 italic">Chưa có giao dịch nào.</p>;
+  }
+  return (
+    <ul className="space-y-2">
+      {transactions.map((t) => (
+        <li key={t.id} className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-800 break-words">{t.detail || t.type}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">{formatDateTime(t.date || t.created_at)}</p>
           </div>
+          <span className={`shrink-0 text-xs font-black ${t.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+            {t.amount > 0 ? '+' : ''}{formatVnd(t.amount)} Sao IQ
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
-          {/* Background shapes */}
-          <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-indigo-500/20 rounded-full blur-2xl"></div>
-          <div className="absolute -left-8 -top-8 w-32 h-32 bg-pink-500/20 rounded-full blur-2xl"></div>
+const EventTimeline: React.FC<{ order: TopupOrder }> = ({ order }) => {
+  const events = order.events || [];
+  if (!events.length) return null;
+  return (
+    <ol className="mt-3 space-y-1.5 border-t border-slate-100 pt-3">
+      {events.map((ev) => (
+        <li key={ev.id} className="flex flex-wrap items-start gap-x-2 gap-y-0.5 text-[11px] text-slate-600">
+          <span className="font-extrabold text-slate-700">{EVENT_ACTION_LABEL[ev.action] || ev.action}</span>
+          {ev.actor_name && <span>· {ev.actor_name}</span>}
+          {ev.note && <span className="break-words">· {ev.note}</span>}
+          <span className="text-slate-400">· {formatDateTime(ev.created_at)}</span>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
+const FreePhaseCard: React.FC = () => (
+  <div className="max-w-2xl mx-auto text-left">
+    <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-6 sm:p-8 text-center">
+      <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 mb-4">
+        <Coins className="w-8 h-8" />
+      </div>
+
+      <h1 className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight">
+        Giai đoạn học miễn phí đang bật
+      </h1>
+
+      <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+        Tất cả trò chơi, màn chơi và bài học lập trình đang được mở miễn phí. Bạn không cần nạp tiền hay mua bằng xu để học.
+      </p>
+
+      <div className="mt-5 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4 text-left text-xs text-emerald-900 leading-relaxed">
+        <div className="flex items-start gap-2">
+          <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600" />
+          <div>
+            <p className="font-bold">Không có giao dịch thanh toán nào được thực hiện trong giai đoạn này.</p>
+            <p className="mt-1">
+              Tính năng ví Sao IQ, nạp tiền và mở khóa bằng xu tạm thời được tắt. Khi có nhu cầu ủng hộ
+              hoặc mở khóa nội dung trả phí trong tương lai, phụ huynh sẽ được thông báo và xác nhận rõ ràng
+              trước khi bất kỳ giao dịch nào diễn ra.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+        <Link
+          to={paths.marketplace}
+          className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-extrabold shadow-md hover:opacity-95 transition-opacity"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Về kho game miễn phí</span>
+        </Link>
+        <Link
+          to={paths.home}
+          className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-2xl border border-slate-200 bg-white text-slate-700 text-sm font-bold hover:bg-slate-50 transition-colors"
+        >
+          <span>Về trang chủ</span>
+        </Link>
+      </div>
+    </div>
+  </div>
+);
+
+const StudentWalletView: React.FC = () => {
+  const { user, wallet, refreshSession } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await refreshSession();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refreshSession]);
+
+  useEffect(() => {
+    void refresh();
+    // Chỉ làm mới một lần khi mở trang ví
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const transactions = wallet?.transactions || [];
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-wider text-amber-600">Ví Sao IQ của em</p>
+            <h1 className="mt-1 text-xl sm:text-2xl font-black text-slate-800">
+              Xin chào {user?.name || 'bạn nhỏ'}!
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+            <span>Làm mới</span>
+          </button>
         </div>
 
-        {/* Top-up Preset Selector */}
-        <div className="md:col-span-6 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between h-full">
-          <div>
-            <h3 className="text-base font-black text-slate-800 mb-1 flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-indigo-600" />
-              <span>NẠP SAO IQ VÀO VÍ</span>
-            </h3>
-            <p className="text-xs text-slate-500 mb-4">
-              Chọn mệnh giá nạp qua quét mã VietQR ngân hàng Napas 24/7 tự động (1 Sao IQ = 1.000đ)
-            </p>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">
-              {topupOptions.map((opt) => (
-                <button
-                  key={opt.amount}
-                  onClick={() => setTopupAmount(opt.amount)}
-                  className={`p-3 rounded-2xl border text-center transition-all cursor-pointer ${
-                    topupAmount === opt.amount
-                      ? 'bg-indigo-50 border-indigo-600 shadow-2xs'
-                      : 'bg-slate-50 border-slate-200/60 hover:bg-slate-100'
-                  }`}
-                >
-                  <span className="text-xs font-black text-slate-800 block">{opt.label}</span>
-                  <span className="text-[11px] text-slate-500 font-medium block">{opt.vnd}</span>
-                  <span className="text-[10px] text-indigo-600 font-bold block mt-0.5">{opt.bonus}</span>
-                </button>
-              ))}
-            </div>
+        <div className="mt-5 flex items-center gap-4 rounded-2xl border border-amber-100 bg-amber-50/70 p-4">
+          <div className="w-12 h-12 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
+            <WalletIcon className="w-6 h-6" />
           </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700">Số dư hiện tại</p>
+            <p className="text-2xl sm:text-3xl font-black text-amber-900 break-words">
+              {(wallet?.balance || 0).toLocaleString('vi-VN')} <span className="text-sm font-extrabold">Sao IQ</span>
+            </p>
+          </div>
+        </div>
 
+        <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 text-xs sm:text-sm text-indigo-900 leading-relaxed flex items-start gap-2">
+          <ShieldCheck className="w-5 h-5 shrink-0 text-indigo-600 mt-0.5" />
+          <p>
+            Số dư ví của em do phụ huynh quản lý. Để nạp thêm Sao IQ, hãy nhờ bố mẹ đăng nhập tài khoản
+            phụ huynh để tạo yêu cầu nạp; quản trị viên sẽ duyệt và cộng ví sau khi đối soát. Em không tự
+            nạp tiền hoặc tự cộng số dư.
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+        <h2 className="text-sm sm:text-base font-black text-slate-800 flex items-center gap-2">
+          <Clock className="w-4 h-4 text-indigo-600" />
+          Lịch sử giao dịch
+        </h2>
+        <div className="mt-3">
+          <TransactionList transactions={transactions} />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ParentWalletView: React.FC = () => {
+  const { authToken, user, refreshSession } = useAuth();
+
+  const [overview, setOverview] = useState<WalletOverview | null>(null);
+  const [orders, setOrders] = useState<TopupOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedTargetId, setSelectedTargetId] = useState('');
+  const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [createdOrderId, setCreatedOrderId] = useState<string | null>(null);
+  const [cancelConfirmId, setCancelConfirmId] = useState<string | null>(null);
+  const [cancelingId, setCancelingId] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const loadData = useCallback(async () => {
+    if (!authToken) return;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [ov, list] = await Promise.all([
+        api.wallet.getWalletOverview(),
+        api.wallet.listTopupOrders(),
+      ]);
+      setOverview(ov);
+      setOrders(list.orders || []);
+    } catch (err: any) {
+      setLoadError(err?.message || 'Không tải được thông tin ví gia đình.');
+    } finally {
+      setLoading(false);
+    }
+  }, [authToken]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData, reloadTick]);
+
+  const familyWallets = overview?.wallets || [];
+  const tiers: TopupTier[] = overview?.tiers || [];
+
+  const targetId = useMemo(() => {
+    if (selectedTargetId && familyWallets.some((w) => w.user_id === selectedTargetId)) {
+      return selectedTargetId;
+    }
+    return familyWallets.find((w) => w.is_child)?.user_id || familyWallets[0]?.user_id || '';
+  }, [selectedTargetId, familyWallets]);
+
+  const activeAmount = useMemo(() => {
+    if (selectedAmount !== null && tiers.some((t) => t.amount === selectedAmount)) {
+      return selectedAmount;
+    }
+    return tiers.find((t) => t.amount === 50000)?.amount ?? tiers[0]?.amount ?? 50000;
+  }, [selectedAmount, tiers]);
+
+  const activeTier = tiers.find((t) => t.amount === activeAmount) || null;
+  const bankConfigured = Boolean(overview?.bank_configured);
+  const createdOrder = useMemo(
+    () => orders.find((o) => o.tx_id === createdOrderId) || null,
+    [orders, createdOrderId],
+  );
+
+  const walletNameById = useMemo(() => {
+    const map: Record<string, string> = {};
+    familyWallets.forEach((w) => { map[w.user_id] = w.name; });
+    return map;
+  }, [familyWallets]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateError(null);
+    if (!bankConfigured) {
+      setCreateError(overview?.bank_missing_message || 'Chưa cấu hình tài khoản nhận tiền chính thức.');
+      return;
+    }
+    if (!targetId) {
+      setCreateError('Vui lòng chọn ví nhận nạp tiền.');
+      return;
+    }
+    setCreating(true);
+    try {
+      const order = await api.wallet.createTopupOrder({ userId: targetId, amount: activeAmount }, makeIdempotencyKey());
+      setOrders((prev) => [order, ...prev.filter((o) => o.tx_id !== order.tx_id)]);
+      setCreatedOrderId(order.tx_id);
+      void refreshSession();
+    } catch (err: any) {
+      setCreateError(err?.message || 'Không tạo được yêu cầu nạp tiền.');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleCancel = async (txId: string) => {
+    setCancelError(null);
+    setCancelingId(txId);
+    try {
+      const res = await api.wallet.cancelTopupOrder(txId);
+      setOrders((prev) => prev.map((o) => (o.tx_id === txId ? res.order : o)));
+      setCancelConfirmId(null);
+    } catch (err: any) {
+      setCancelError(err?.message || 'Không hủy được đơn nạp tiền.');
+    } finally {
+      setCancelingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-wider text-amber-600">Ví gia đình</p>
+            <h1 className="mt-1 text-xl sm:text-2xl font-black text-slate-800">
+              Ví Sao IQ & Nạp tiền thủ công
+            </h1>
+            <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+              Phụ huynh tạo đơn nạp cho ví của mình hoặc hồ sơ con, chuyển khoản theo mã đơn duy nhất.
+              Quản trị viên đối soát rồi duyệt cộng Sao IQ vào ví. Trẻ không thể tự xác nhận đã chuyển tiền
+              hoặc tự cộng số dư.
+            </p>
+          </div>
           <button
+            type="button"
+            onClick={() => setReloadTick((t) => t + 1)}
             disabled={loading}
-            onClick={handleCreateIntent}
-            className="w-full py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-all"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors disabled:opacity-50"
           >
-            <QrCode className="w-4 h-4" />
-            <span>SINH MÃ VIETQR ({topupAmount.toLocaleString('vi-VN')} đ → {topupAmount / 1000} SAO IQ)</span>
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>Làm mới</span>
           </button>
         </div>
       </div>
 
-      {/* Feedback Message */}
-      {feedbackMsg && (
-        <div
-          className={`p-4 rounded-2xl border text-xs font-bold ${
-            feedbackMsg.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-rose-50 border-rose-200 text-rose-800'
-          }`}
-        >
-          {feedbackMsg.message}
+      {loadError && (
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800 flex flex-wrap items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setReloadTick((t) => t + 1)}
+            className="min-h-[44px] px-4 rounded-xl bg-rose-600 text-white text-xs font-extrabold hover:bg-rose-700 transition-colors"
+          >
+            Thử lại
+          </button>
         </div>
       )}
 
-      {/* Creator Revenue Dashboard for Teachers / Creators */}
-      {isCreatorOrTeacher && creatorEarnings && (
-        <div className="bg-gradient-to-r from-purple-900 to-indigo-900 text-white rounded-3xl p-6 md:p-8 shadow-xl border border-purple-500/30">
-          <div className="flex items-center justify-between mb-6 pb-4 border-b border-white/10">
-            <div>
-              <span className="text-[10px] font-bold tracking-widest uppercase text-purple-300 block mb-1">
-                DOANH THU TÁC GIẢ (CHIA SẺ 80%)
-              </span>
-              <h3 className="text-xl font-black">Báo Cáo Thu Nhập Sáng Tạo 🎨</h3>
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-2xl">
-              📊
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
-              <span className="text-[10px] text-slate-300 font-bold uppercase block mb-1">Tổng Thu Nhập</span>
-              <span className="text-2xl font-black text-amber-300 font-mono">
-                {(creatorEarnings.totalRevenue || 0).toLocaleString('vi-VN')} Sao IQ
-              </span>
-            </div>
-
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
-              <span className="text-[10px] text-slate-300 font-bold uppercase block mb-1">Số Lượt Mua Bản Quyền</span>
-              <span className="text-2xl font-black text-white font-mono">
-                {creatorEarnings.totalSalesCount || 0} lượt
-              </span>
-            </div>
-
-            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
-              <span className="text-[10px] text-slate-300 font-bold uppercase block mb-1">Tỷ Lệ Nhận</span>
-              <span className="text-2xl font-black text-emerald-300 font-mono">80.0%</span>
-            </div>
-          </div>
+      {loading && !overview && (
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-8 text-center text-sm font-bold text-slate-500">
+          Đang tải thông tin ví gia đình...
         </div>
       )}
 
-      {/* Transactions History */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs">
-        <h3 className="text-base font-black text-slate-800 mb-4 flex items-center gap-2">
-          <span>🧾</span>
-          <span>LỊCH SỬ GIAO DỊCH VÍ</span>
-        </h3>
-
-        <div className="flex flex-col gap-2">
-          {(wallet?.transactions || []).map((tx, idx) => (
-            <div
-              key={tx.id || idx}
-              className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100"
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                    tx.amount > 0
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-rose-100 text-rose-700'
-                  }`}
-                >
-                  {tx.amount > 0 ? <ArrowDownLeft className="w-5 h-5" /> : <ArrowUpRight className="w-5 h-5" />}
-                </div>
-                <div>
-                  <h5 className="text-xs font-bold text-slate-800">{tx.detail || tx.type}</h5>
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    {tx.date || tx.created_at || 'Hôm nay'}
-                  </span>
-                </div>
-              </div>
-
-              <span
-                className={`font-mono text-xs font-black ${
-                  tx.amount > 0 ? 'text-emerald-600' : 'text-slate-800'
-                }`}
-              >
-                {tx.amount > 0 ? `+${tx.amount.toLocaleString('vi-VN')}` : `${tx.amount.toLocaleString('vi-VN')}`} Sao IQ
-              </span>
-            </div>
-          ))}
-
-          {(!wallet?.transactions || wallet.transactions.length === 0) && (
-            <div className="text-center py-8 text-slate-400 text-xs font-medium">
-              Chưa có giao dịch nào được ghi nhận.
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* VietQR Modal */}
-      {showQRModal && topupIntent && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-slate-100 text-center relative max-h-[90vh] overflow-y-auto animate-in zoom-in-95 duration-150">
-            <button
-              onClick={() => setShowQRModal(false)}
-              className="absolute top-4 right-4 p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
-              VIETQR CHUYỂN KHOẢN 24/7
-            </span>
-
-            <h3 className="text-base sm:text-lg font-black text-slate-800 mt-2 mb-1">
-              Quét Mã Để Nhận {((topupIntent as any).total_stars || topupIntent.amount / 1000).toLocaleString('vi-VN')} Sao IQ ({topupIntent.amount.toLocaleString('vi-VN')}đ)
-            </h3>
-            <p className="text-[11px] sm:text-xs text-slate-400 mb-3">
-              Mở App Ngân hàng bất kỳ để quét mã QR Napas thanh toán tức thì
+      {overview && !bankConfigured && (
+        <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5">
+          <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 mt-0.5" />
+          <div>
+            <p className="font-extrabold">Chưa thể tạo đơn nạp tiền</p>
+            <p className="mt-1 leading-relaxed">
+              {overview.bank_missing_message || 'Chưa cấu hình tài khoản nhận tiền chính thức.'}
+              {' '}Vui lòng chờ quản trị viên cấu hình tài khoản nhận tiền chính thức trước khi tạo đơn.
+              Hệ thống không hiển thị thông tin ngân hàng khi chưa được xác nhận.
             </p>
-
-            <div className="bg-white p-2 sm:p-3 rounded-2xl border border-slate-200 inline-block mb-3 shadow-xs">
-              <img
-                src={topupIntent.static_qr_url || '/techcombank_qr.png'}
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = topupIntent.qr_url;
-                }}
-                alt="VietQR Techcombank Napas"
-                className="w-44 sm:w-56 h-auto mx-auto rounded-xl"
-              />
-            </div>
-
-            {/* Nút Lưu ảnh QR tiện dụng cho người dùng Mobile */}
-            <div className="mb-3">
-              <button
-                type="button"
-                onClick={handleSaveQr}
-                disabled={savingQr}
-                className="w-full min-h-[48px] py-2.5 px-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl border border-indigo-200 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                {savingQr ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-                    <span>Đang xử lý ảnh QR...</span>
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4 text-indigo-600" />
-                    <span>Lưu ảnh QR về máy</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-100 text-left text-xs space-y-2 mb-6">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">Ngân hàng:</span>
-                <strong className="text-slate-800 font-semibold">{topupIntent.bank_name}</strong>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">Số tài khoản:</span>
-                <div className="flex items-center gap-1.5">
-                  <strong className="text-slate-800 font-mono text-sm">{topupIntent.bank_account}</strong>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(topupIntent.bank_account, 'account')}
-                    className="p-1 text-slate-400 hover:text-indigo-600 rounded transition-colors cursor-pointer"
-                    title="Sao chép số tài khoản"
-                  >
-                    {copiedField === 'account' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-400">Chủ tài khoản:</span>
-                <strong className="text-slate-800 uppercase font-semibold">{topupIntent.account_holder}</strong>
-              </div>
-              <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/60">
-                <span className="text-slate-400">Nội dung CK:</span>
-                <div className="flex items-center gap-1.5">
-                  <strong className="text-indigo-600 font-mono text-sm">{topupIntent.transfer_content}</strong>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(topupIntent.transfer_content, 'content')}
-                    className="p-1 text-slate-400 hover:text-indigo-600 rounded transition-colors cursor-pointer"
-                    title="Sao chép nội dung chuyển khoản"
-                  >
-                    {copiedField === 'content' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <button
-              disabled={loading}
-              onClick={handleConfirmTopup}
-              className="w-full py-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl font-black text-xs shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{loading ? 'Đang kiểm tra giao dịch...' : 'TÔI ĐÃ CHUYỂN TIỀN THÀNH CÔNG'}</span>
-            </button>
           </div>
         </div>
+      )}
+
+      {overview && (
+        <>
+          <section aria-label="Ví thành viên gia đình" className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {familyWallets.map((w) => (
+              <div key={w.user_id} className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                      {w.is_child ? 'Hồ sơ con' : 'Phụ huynh'}
+                    </p>
+                    <h2 className="text-base font-black text-slate-800 break-words">{w.name}</h2>
+                    <p className="text-xs text-slate-500 font-mono break-all">@{w.username}</p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="text-[11px] font-bold uppercase text-slate-400">Số dư</p>
+                    <p className="text-xl sm:text-2xl font-black text-amber-700">
+                      {w.balance.toLocaleString('vi-VN')}
+                      <span className="text-xs font-extrabold text-amber-600 ml-1">Sao IQ</span>
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-400 mb-2">Giao dịch gần đây</p>
+                  <TransactionList transactions={w.transactions || []} />
+                </div>
+              </div>
+            ))}
+          </section>
+
+          <section aria-label="Tạo đơn nạp tiền" className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+            <h2 className="text-base font-black text-slate-800 flex items-center gap-2">
+              <Coins className="w-5 h-5 text-amber-500" />
+              Tạo yêu cầu nạp tiền
+            </h2>
+
+            <form onSubmit={handleCreate} className="mt-4 space-y-4">
+              <div>
+                <label htmlFor="topup-target" className="block text-xs font-bold text-slate-600">
+                  Nạp cho ví
+                </label>
+                <select
+                  id="topup-target"
+                  value={targetId}
+                  onChange={(e) => setSelectedTargetId(e.target.value)}
+                  className="mt-1.5 w-full min-h-[48px] rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 outline-none focus:border-indigo-400"
+                >
+                  {familyWallets.map((w) => (
+                    <option key={w.user_id} value={w.user_id}>
+                      {w.is_child ? `${w.name} (hồ sơ con)` : `${w.name} (ví phụ huynh)`} — {w.balance.toLocaleString('vi-VN')} Sao IQ
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-slate-600">Chọn mệnh giá</p>
+                <div className="mt-1.5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                  {tiers.map((tier) => {
+                    const active = tier.amount === activeAmount;
+                    return (
+                      <button
+                        key={tier.amount}
+                        type="button"
+                        onClick={() => setSelectedAmount(tier.amount)}
+                        aria-pressed={active}
+                        className={`min-h-[76px] rounded-2xl border p-3 text-left transition-all ${
+                          active
+                            ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-200'
+                            : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="block text-sm font-black text-slate-800">{formatVnd(tier.amount)}đ</span>
+                        <span className="block text-xs font-bold text-indigo-700 mt-0.5">
+                          {tier.stars} Sao IQ{tier.bonus > 0 ? ` + ${tier.bonus} thưởng` : ''}
+                        </span>
+                        <span className="block text-[11px] text-slate-500 mt-0.5">Nhận {tier.total} Sao IQ</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {activeTier && (
+                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3.5 text-xs sm:text-sm text-indigo-900">
+                  Đơn nạp <strong>{formatVnd(activeTier.amount)}đ</strong> sẽ nhận{' '}
+                  <strong>{activeTier.stars} Sao IQ</strong>
+                  {activeTier.bonus > 0 && <> + <strong>{activeTier.bonus} Sao IQ thưởng</strong></>}
+                  {' '}= <strong>{activeTier.total} Sao IQ</strong> sau khi quản trị viên duyệt.
+                </div>
+              )}
+
+              {createError && (
+                <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-800">
+                  {createError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={creating || !bankConfigured || !targetId}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-sm font-extrabold shadow-md hover:opacity-95 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {creating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Coins className="w-4 h-4" />}
+                <span>{creating ? 'Đang tạo đơn...' : 'Tạo yêu cầu nạp tiền'}</span>
+              </button>
+              {!bankConfigured && (
+                <p className="text-xs text-slate-500">
+                  Nút tạo đơn tạm khóa cho đến khi có tài khoản nhận tiền chính thức được cấu hình.
+                </p>
+              )}
+            </form>
+          </section>
+        </>
+      )}
+
+      {createdOrder && createdOrder.status === 'PENDING' && (
+        <section aria-label="Đơn vừa tạo" className="rounded-3xl border border-indigo-200 bg-white p-5 sm:p-6 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+            <h2 className="text-base font-black text-slate-800">Đã tạo đơn nạp — chờ quản trị viên duyệt</h2>
+          </div>
+          <p className="mt-1 text-xs sm:text-sm text-slate-600">
+            Mã đơn: <span className="font-mono font-bold break-all">{createdOrder.order_code}</span>
+          </p>
+          <PaymentInstructions order={createdOrder} />
+        </section>
+      )}
+
+      <section aria-label="Danh sách đơn nạp" className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs">
+        <h2 className="text-base font-black text-slate-800 flex items-center gap-2">
+          <Clock className="w-5 h-5 text-indigo-600" />
+          Đơn nạp của gia đình
+        </h2>
+
+        {cancelError && (
+          <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-800">
+            {cancelError}
+          </div>
+        )}
+
+        {orders.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-500">
+            Chưa có đơn nạp nào. Hãy tạo yêu cầu nạp tiền ở phía trên khi cần thêm Sao IQ.
+          </p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {orders.map((order) => {
+              const isPending = order.status === 'PENDING';
+              const targetLabel = order.user_name || walletNameById[order.user_id] || order.user_username || order.user_id;
+              const isBeingCanceled = cancelingId === order.tx_id;
+              return (
+                <li key={order.tx_id} className="rounded-2xl border border-slate-200 bg-slate-50/40 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Mã đơn</p>
+                      <p className="font-mono text-xs sm:text-sm font-extrabold text-slate-800 break-all">
+                        {order.order_code || order.tx_id}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600 break-words">
+                        Nạp cho <strong>{targetLabel}</strong>
+                        {order.user_username ? <span className="font-mono"> (@{order.user_username})</span> : null}
+                      </p>
+                    </div>
+                    <div className="shrink-0">{orderStatusBadge(order.status)}</div>
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <div className="rounded-xl bg-white border border-slate-100 px-3 py-2">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Số tiền</p>
+                      <p className="font-black text-slate-800">{formatVnd(order.cash_amount)}đ</p>
+                    </div>
+                    <div className="rounded-xl bg-white border border-slate-100 px-3 py-2">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Sao IQ nhận</p>
+                      <p className="font-black text-amber-700">{order.total_stars}</p>
+                    </div>
+                    <div className="rounded-xl bg-white border border-slate-100 px-3 py-2">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Thưởng</p>
+                      <p className="font-black text-emerald-700">+{order.bonus_amount}</p>
+                    </div>
+                    <div className="rounded-xl bg-white border border-slate-100 px-3 py-2">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">Tạo lúc</p>
+                      <p className="font-bold text-slate-700">{formatDateTime(order.created_at)}</p>
+                    </div>
+                  </div>
+
+                  {(order.transfer_content || order.payment_reference) && isPending && (
+                    <p className="mt-3 text-xs text-slate-600 break-all">
+                      Nội dung chuyển khoản:{' '}
+                      <span className="font-mono font-extrabold text-slate-900">
+                        {order.transfer_content || order.payment_reference}
+                      </span>
+                    </p>
+                  )}
+
+                  {order.review_note && (
+                    <p className="mt-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 break-words">
+                      <strong>Ghi chú duyệt:</strong> {order.review_note}
+                      {order.reviewed_by_name ? <span> · {order.reviewed_by_name}</span> : null}
+                      {order.reviewed_at ? <span> · {formatDateTime(order.reviewed_at)}</span> : null}
+                    </p>
+                  )}
+
+                  <PaymentInstructions order={order} />
+                  <EventTimeline order={order} />
+
+                  {isPending && (
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      {cancelConfirmId === order.tx_id ? (
+                        <>
+                          <span className="text-xs font-bold text-slate-700">Hủy đơn này?</span>
+                          <button
+                            type="button"
+                            onClick={() => void handleCancel(order.tx_id)}
+                            disabled={isBeingCanceled}
+                            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-rose-600 text-white text-xs font-extrabold hover:bg-rose-700 transition-colors disabled:opacity-50"
+                          >
+                            {isBeingCanceled ? 'Đang hủy...' : 'Xác nhận hủy'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCancelConfirmId(null)}
+                            disabled={isBeingCanceled}
+                            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors disabled:opacity-50"
+                          >
+                            Giữ đơn
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => { setCancelError(null); setCancelConfirmId(order.tx_id); }}
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-rose-200 bg-white text-rose-700 text-xs font-bold hover:bg-rose-50 transition-colors"
+                        >
+                          <Ban className="w-4 h-4" />
+                          <span>Hủy đơn chờ duyệt</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+};
+
+export const WalletPage: React.FC = () => {
+  const { paymentsEnabled, user } = useAuth();
+
+  return (
+    <div className={paymentsEnabled ? 'max-w-5xl mx-auto text-left' : ''}>
+      <SeoHead
+        title="Ví Sao IQ"
+        description={
+          paymentsEnabled
+            ? 'Quản lý ví Sao IQ gia đình và tạo yêu cầu nạp tiền thủ công do quản trị viên duyệt, cộng ví một lần.'
+            : 'Trong giai đoạn học miễn phí, tính năng ví Sao IQ, nạp tiền và mua bằng xu đang tạm tắt.'
+        }
+      />
+      {!paymentsEnabled ? (
+        <FreePhaseCard />
+      ) : user?.role === 'parent' ? (
+        <ParentWalletView />
+      ) : (
+        <StudentWalletView />
       )}
     </div>
   );

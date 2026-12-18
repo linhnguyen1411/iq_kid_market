@@ -98,7 +98,7 @@ export default function PlayGameRoute() {
     <>
       <SeoHead
         title={`Chơi ${game.title} (Màn ${levelNum})`}
-        description={game.description || `Trải nghiệm trò chơi trí tuệ ${game.title} trên nền tảng giáo dục thông minh IQ Kids Market.`}
+        description={game.description || `Trải nghiệm trò chơi trí tuệ ${game.title} trên IQ Kids.`}
         ogType="game"
       />
       <GamePlayPage
