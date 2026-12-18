@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import {
   Lock, CheckCircle2, Play,
   Sparkles, ArrowLeft, Plus, ArrowRight,
@@ -29,6 +30,7 @@ interface LessonResult {
 
 export const ScratchPage: React.FC = () => {
   const { user, updateUserStats, openAuthModal } = useAuth();
+  const outlet = useOutletContext<{ setHideChrome?: (v: boolean) => void } | null>();
 
   const [isCreatorModalOpen, setIsCreatorModalOpen] = useState(false);
   const [courses, setCourses] = useState<ScratchCourse[]>([]);
@@ -39,6 +41,12 @@ export const ScratchPage: React.FC = () => {
   const [lessonResult, setLessonResult] = useState<LessonResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [attemptSeed, setAttemptSeed] = useState(0);
+
+  useEffect(() => {
+    const inPlayer = Boolean(selectedLesson && selectedCourse);
+    outlet?.setHideChrome?.(inPlayer);
+    return () => outlet?.setHideChrome?.(false);
+  }, [outlet, selectedLesson, selectedCourse]);
 
   // Mẹo xoay ngang điện thoại khi ở màn hình dọc <= 767px
   const [isPortraitMobile, setIsPortraitMobile] = useState<boolean>(() => {
@@ -326,7 +334,8 @@ export const ScratchPage: React.FC = () => {
       <PlayModeShell className="bg-slate-950 lg:bg-slate-100" contentClassName="gap-3 sm:gap-6">
         <div className="flex-1 w-full flex flex-col gap-3 sm:gap-4 text-left min-w-0">
           {portraitBannerNode}
-          {/* Top bar inside player - Chỉ hiện trên Desktop vì mobile đã có Mini Header cố định */}
+          {/* Top bar inside player - chỉ dùng cho màn kết quả (engine đã có thanh điều hướng riêng) */}
+          {result && (
           <div className="hidden lg:flex items-center justify-between gap-3 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
             <button
               type="button"
@@ -358,6 +367,7 @@ export const ScratchPage: React.FC = () => {
               <PlayFullscreenButton />
             </div>
           </div>
+          )}
 
           {result ? (
             <div className="mx-auto w-full max-w-2xl my-auto bg-white rounded-3xl border border-slate-200/80 shadow-xl p-5 sm:p-8 text-left">

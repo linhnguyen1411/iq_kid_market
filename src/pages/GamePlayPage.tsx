@@ -479,6 +479,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                 coinReward={0}
                 showCoins={false}
                 showLocalRewardScreen={false}
+                hideHeader
                 onSuccess={handleLevelComplete}
                 onBack={onBack}
               />

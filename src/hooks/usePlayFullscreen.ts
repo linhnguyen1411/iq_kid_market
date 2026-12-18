@@ -113,10 +113,11 @@ export function usePlayFullscreen(
 ): PlayFullscreenControls {
   const [supported, setSupported] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const isMountedRef = useRef(false);
+  const mountedRef = useRef(false);
+  const pendingAttemptRef = useRef<Promise<boolean> | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    isMountedRef.current = true;
     setSupported(isFullscreenSupported());
 
     const sync = () => {
@@ -127,64 +128,92 @@ export function usePlayFullscreen(
 
     FULLSCREEN_CHANGE_EVENTS.forEach((evt) => document.addEventListener(evt, sync));
     return () => {
-      isMountedRef.current = false;
       FULLSCREEN_CHANGE_EVENTS.forEach((evt) => document.removeEventListener(evt, sync));
     };
   }, [containerRef]);
 
   useEffect(() => {
-    if (!isFullscreenSupported()) return;
+    mountedRef.current = true;
+    if (exitTimerRef.current !== null) {
+      window.clearTimeout(exitTimerRef.current);
+      exitTimerRef.current = null;
+    }
 
-    let cancelled = false;
-    let retryAttached = false;
+    const el = containerRef.current;
+    if (!isFullscreenSupported() || !el) {
+      return () => {
+        mountedRef.current = false;
+      };
+    }
 
-    const removeRetryListeners = () => {
-      if (!retryAttached) return;
-      retryAttached = false;
-      window.removeEventListener('pointerdown', handleGesture, true);
-      window.removeEventListener('keydown', handleGesture, true);
+    let listenersAttached = false;
+
+    function removeGestureListeners() {
+      if (!listenersAttached) return;
+      listenersAttached = false;
+      window.removeEventListener('pointerup', handleGesture, true);
       window.removeEventListener('touchend', handleGesture, true);
-    };
+      window.removeEventListener('click', handleGesture, true);
+      window.removeEventListener('keydown', handleGesture, true);
+    }
 
-    const handleGesture = () => {
+    function markFullscreen() {
+      removeGestureListeners();
+      setIsFullscreen(true);
+    }
+
+    function attemptEnter(): Promise<boolean> {
+      if (!mountedRef.current) return Promise.resolve(false);
+      if (getFullscreenElement() === el) {
+        markFullscreen();
+        return Promise.resolve(true);
+      }
+      if (pendingAttemptRef.current) return pendingAttemptRef.current;
+
+      const attempt = requestElementFullscreen(el).then((ok) => {
+        if (pendingAttemptRef.current === attempt) pendingAttemptRef.current = null;
+        if (ok) {
+          if (mountedRef.current) markFullscreen();
+          else if (getFullscreenElement() === el) void exitDocumentFullscreen();
+        }
+        return ok;
+      });
+      pendingAttemptRef.current = attempt;
+      return attempt;
+    }
+
+    function handleGesture() {
+      if (getFullscreenElement() === el) {
+        markFullscreen();
+        return;
+      }
       void attemptEnter();
-    };
+    }
 
-    const attachRetryListeners = () => {
-      if (retryAttached || cancelled) return;
-      retryAttached = true;
-      window.addEventListener('pointerdown', handleGesture, true);
-      window.addEventListener('keydown', handleGesture, true);
+    function attachGestureListeners() {
+      if (listenersAttached) return;
+      listenersAttached = true;
+      window.addEventListener('pointerup', handleGesture, true);
       window.addEventListener('touchend', handleGesture, true);
-    };
+      window.addEventListener('click', handleGesture, true);
+      window.addEventListener('keydown', handleGesture, true);
+    }
 
-    const attemptEnter = async (): Promise<boolean> => {
-      const el = containerRef.current;
-      if (cancelled || !el) return false;
-      if (getFullscreenElement() === el) return true;
-      const ok = await requestElementFullscreen(el);
-      if (cancelled) {
-        if (ok) await exitDocumentFullscreen();
-        return true;
-      }
-      if (ok) {
-        removeRetryListeners();
-        setIsFullscreen(true);
-      }
-      return ok;
-    };
-
-    void attemptEnter().then((ok) => {
-      if (!ok && !cancelled) attachRetryListeners();
-    });
+    // Gắn listener ngay từ đầu để không bỏ lỡ cú chạm đầu tiên nếu trình duyệt
+    // từ chối requestFullscreen khi chưa có user gesture.
+    attachGestureListeners();
+    void attemptEnter();
 
     return () => {
-      cancelled = true;
-      removeRetryListeners();
-      const el = containerRef.current;
-      if (el && getFullscreenElement() === el) {
-        void exitDocumentFullscreen();
-      }
+      mountedRef.current = false;
+      removeGestureListeners();
+      // Trì hoãn thoát fullscreen để không cắt ngang StrictMode double-effect;
+      // nếu component thực sự unmount thì timer mới thoát fullscreen.
+      exitTimerRef.current = window.setTimeout(() => {
+        exitTimerRef.current = null;
+        if (mountedRef.current) return;
+        if (getFullscreenElement() === el) void exitDocumentFullscreen();
+      }, 120);
     };
   }, [containerRef]);
 

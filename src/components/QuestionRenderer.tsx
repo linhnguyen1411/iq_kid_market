@@ -31,6 +31,8 @@ export interface QuestionRendererProps {
   showLocalRewardScreen?: boolean;
   /** Chỉ hiện thưởng xu khi bật thanh toán (mặc định tắt trong giai đoạn miễn phí). */
   showCoins?: boolean;
+  /** Ẩn header điều hướng khi đã có top bar của play shell (tránh lồng 2 menu). */
+  hideHeader?: boolean;
 }
 
 export default function QuestionRenderer({
@@ -42,6 +44,7 @@ export default function QuestionRenderer({
   onBack,
   showLocalRewardScreen = true,
   showCoins = false,
+  hideHeader = false,
 }: QuestionRendererProps) {
   const [levelSolved, setLevelSolved] = useState(false);
   const [scoreEarned, setScoreEarned] = useState(0);
@@ -120,23 +123,9 @@ export default function QuestionRenderer({
   return (
     <div className="bg-white rounded-3xl p-3 sm:p-5 md:p-8 shadow-xl border-4 border-slate-100 max-w-4xl mx-auto w-full min-w-0 kids-card-bouncy">
 
-      {/* Upper header */}
-      <div className="flex flex-wrap justify-between items-center gap-2 sm:gap-3 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-slate-100">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <button
-            id="back_to_game_prep"
-            onClick={onBack}
-            className="min-h-[44px] px-3 sm:px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm transition-all cursor-pointer shrink-0"
-          >
-            ↩️ Thoát
-          </button>
-          <div className="min-w-0">
-            <h5 className="font-display text-[10px] sm:text-xs tracking-wide text-kids-blue uppercase truncate">Vui học cùng IQ Kids</h5>
-            <h3 className="font-display text-base sm:text-lg md:text-xl text-slate-800 truncate">Màn chơi số {levelNum}</h3>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-slate-600 font-mono text-xs sm:text-sm">
+      {/* Upper header (điều hướng do play shell đảm nhiệm khi hideHeader) */}
+      {hideHeader ? (
+        <div className="flex flex-wrap items-center justify-end gap-2 pb-2 mb-3 border-b border-slate-100 text-slate-600 font-mono text-xs sm:text-sm">
           <div className="flex items-center gap-1 bg-yellow-50 text-yellow-600 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold border border-yellow-100">
             ⏳ {seconds} giây
           </div>
@@ -144,7 +133,32 @@ export default function QuestionRenderer({
             🎯 {question.points} điểm
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-wrap justify-between items-center gap-2 sm:gap-3 pb-3 sm:pb-4 mb-4 sm:mb-6 border-b-2 border-slate-100">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              id="back_to_game_prep"
+              onClick={onBack}
+              className="min-h-[44px] px-3 sm:px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm transition-all cursor-pointer shrink-0"
+            >
+              ↩️ Thoát
+            </button>
+            <div className="min-w-0">
+              <h5 className="font-display text-[10px] sm:text-xs tracking-wide text-kids-blue uppercase truncate">Vui học cùng IQ Kids</h5>
+              <h3 className="font-display text-base sm:text-lg md:text-xl text-slate-800 truncate">Màn chơi số {levelNum}</h3>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-slate-600 font-mono text-xs sm:text-sm">
+            <div className="flex items-center gap-1 bg-yellow-50 text-yellow-600 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold border border-yellow-100">
+              ⏳ {seconds} giây
+            </div>
+            <div className="flex items-center gap-1 bg-purple-50 text-purple-600 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold border border-purple-100">
+              🎯 {question.points} điểm
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Prompts and Instructions */}
       <div className="text-center mb-5 sm:mb-8 flex flex-wrap items-center justify-center gap-2">
