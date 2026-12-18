@@ -30,24 +30,26 @@ export default function QuizEngine({ question, onComplete }: GameEngineProps) {
     const targetAnswer = String(question.data?.answer || "").trim().toLowerCase();
     const cleanVal = val.trim().toLowerCase();
 
-    if (targetAnswer) {
-      const isCorrect =
-        cleanVal === targetAnswer ||
-        (cleanVal.length === 1 && (targetAnswer.startsWith(`${cleanVal}.`) || targetAnswer.startsWith(`${cleanVal})`))) ||
-        (targetAnswer.length === 1 && (cleanVal.startsWith(`${targetAnswer}.`) || cleanVal.startsWith(`${targetAnswer})`)));
-      if (!isCorrect) {
-        playSynthSound('incorrect');
-        setIsQuizFailed(true);
-        setFeedback(`Chưa đúng rồi! ${hintText}`);
-        setTimeout(() => setIsQuizFailed(false), 800);
-        return;
-      }
+    if (!targetAnswer) {
+      // Đáp án bị ẩn để chống gian lận: gửi lên máy chủ chấm, âm thanh do kết quả máy chủ quyết định.
+      onComplete(question.points, { selectedOption: val });
+      return;
     }
 
-    playSynthSound('correct');
+    const isCorrect =
+      cleanVal === targetAnswer ||
+      (cleanVal.length === 1 && (targetAnswer.startsWith(`${cleanVal}.`) || targetAnswer.startsWith(`${cleanVal})`))) ||
+      (targetAnswer.length === 1 && (cleanVal.startsWith(`${targetAnswer}.`) || cleanVal.startsWith(`${targetAnswer})`)));
+    if (!isCorrect) {
+      playSynthSound('incorrect');
+      setIsQuizFailed(true);
+      setFeedback(`Chưa đúng rồi! ${hintText}`);
+      setTimeout(() => setIsQuizFailed(false), 800);
+      return;
+    }
+
     setFeedback(null);
     setSolved(true);
-    playSynthSound('victory');
     onComplete(question.points, { selectedOption: val });
   };
 

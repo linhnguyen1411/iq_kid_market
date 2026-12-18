@@ -109,7 +109,6 @@ export default function BlockDebugExercise({
   };
 
   const handleClaim = () => {
-    playSynthSound('victory');
     onLessonComplete(currentScript);
   };
 

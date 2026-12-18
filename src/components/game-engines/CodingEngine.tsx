@@ -22,24 +22,25 @@ export default function CodingEngine({ question, onComplete }: GameEngineProps) 
     setSelectedCodingChoice(val);
 
     const targetAnswer = question.data?.answer ? String(question.data.answer).trim().toLowerCase() : null;
-    if (targetAnswer) {
-      if (val.trim().toLowerCase() !== targetAnswer) {
-        playSynthSound('incorrect');
-        setIsCodingFailed(true);
-        setFeedback(
-          question.data?.hint ||
-            question.data?.explanation ||
-            'Chưa đúng rồi! Con hãy đọc lại đoạn mã và thử chọn phương án sửa lỗi khác nhé.',
-        );
-        setTimeout(() => setIsCodingFailed(false), 800);
-        return;
-      }
+    if (!targetAnswer) {
+      // Đáp án bị ẩn để chống gian lận: gửi lên máy chủ chấm, âm thanh do kết quả máy chủ quyết định.
+      onComplete(question.points, { selectedOption: val, answer: val });
+      return;
+    }
+    if (val.trim().toLowerCase() !== targetAnswer) {
+      playSynthSound('incorrect');
+      setIsCodingFailed(true);
+      setFeedback(
+        question.data?.hint ||
+          question.data?.explanation ||
+          'Chưa đúng rồi! Con hãy đọc lại đoạn mã và thử chọn phương án sửa lỗi khác nhé.',
+      );
+      setTimeout(() => setIsCodingFailed(false), 800);
+      return;
     }
 
-    playSynthSound('correct');
     setFeedback(null);
     setSolved(true);
-    playSynthSound('victory');
     onComplete(question.points, { selectedOption: val, answer: val });
   };
 

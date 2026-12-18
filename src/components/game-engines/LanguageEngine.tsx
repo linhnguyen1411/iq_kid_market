@@ -41,23 +41,24 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
     setLangBlankValue(val);
 
     const targetAnswer = question.data?.answer ? String(question.data.answer).trim().toLowerCase() : null;
-    if (targetAnswer) {
-      if (val.trim().toLowerCase() !== targetAnswer) {
-        playSynthSound('incorrect');
-        setIsLangFailed(true);
-        setFeedback({
-          message: 'Chưa đúng rồi! Con hãy thử chọn lại từ phù hợp với câu nhé.',
-          hint: hintText,
-        });
-        setTimeout(() => setIsLangFailed(false), 800);
-        return;
-      }
+    if (!targetAnswer) {
+      // Đáp án bị ẩn để chống gian lận: gửi lên máy chủ chấm, âm thanh do kết quả máy chủ quyết định.
+      onComplete(question.points, { answer: val });
+      return;
+    }
+    if (val.trim().toLowerCase() !== targetAnswer) {
+      playSynthSound('incorrect');
+      setIsLangFailed(true);
+      setFeedback({
+        message: 'Chưa đúng rồi! Con hãy thử chọn lại từ phù hợp với câu nhé.',
+        hint: hintText,
+      });
+      setTimeout(() => setIsLangFailed(false), 800);
+      return;
     }
 
-    playSynthSound('correct');
     setFeedback(null);
     setSolved(true);
-    playSynthSound('victory');
     onComplete(question.points, { answer: val });
   };
 
@@ -72,10 +73,8 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
     if (correctOrder.length > 0 && updated.length === correctOrder.length) {
       const isOk = updated.every((t, i) => t.text.trim().toLowerCase() === String(correctOrder[i]).trim().toLowerCase());
       if (isOk) {
-        playSynthSound('correct');
         setFeedback(null);
         setSolved(true);
-        playSynthSound('victory');
         onComplete(question.points, { tokens: updated.map(t => t.text) });
       } else {
         playSynthSound('incorrect');
@@ -90,9 +89,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
         }, 1200);
       }
     } else if (correctOrder.length === 0 && updated.length === availableTokens.length) {
-      playSynthSound('correct');
-      setSolved(true);
-      playSynthSound('victory');
+      // Đáp án bị ẩn để chống gian lận: gửi lên máy chủ chấm, âm thanh do kết quả máy chủ quyết định.
       onComplete(question.points, { tokens: updated.map(t => t.text) });
     }
   };

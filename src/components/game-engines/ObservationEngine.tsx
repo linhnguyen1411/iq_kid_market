@@ -23,27 +23,30 @@ export default function ObservationEngine({ question, onComplete }: GameEnginePr
     const targetRow = question.data?.target_row;
     const targetCol = question.data?.target_col;
 
-    if (answerText || (targetRow !== undefined && targetCol !== undefined)) {
-      const isCorrect =
-        (answerText && cellText === answerText) ||
-        (targetRow === r && targetCol === c);
-      if (!isCorrect) {
-        playSynthSound('incorrect');
-        setIsObsFailed(true);
-        setFeedback(
-          question.data?.hint ||
-            question.data?.explanation ||
-            'Chưa đúng ô rồi! Con hãy quan sát kỹ hình và thử lại nhé.',
-        );
-        setTimeout(() => setIsObsFailed(false), 800);
-        return;
-      }
+    const hasLocalAnswer = Boolean(answerText) || (targetRow !== undefined && targetCol !== undefined);
+    if (!hasLocalAnswer) {
+      // Đáp án bị ẩn để chống gian lận: gửi lên máy chủ chấm, âm thanh do kết quả máy chủ quyết định.
+      onComplete(question.points, { row: r, col: c, cell: cellText, answer: cellText });
+      return;
     }
 
-    playSynthSound('correct');
+    const isCorrect =
+      (answerText && cellText === answerText) ||
+      (targetRow === r && targetCol === c);
+    if (!isCorrect) {
+      playSynthSound('incorrect');
+      setIsObsFailed(true);
+      setFeedback(
+        question.data?.hint ||
+          question.data?.explanation ||
+          'Chưa đúng ô rồi! Con hãy quan sát kỹ hình và thử lại nhé.',
+      );
+      setTimeout(() => setIsObsFailed(false), 800);
+      return;
+    }
+
     setFeedback(null);
     setSolved(true);
-    playSynthSound('victory');
     onComplete(question.points, { row: r, col: c, cell: cellText, answer: cellText });
   };
 

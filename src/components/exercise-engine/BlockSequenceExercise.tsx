@@ -186,7 +186,6 @@ export default function BlockSequenceExercise({
   };
 
   const handleClaim = () => {
-    playSynthSound('victory');
     onLessonComplete(workspaceBlocks);
   };
 

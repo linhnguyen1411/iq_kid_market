@@ -29,8 +29,6 @@ export default function FlashcardEngine({ question, onComplete }: GameEngineProp
   }, [question, flashcardIdx, cardFlipped]);
 
   const handleLearnComplete = () => {
-    playSynthSound('correct');
-    playSynthSound('victory');
     const total = (question.data?.cards || []).length;
     onComplete(question.points, { completed: true, cardsViewed: total });
   };

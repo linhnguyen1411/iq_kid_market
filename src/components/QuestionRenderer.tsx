@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { GAME_ENGINES } from "./game-engines/registry";
 import type { Question } from "./game-engines/types";
 import TextToSpeechButton from "./TextToSpeechButton";
+import { playSynthSound } from "./game-engines/soundUtils";
 
 export interface AttemptOutcome {
   success?: boolean;
@@ -78,7 +79,9 @@ export default function QuestionRenderer({
     setScoreEarned(score);
     setSubmittedAnswerPayload(submittedAnswer);
     setSubmitError(null);
+    setFeedback(null);
     if (showLocalRewardScreen) {
+      playSynthSound('victory');
       setLevelSolved(true);
       return;
     }
@@ -87,6 +90,7 @@ export default function QuestionRenderer({
     try {
       const outcome = await Promise.resolve(onSuccess(score, submittedAnswer));
       if (outcome && (outcome.isCorrect === false || outcome.success === false)) {
+        playSynthSound('incorrect');
         setSubmitting(false);
         setFeedback({
           message: outcome.feedback || 'Chưa đúng rồi! Con hãy đọc lại đề và thử lại nhé.',
@@ -95,6 +99,8 @@ export default function QuestionRenderer({
         setEngineKey((k) => k + 1);
         return;
       }
+      // Âm thanh kết quả chỉ phát theo chấm điểm phía máy chủ (tránh báo "đúng" khi trẻ làm sai).
+      playSynthSound('victory');
       // Parent unmount khi thành công (levelCompleted). Nếu vẫn mount → giữ submitting đến khi parent đổi.
     } catch (err: any) {
       setSubmitting(false);

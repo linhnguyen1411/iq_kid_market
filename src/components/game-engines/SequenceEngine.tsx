@@ -46,21 +46,22 @@ export default function SequenceEngine({ question, onComplete }: GameEngineProps
     setSelectedSeqVal(val);
 
     const correctAnswer = question.data?.answer ? String(question.data.answer).trim() : null;
-    if (correctAnswer) {
-      if (val.trim() !== correctAnswer) {
-        playSynthSound('incorrect');
-        setIsSeqFailed(true);
-        setFeedback('Chưa đúng rồi! Con hãy xem cách giải gợi ý và thử lại nhé.');
-        setShowExplanation(true);
-        setTimeout(() => setIsSeqFailed(false), 800);
-        return;
-      }
+    if (!correctAnswer) {
+      // Đáp án bị ẩn để chống gian lận: gửi lên máy chủ chấm, âm thanh do kết quả máy chủ quyết định.
+      onComplete(question.points, { answer: val });
+      return;
+    }
+    if (val.trim() !== correctAnswer) {
+      playSynthSound('incorrect');
+      setIsSeqFailed(true);
+      setFeedback('Chưa đúng rồi! Con hãy xem cách giải gợi ý và thử lại nhé.');
+      setShowExplanation(true);
+      setTimeout(() => setIsSeqFailed(false), 800);
+      return;
     }
 
-    playSynthSound('correct');
     setFeedback(null);
     setSolved(true);
-    playSynthSound('victory');
     onComplete(question.points, { answer: val });
   };
 

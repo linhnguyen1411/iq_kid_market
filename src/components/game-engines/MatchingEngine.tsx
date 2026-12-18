@@ -148,7 +148,6 @@ export default function MatchingEngine({ question, onComplete }: GameEngineProps
         setSelectedRightCard(null);
 
         if (nextMatchedLefts.size === totalPairs && totalPairs > 0) {
-          playSynthSound('victory');
           setTimeout(() => {
             onCompleteRef.current(questionRef.current.points || 25, { pairs: updatedPairs });
           }, 600);

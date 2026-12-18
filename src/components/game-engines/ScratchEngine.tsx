@@ -95,8 +95,6 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
     }
 
     if (isCorrect) {
-      playSynthSound('correct');
-      playSynthSound('victory');
       setSolved(true);
       onComplete(question.points, { sequence });
     } else {

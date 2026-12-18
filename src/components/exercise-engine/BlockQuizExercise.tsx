@@ -107,7 +107,6 @@ export default function BlockQuizExercise({
   };
 
   const handleClaim = () => {
-    playSynthSound('victory');
     if (selectedChoice) {
       onLessonComplete([selectedChoice]);
     }

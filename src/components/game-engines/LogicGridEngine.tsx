@@ -33,27 +33,29 @@ export default function LogicGridEngine({ question, onComplete }: GameEngineProp
     playSynthSound('click');
     setSelectedOption(opt);
 
-    if (correctAnswer) {
-      if (opt.trim() !== correctAnswer) {
-        setIsWrong(true);
-        playSynthSound('incorrect');
-        setFeedback(
-          data.hint ||
-            'Chưa đúng rồi! Con hãy quan sát quy luật theo hàng và cột rồi thử lại nhé.',
-        );
-        setShowHint(true);
-        setTimeout(() => {
-          setIsWrong(false);
-          setSelectedOption(null);
-        }, 700);
-        return;
-      }
+    if (!correctAnswer) {
+      // Đáp án bị ẩn để chống gian lận: gửi lên máy chủ chấm, âm thanh do kết quả máy chủ quyết định.
+      onComplete(question.points, { selectedOption: opt, answer: opt });
+      return;
+    }
+    if (opt.trim() !== correctAnswer) {
+      setIsWrong(true);
+      playSynthSound('incorrect');
+      setFeedback(
+        data.hint ||
+          'Chưa đúng rồi! Con hãy quan sát quy luật theo hàng và cột rồi thử lại nhé.',
+      );
+      setShowHint(true);
+      setTimeout(() => {
+        setIsWrong(false);
+        setSelectedOption(null);
+      }, 700);
+      return;
     }
 
     setSolved(true);
     setIsWrong(false);
     setFeedback(null);
-    playSynthSound('victory');
     onComplete(question.points, { selectedOption: opt, answer: opt });
   };
 

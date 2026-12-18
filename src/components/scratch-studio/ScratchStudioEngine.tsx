@@ -1499,9 +1499,6 @@ export default function ScratchStudioEngine({
       telemetry: telemetryRef.current,
     };
 
-    playSynthSound('victory');
-    triggerCelebrate();
-    monkeySpeak('Chúc mừng bạn đã hoàn thành xuất sắc! 🎉', 3500, 'say');
     if (onLessonComplete) {
       onLessonComplete(richPayload);
     }

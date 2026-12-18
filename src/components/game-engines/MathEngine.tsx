@@ -52,7 +52,13 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
   const handleCheck = () => {
     if (solved || !inputVal) return;
 
-    if (correctAnswer && inputVal.trim() !== correctAnswer) {
+    if (!correctAnswer) {
+      // Đáp án bị ẩn để chống gian lận: gửi lên máy chủ chấm, âm thanh do kết quả máy chủ quyết định.
+      onComplete(question.points, { answer: inputVal.trim() });
+      return;
+    }
+
+    if (inputVal.trim() !== correctAnswer) {
       setIsWrong(true);
       playSynthSound('incorrect');
       setFeedback({
@@ -66,7 +72,6 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
 
     setSolved(true);
     setFeedback(null);
-    playSynthSound('victory');
     onComplete(question.points, { answer: inputVal.trim() });
   };
 

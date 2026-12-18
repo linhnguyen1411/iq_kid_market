@@ -34,10 +34,8 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
     if (correctSequence.length > 0 && newOrder.length === correctSequence.length) {
       const isSequenceCorrect = newOrder.every((elem, idx) => String(elem.id) === String(correctSequence[idx]));
       if (isSequenceCorrect) {
-        playSynthSound('correct');
         setFeedback(null);
         setSolved(true);
-        playSynthSound('victory');
         onComplete(question.points, { sequence: finalIds, orderedIds: finalIds });
       } else {
         playSynthSound('incorrect');
@@ -54,9 +52,7 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
         }, 1200);
       }
     } else if (correctSequence.length === 0 && newOrder.length === initialItems.length && initialItems.length > 0) {
-      playSynthSound('correct');
-      setSolved(true);
-      playSynthSound('victory');
+      // Đáp án bị ẩn để chống gian lận: gửi lên máy chủ chấm, âm thanh do kết quả máy chủ quyết định.
       onComplete(question.points, { sequence: finalIds, orderedIds: finalIds });
     }
   };

@@ -93,7 +93,6 @@ export default function BlockPredictExercise({
   };
 
   const handleClaim = () => {
-    playSynthSound('victory');
     if (selectedChoice) {
       onLessonComplete([selectedChoice]);
     }

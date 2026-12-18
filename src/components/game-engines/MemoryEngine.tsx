@@ -72,7 +72,6 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
           const isAllSolved = matchedList.every(c => c.isMatched);
           if (isAllSolved) {
             setSolved(true);
-            playSynthSound('victory');
             const totalPairs = (question.data?.items || []).length;
             onComplete(question.points, {
               completed: true,

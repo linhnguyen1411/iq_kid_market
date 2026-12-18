@@ -419,7 +419,6 @@ export default function AlgorithmMazeEngine({
   const handleClaimSuccessReward = async () => {
     if (isClaimingReward) return;
     setIsClaimingReward(true);
-    playSynthSound('victory');
     setMessage(
       lesson.xp_reward
         ? `🎉 Xuất sắc! Đang ghi nhận kết quả và chuyển sang màn tiếp theo... 🚀`
