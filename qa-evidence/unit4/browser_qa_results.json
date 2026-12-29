@@ -1,0 +1,1882 @@
+{
+  "generatedAt": "2026-12-28T08:29:21.591Z",
+  "base": "http://127.0.0.1:5175",
+  "api": "http://127.0.0.1:8005",
+  "total": 311,
+  "passed": 311,
+  "failed": 0,
+  "sectionErrors": [],
+  "student": {
+    "id": "u_1798446409828_7eda",
+    "username": "qa_u4_web_1798446409813",
+    "startXp": 0
+  },
+  "results": [
+    {
+      "section": "A",
+      "name": "guest does not see Unit 4 course while draft",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "A",
+      "name": "guest sees honest guest notice (temporary device storage, account keeps XP/progress)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "A",
+      "name": "guest notice has register/login actions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "A",
+      "name": "API guest courses hide sc6 while draft",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "section": "A",
+      "name": "API guest lesson detail sc6/1 hidden while draft",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "section": "B",
+      "name": "admin token minted",
+      "ok": true,
+      "detail": "u_admin/admin"
+    },
+    {
+      "section": "B",
+      "name": "admin baseline xp read",
+      "ok": true,
+      "detail": "2870"
+    },
+    {
+      "section": "B",
+      "name": "admin sees admin banner on /scratch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "admin sc6 list shows 6 lessons",
+      "ok": true,
+      "detail": "count=6"
+    },
+    {
+      "section": "B",
+      "name": "admin list has lesson 1 \"Điều khiển Khỉ Con\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "admin list has lesson 2 \"Chạm là thắng\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "admin list has lesson 3 \"Săn sao tính điểm\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "admin list has lesson 4 \"Ba mạng và thắng thua\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "admin list has lesson 5 \"Đua với đồng hồ\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "admin list has lesson 6 \"Bắt bọ game lỗi và dự án Game của bé\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "all 6 sc6 lessons show \"Nháp\" badge",
+      "ok": true,
+      "detail": "draft=6"
+    },
+    {
+      "section": "B",
+      "name": "no sc6 lesson shows \"Đã xuất bản\"",
+      "ok": true,
+      "detail": "published=0"
+    },
+    {
+      "section": "B",
+      "name": "L1 preview banner says draft preview, no XP/progress saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L1 preview engine labelled as admin preview (Bài 1)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L1 preview has 1 sprites",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "section": "B",
+      "name": "L1 preview Run with empty starter → ready & Dừng disabled",
+      "ok": true,
+      "detail": "status=ready disabled=true"
+    },
+    {
+      "section": "B",
+      "name": "L1 preview Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "B",
+      "name": "L2 preview banner says draft preview, no XP/progress saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L2 preview engine labelled as admin preview (Bài 2)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L2 preview has 3 sprites",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "section": "B",
+      "name": "L2 preview Run with empty starter → ready & Dừng disabled",
+      "ok": true,
+      "detail": "status=ready disabled=true"
+    },
+    {
+      "section": "B",
+      "name": "L2 preview Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "B",
+      "name": "L3 preview banner says draft preview, no XP/progress saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L3 preview engine labelled as admin preview (Bài 3)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L3 preview has 2 sprites",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "section": "B",
+      "name": "L3 preview Run with empty starter → ready & Dừng disabled",
+      "ok": true,
+      "detail": "status=ready disabled=true"
+    },
+    {
+      "section": "B",
+      "name": "L3 preview Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "B",
+      "name": "L4 preview banner says draft preview, no XP/progress saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L4 preview engine labelled as admin preview (Bài 4)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L4 preview has 3 sprites",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "section": "B",
+      "name": "L4 preview Run with empty starter → ready & Dừng disabled",
+      "ok": true,
+      "detail": "status=ready disabled=true"
+    },
+    {
+      "section": "B",
+      "name": "L4 preview Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "B",
+      "name": "L5 preview banner says draft preview, no XP/progress saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L5 preview engine labelled as admin preview (Bài 5)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L5 preview has 2 sprites",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "section": "B",
+      "name": "L5 preview Run with empty starter → ready & Dừng disabled",
+      "ok": true,
+      "detail": "status=ready disabled=true"
+    },
+    {
+      "section": "B",
+      "name": "L5 preview Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "B",
+      "name": "L6 preview banner says draft preview, no XP/progress saved",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L6 preview engine labelled as admin preview (Bài 6)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L6 preview shows debug phase title",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L6 preview has 3 sprites",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "section": "B",
+      "name": "L6 preview Run → running (broken scripts present)",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "B",
+      "name": "L6 preview Dừng → stopped",
+      "ok": true,
+      "detail": "stopped"
+    },
+    {
+      "section": "B",
+      "name": "L6 preview Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "B",
+      "name": "L6 preview project setup has name input",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "L6 preview project has 3 templates & catch selected",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "section": "B",
+      "name": "L6 preview project shows 4 rules",
+      "ok": true,
+      "detail": "count=4"
+    },
+    {
+      "section": "B",
+      "name": "L6 project phase title shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "admin preview writes NO lesson draft to localStorage",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "B",
+      "name": "admin preview writes NO guest progress key",
+      "ok": true,
+      "detail": "iqkids_auth_token,iqkids_current_user_id,iqkids_sound_enabled,iqkids_visitor_id,iqkids_bgm_enabled"
+    },
+    {
+      "section": "B",
+      "name": "admin preview awards no XP (admin xp unchanged)",
+      "ok": true,
+      "detail": "2870 -> 2870"
+    },
+    {
+      "section": "C",
+      "name": "temporary QA student created (to be deleted in cleanup)",
+      "ok": true,
+      "detail": "u_1798446409828_7eda xp=0"
+    },
+    {
+      "section": "C",
+      "name": "student does not see Unit 4 course while draft",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "C",
+      "name": "student page does not show guest mode notice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "C",
+      "name": "API student courses hide sc6 while draft",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "section": "C",
+      "name": "API guest detail sc6/1 hidden",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "section": "C",
+      "name": "API student detail sc6/1 hidden (403/404)",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "section": "C",
+      "name": "student blocked from admin validate API (403)",
+      "ok": true,
+      "detail": "status=403"
+    },
+    {
+      "section": "C",
+      "name": "student navigating to /admin/scratch is redirected home",
+      "ok": true,
+      "detail": "path=/"
+    },
+    {
+      "section": "C",
+      "name": "student never sees admin editor UI",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "D",
+      "name": "helper publishes sc6 (rows=6)",
+      "ok": true,
+      "detail": "[status] sc6 -> published rows=6"
+    },
+    {
+      "section": "D",
+      "name": "guest API now returns Unit 4 course",
+      "ok": true,
+      "detail": "sc1,sc2,sc3,sc4,sc5,sc6"
+    },
+    {
+      "section": "D",
+      "name": "Unit 4 course title matches",
+      "ok": true,
+      "detail": "Unit 4 · Trò chơi và logic"
+    },
+    {
+      "section": "D",
+      "name": "Unit 4 has 6 lessons",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "section": "D",
+      "name": "Unit 4 lesson 1 title/xp/engine match seed",
+      "ok": true,
+      "detail": "Điều khiển Khỉ Con/150/stage_story"
+    },
+    {
+      "section": "D",
+      "name": "Unit 4 lesson 2 title/xp/engine match seed",
+      "ok": true,
+      "detail": "Chạm là thắng/180/stage_story"
+    },
+    {
+      "section": "D",
+      "name": "Unit 4 lesson 3 title/xp/engine match seed",
+      "ok": true,
+      "detail": "Săn sao tính điểm/200/stage_story"
+    },
+    {
+      "section": "D",
+      "name": "Unit 4 lesson 4 title/xp/engine match seed",
+      "ok": true,
+      "detail": "Ba mạng và thắng thua/220/stage_story"
+    },
+    {
+      "section": "D",
+      "name": "Unit 4 lesson 5 title/xp/engine match seed",
+      "ok": true,
+      "detail": "Đua với đồng hồ/250/stage_story"
+    },
+    {
+      "section": "D",
+      "name": "Unit 4 lesson 6 title/xp/engine match seed",
+      "ok": true,
+      "detail": "Bắt bọ game lỗi và dự án Game của bé/300/stage_story"
+    },
+    {
+      "section": "D",
+      "name": "Unit 3 course still has 6 lessons with unchanged XP",
+      "ok": true,
+      "detail": "[120,150,180,180,200,250]"
+    },
+    {
+      "section": "D",
+      "name": "maze course sc1 still has 14 lessons",
+      "ok": true,
+      "detail": "14"
+    },
+    {
+      "section": "D",
+      "name": "maze course sc2 still has 4 lessons",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "D",
+      "name": "studio course sc3 still has 4 lessons",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "D",
+      "name": "sc1 publication status unchanged (all published)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "D",
+      "name": "sc2 publication status unchanged (all published)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "D",
+      "name": "sc3 publication status unchanged (all published)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "D",
+      "name": "sc5 publication status unchanged (all published)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "D",
+      "name": "guest can load published sc6/1 detail",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "section": "D",
+      "name": "student can load published sc6/1 detail",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "section": "E",
+      "name": "guest Unit 4 list shows 6 lessons",
+      "ok": true,
+      "detail": "Unit 4 · Trò chơi và logic\n\nTự làm game tương tác: cảm biến chạm, điều kiện nếu / nếu-không-thì, phép so sánh, số ngẫu n"
+    },
+    {
+      "section": "E",
+      "name": "guest Unit 4 list has no completed badge initially",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "guest Unit 4 lists 6 lesson buttons",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "section": "E",
+      "name": "guest list lesson 1: free & ready",
+      "ok": true,
+      "detail": "BÀI 1 🎭 Sân khấu Sẵn sàng Điều khiển Khỉ Con Vòng lặp mãi và 4 phím mũi tên: giữ phím thì đi liên tục, nhả phím thì dừn"
+    },
+    {
+      "section": "E",
+      "name": "guest list lesson 2: free & ready",
+      "ok": true,
+      "detail": "BÀI 2 🎭 Sân khấu Sẵn sàng Chạm là thắng Cảm biến chạm nhân vật: chạm Ngôi sao để thắng, chạm Hòn đá thì quay về vị trí "
+    },
+    {
+      "section": "E",
+      "name": "guest list lesson 3: free & ready",
+      "ok": true,
+      "detail": "BÀI 3 🎭 Sân khấu Sẵn sàng Săn sao tính điểm Biến điểm và số ngẫu nhiên: cộng đúng 1 điểm mỗi lần chạm sao, sao xuất hiệ"
+    },
+    {
+      "section": "E",
+      "name": "guest list lesson 4: free & ready",
+      "ok": true,
+      "detail": "BÀI 4 🎭 Sân khấu Sẵn sàng Ba mạng và thắng thua Hai biến điểm và mạng, phép so sánh, khối Nếu-không-thì và màn hình thắ"
+    },
+    {
+      "section": "E",
+      "name": "guest list lesson 5: free & ready",
+      "ok": true,
+      "detail": "BÀI 5 🎭 Sân khấu Sẵn sàng Đua với đồng hồ Đồng hồ đếm ngược 30 giây, vòng lặp 'Lặp đến khi' và tốc độ sao rơi tăng dần."
+    },
+    {
+      "section": "E",
+      "name": "guest list lesson 6: free & ready",
+      "ok": true,
+      "detail": "BÀI 6 🎭 Sân khấu Sẵn sàng Bắt bọ game lỗi và dự án Game của bé Gỡ 3 lỗi trong game bắt sao rồi chọn mẫu, đặt tên và tự "
+    },
+    {
+      "section": "E",
+      "name": "E-L1 guest label on engine",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L1 initial monkey position matches config",
+      "ok": true,
+      "detail": "{\"leftPct\":33.3333,\"topPct\":50,\"x\":-80.00016,\"y\":0}"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 Run → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 hold Right moves sprite right",
+      "ok": true,
+      "detail": "-80 -> 144"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 release Right stops movement",
+      "ok": true,
+      "detail": "144.0 -> 144.0"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 hold Left moves sprite left",
+      "ok": true,
+      "detail": "144 -> -56"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 hold Up moves sprite up",
+      "ok": true,
+      "detail": "0 -> 140"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 hold Down moves sprite down",
+      "ok": true,
+      "detail": "140 -> -52"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 sprite stays inside stage bounds",
+      "ok": true,
+      "detail": "{\"leftPct\":38.3333,\"topPct\":64.4444,\"x\":-56.000159999999994,\"y\":-51.999840000000006}"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 Space does not re-trigger Run or move sprite or scroll",
+      "ok": true,
+      "detail": "status=running pos={\"leftPct\":38.3333,\"topPct\":64.4444,\"x\":-56.000159999999994,\"y\":-51.999840000000006}"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 arrow/space keys did not scroll page",
+      "ok": true,
+      "detail": "{\"y\":0,\"doc\":0}"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 Dừng → stopped",
+      "ok": true,
+      "detail": "stopped"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 Đặt lại restores initial position",
+      "ok": true,
+      "detail": "{\"leftPct\":33.3333,\"topPct\":50,\"x\":-80.00016,\"y\":0}"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 Đặt lại keeps program blocks",
+      "ok": true,
+      "detail": "10 -> 10"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 re-Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L1 guest result screen shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L1 guest result explains local temporary save",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L1 guest result awards no XP text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L1 guest result offers next lesson",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L1 guest progress saved on device (sc6:1)",
+      "ok": true,
+      "detail": "{\"sc6:1\":[1]}"
+    },
+    {
+      "section": "E",
+      "name": "E-L1 guest list shows 1/6 completed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L1 lesson 1 marked Hoàn thành for guest",
+      "ok": true,
+      "detail": "BÀI 1 🎭 Sân khấu Hoàn thành Điều khiển Khỉ Con Vòng lặp mãi và 4 phím mũi tên: giữ phím thì đi liên"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 initial positions (monkey/star/rock)",
+      "ok": true,
+      "detail": "{\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008} {\"leftPct\":79.1667,\"topPct\":25,\"x\":140.00016000000002,\"y\":90} {\"leftPct\":75,\"topPct\":77.7778,\"x\":120,\"y\":-100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L2 touching rock returns monkey to start",
+      "ok": true,
+      "detail": "{\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 monkey moves up along left side",
+      "ok": true,
+      "detail": "{\"leftPct\":18.75,\"topPct\":24.4444,\"x\":-150,\"y\":92.00016}"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 star touch shows speech bubble",
+      "ok": true,
+      "detail": "Chúc mừng bé!"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 running blocks highlighted while star script active (loop/touch/say)",
+      "ok": true,
+      "detail": "l2_s_loop,l2_s_touch_if,l2_s_say"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 star touch plays chime via WebAudio (oscillators created & started)",
+      "ok": true,
+      "detail": "created +3, start +3"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 Dừng while speaking → stopped",
+      "ok": true,
+      "detail": "stopped"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 Stop clears speech bubble immediately",
+      "ok": true,
+      "detail": "null"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 Stop silences audio voices (stopAll with no-arg stop)",
+      "ok": true,
+      "detail": "stopNoArg +3"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 Đặt lại restores monkey & shows star again",
+      "ok": true,
+      "detail": "{\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008} {\"leftPct\":79.1667,\"topPct\":25,\"x\":140.00016000000002,\"y\":90}"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 mute toggle persists preference & swaps label",
+      "ok": true,
+      "detail": "false"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 muted Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L2 touch still detected while muted (bubble appears)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L2 muted run creates no WebAudio oscillators",
+      "ok": true,
+      "detail": "created +0"
+    },
+    {
+      "section": "E",
+      "name": "E-L2 unmute restores preference",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "E",
+      "name": "E-L3 no continuous scoring or unsafe spawn in L3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L4 Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L4 initial score 0 / lives 3",
+      "ok": true,
+      "detail": "score=0 lives=3"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 monkey loop runs & highlights active block",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L4 rock hit 1 subtracts exactly 1 life (lives 2)",
+      "ok": true,
+      "detail": "lives=2"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 rock hit 1 returns monkey to start",
+      "ok": true,
+      "detail": "{\"leftPct\":20.4167,\"topPct\":77.7778,\"x\":-141.99984,\"y\":-100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 rock hit 2 subtracts exactly 1 life (lives 1)",
+      "ok": true,
+      "detail": "lives=1"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 rock hit 2 returns monkey to start",
+      "ok": true,
+      "detail": "{\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 rock hit 3 subtracts exactly 1 life (lives 0)",
+      "ok": true,
+      "detail": "lives=0"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 rock hit 3 returns monkey to start",
+      "ok": true,
+      "detail": "{\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 lives=0 shows lose ending overlay",
+      "ok": true,
+      "detail": "😢 Thua rồi! Hết mạng rồi! Thử lại nhé! Bấm Chạy để chơi ván mới nhé!"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 lives 0 lose ending is NOT win",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L4 after lose ending controls are locked",
+      "ok": true,
+      "detail": "{\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008} -> {\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 replay after lose resets score 0 / lives 3 / position start",
+      "ok": true,
+      "detail": "score=0 lives=3 pos={\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 replay unlocks controls (Left moves)",
+      "ok": true,
+      "detail": "-150 -> -200.000016"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 replay Dừng → stopped",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L4 win variant Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L4 score reaching target shows WIN ending (distinct from lives=0 lose)",
+      "ok": true,
+      "detail": "🏆 Bé thắng rồi! Thắng rồi! Bé giỏi quá! Bấm Chạy để chơi ván mới nhé!"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 win keeps lives 3 & score >= 5",
+      "ok": true,
+      "detail": "lives=3 score=5"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 after win ending controls are locked",
+      "ok": true,
+      "detail": "{\"leftPct\":70.4167,\"topPct\":24.4444,\"x\":98.00016000000002,\"y\":92.00016} -> {\"leftPct\":70.4167,\"topPct\":24.4444,\"x\":98.00016000000002,\"y\":92.00016}"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 replay after win resets score/lives/position",
+      "ok": true,
+      "detail": "score=0 lives=3 pos={\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L4 replay after win unlocks controls",
+      "ok": true,
+      "detail": "-150 -> -200.000016"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L5 repeat-until loop & wait block highlight (real clock loop)",
+      "ok": true,
+      "detail": "l5_m_until,l5_m_wait"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 countdown clock decreases in real time (~1s/s)",
+      "ok": true,
+      "detail": "t1=29.11 t2=28.1"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 movement still works during clock loop",
+      "ok": true,
+      "detail": "-150 -> -102"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 release stops sprite during clock loop",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L5 Dừng → stopped",
+      "ok": true,
+      "detail": "stopped"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 Stop freezes clock and sprite",
+      "ok": true,
+      "detail": "t=26.41->26.41"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 Đặt lại restores time≈30, score 0, initial position, keeps program",
+      "ok": true,
+      "detail": "time=30 pos={\"leftPct\":18.75,\"topPct\":80.5556,\"x\":-150,\"y\":-110.00016} blocks=15/15"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 final run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L5 time-up ends game automatically (~30s)",
+      "ok": true,
+      "detail": "elapsed=29908ms res=win"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 ending line shown after time up & clock stopped near 0",
+      "ok": true,
+      "detail": "time=0.21"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 time-up locks controls",
+      "ok": true,
+      "detail": "{\"leftPct\":18.75,\"topPct\":80.5556,\"x\":-150,\"y\":-110.00016} -> {\"leftPct\":18.75,\"topPct\":80.5556,\"x\":-150,\"y\":-110.00016}"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 replay after time-up resets clock & running",
+      "ok": true,
+      "detail": "time=29.82 status=running"
+    },
+    {
+      "section": "E",
+      "name": "E-L5 replay unlocks controls",
+      "ok": true,
+      "detail": "-150 -> -126"
+    },
+    {
+      "section": "E",
+      "name": "E-L6 debug phase title shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L6 broken Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "E",
+      "name": "E-L6 broken initial score/lives shown (0 / 3)",
+      "ok": true,
+      "detail": "score=0 lives=3"
+    },
+    {
+      "section": "E",
+      "name": "E-L6 BROKEN: rock teleports monkey but does NOT subtract a life (bug present)",
+      "ok": true,
+      "detail": "lives=3 pos={\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L6 BROKEN: overlapping star scores continuously to win (bug present)",
+      "ok": true,
+      "detail": "score=5 lives=3 res=win"
+    },
+    {
+      "section": "E",
+      "name": "E-L6 BROKEN: star never jumps away from overlap (bug present)",
+      "ok": true,
+      "detail": "{\"leftPct\":79.1667,\"topPct\":22.2222,\"x\":140.00016000000002,\"y\":100.00008} -> {\"leftPct\":79.1667,\"topPct\":22.2222,\"x\":140.00016000000002,\"y\":100.00008}"
+    },
+    {
+      "section": "E",
+      "name": "E-L6 BROKEN: replay keeps old score and instantly ends again (missing score reset bug present)",
+      "ok": true,
+      "detail": "score=5 res=win"
+    },
+    {
+      "section": "E",
+      "name": "E-L6 Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "E",
+      "name": "E-L6 Đặt lại clears overlay & restores score 0 / lives 3 / start",
+      "ok": true,
+      "detail": "score=0 lives=3 pos={\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "F",
+      "name": "student Unit 4 list shows 6 lessons",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "student Unit 4 lists 6 lesson buttons",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "section": "F",
+      "name": "student list lesson 1: ready & +150 XP",
+      "ok": true,
+      "detail": "BÀI 1 🎭 Sân khấu Sẵn sàng Điều khiển Khỉ Con Vòng lặp mãi và 4 phím mũi tên: giữ phím thì đi liên tục, nhả phím thì dừn"
+    },
+    {
+      "section": "F",
+      "name": "student list lesson 2: ready & +180 XP",
+      "ok": true,
+      "detail": "BÀI 2 🎭 Sân khấu Sẵn sàng Chạm là thắng Cảm biến chạm nhân vật: chạm Ngôi sao để thắng, chạm Hòn đá thì quay về vị trí "
+    },
+    {
+      "section": "F",
+      "name": "student list lesson 3: ready & +200 XP",
+      "ok": true,
+      "detail": "BÀI 3 🎭 Sân khấu Sẵn sàng Săn sao tính điểm Biến điểm và số ngẫu nhiên: cộng đúng 1 điểm mỗi lần chạm sao, sao xuất hiệ"
+    },
+    {
+      "section": "F",
+      "name": "student list lesson 4: ready & +220 XP",
+      "ok": true,
+      "detail": "BÀI 4 🎭 Sân khấu Sẵn sàng Ba mạng và thắng thua Hai biến điểm và mạng, phép so sánh, khối Nếu-không-thì và màn hình thắ"
+    },
+    {
+      "section": "F",
+      "name": "student list lesson 5: ready & +250 XP",
+      "ok": true,
+      "detail": "BÀI 5 🎭 Sân khấu Sẵn sàng Đua với đồng hồ Đồng hồ đếm ngược 30 giây, vòng lặp 'Lặp đến khi' và tốc độ sao rơi tăng dần."
+    },
+    {
+      "section": "F",
+      "name": "student list lesson 6: ready & +300 XP",
+      "ok": true,
+      "detail": "BÀI 6 🎭 Sân khấu Sẵn sàng Bắt bọ game lỗi và dự án Game của bé Gỡ 3 lỗi trong game bắt sao rồi chọn mẫu, đặt tên và tự "
+    },
+    {
+      "section": "F",
+      "name": "F-L1 student engine shows Bài 1 without guest label",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L1 Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L1 first completion awards +150 XP message",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L1 backend XP increased by exactly 150",
+      "ok": true,
+      "detail": "0 -> 150"
+    },
+    {
+      "section": "F",
+      "name": "F-L1 replay Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L1 replay shows practice message, no extra first-time XP",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L1 replay awards no duplicate XP",
+      "ok": true,
+      "detail": "150 -> 150"
+    },
+    {
+      "section": "F",
+      "name": "F-L1 list shows 1/6 completed for student",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L1 lesson 1 marked Hoàn thành",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L1 progress persists after reload (1/6)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "section": "F",
+      "name": "F-L3 completion awards +200 XP first time",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L3 backend XP now start+350",
+      "ok": true,
+      "detail": "0 -> 350"
+    },
+    {
+      "section": "F",
+      "name": "F-L3-neg Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L3-neg program still scores when touching star",
+      "ok": true,
+      "detail": "score=1"
+    },
+    {
+      "section": "F",
+      "name": "F-L3-neg submit rejected with child-friendly missing list naming reset rule",
+      "ok": true,
+      "detail": "Chưa đủ checklist hoàn thành. Bé hãy chạy thử chương trình và làm thêm các mục còn thiếu nhé! Điểm được đặt về 0 khi bắt đầu ván"
+    },
+    {
+      "section": "F",
+      "name": "F-L3-neg does not show completion screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L3-neg awards no XP",
+      "ok": true,
+      "detail": "350 -> 350"
+    },
+    {
+      "section": "F",
+      "name": "F-L6-broken submit rejected and names missing score reset (Sửa lỗi:)",
+      "ok": true,
+      "detail": "Bài chưa đạt đủ các mục cần có. Bé hãy chạy thử và kiểm tra lại checklist nhé! Sửa lỗi: Điểm được đặt về 0 mỗi khi bắt đầu ván mới Sửa lỗi: Chạm Ngôi sao chỉ cộng đúng 1 điểm, không tăng liên tục khi còn chồng nhau Sửa lỗi: Chạm Hòn đá trừ đúng 1 mạng Sửa lỗi: Thắng khi đủ 5 điểm, thua khi hết mạng; màn hình kết thúc khóa điều khiển Sửa lỗi: Game k"
+    },
+    {
+      "section": "F",
+      "name": "F-L6-broken does not show completion screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L6-broken awards no XP",
+      "ok": true,
+      "detail": "350 -> 350"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed engine shows debug phase title",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed debug Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed resets score 0 & lives 3 on run",
+      "ok": true,
+      "detail": "score=0 lives=3"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed star touch adds ~1 score & stays stable (no continuous scoring)",
+      "ok": true,
+      "detail": "score=1 -> 1"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed star jumps away from monkey",
+      "ok": true,
+      "detail": "m={\"leftPct\":63.75,\"topPct\":24.4444,\"x\":66,\"y\":92.00016} s={\"leftPct\":25.6408,\"topPct\":54.6545,\"x\":-116.92416,\"y\":-16.756199999999996}"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed star stays within stage bounds",
+      "ok": true,
+      "detail": "{\"leftPct\":25.6408,\"topPct\":54.6545,\"x\":-116.92416,\"y\":-16.756199999999996}"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed lives still 3 after star touch",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed rock hit 1 subtracts a life & returns to start",
+      "ok": true,
+      "detail": "lives=2 pos={\"leftPct\":18.75,\"topPct\":80,\"x\":-150,\"y\":-108}"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed rock hit 2 subtracts a life (lives 1) & returns to start",
+      "ok": true,
+      "detail": "lives=1 pos={\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed lives=0 shows lose ending",
+      "ok": true,
+      "detail": "lives=0 res=lose"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 fixed lose ending locks controls",
+      "ok": true,
+      "detail": "{\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008} -> {\"leftPct\":18.75,\"topPct\":77.7778,\"x\":-150,\"y\":-100.00008}"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 project phase title shows Bài 6 · Game của bé",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L6 project shows saved custom game name",
+      "ok": true,
+      "detail": "Săn sao nhà bé"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 project shows 3 templates with catch selected",
+      "ok": true,
+      "detail": "count=3 selected=1"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 custom project shows 4 rules (speed 1✨, winScore 3✨, lives 3, time 30)",
+      "ok": true,
+      "detail": "[{\"key\":\"speed\",\"value\":\"1\",\"text\":\"1giây ✨\"},{\"key\":\"winScore\",\"value\":\"3\",\"text\":\"3 ✨\"},{\"key\":\"lives\",\"value\":\"3\",\"text\":\"3\"},{\"key\":\"time\",\"value\":\"30\",\"text\":\"30giây\"}]"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 custom project has 2 chosen backdrops (Bầu trời, Đêm ngàn sao)",
+      "ok": true,
+      "detail": "✓ Bầu trời | ✓ Đêm ngàn sao"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 custom project reaches win with custom rules (winScore=3)",
+      "ok": true,
+      "detail": "🏆 Bé thắng rồi! Thắng rồi! Bé giỏi quá! Bấm Chạy để chơi ván mới nhé!"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 completion awards +300 XP first time",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L6 backend XP now start+650",
+      "ok": true,
+      "detail": "350 -> 650"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 list shows 3/6 completed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L6 list lesson 1 Hoàn thành",
+      "ok": true,
+      "detail": "BÀI 1 🎭 Sân khấu Hoàn thành Điều khiển Khỉ Con Vòng lặp mãi và 4 phím mũi tên: giữ phím thì đi liên tục, nhả "
+    },
+    {
+      "section": "F",
+      "name": "F-L6 list lesson 2 Sẵn sàng",
+      "ok": true,
+      "detail": "BÀI 2 🎭 Sân khấu Sẵn sàng Chạm là thắng Cảm biến chạm nhân vật: chạm Ngôi sao để thắng, chạm Hòn đá thì quay "
+    },
+    {
+      "section": "F",
+      "name": "F-L6 list lesson 3 Hoàn thành",
+      "ok": true,
+      "detail": "BÀI 3 🎭 Sân khấu Hoàn thành Săn sao tính điểm Biến điểm và số ngẫu nhiên: cộng đúng 1 điểm mỗi lần chạm sao, "
+    },
+    {
+      "section": "F",
+      "name": "F-L6 list lesson 4 Sẵn sàng",
+      "ok": true,
+      "detail": "BÀI 4 🎭 Sân khấu Sẵn sàng Ba mạng và thắng thua Hai biến điểm và mạng, phép so sánh, khối Nếu-không-thì và mà"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 list lesson 5 Sẵn sàng",
+      "ok": true,
+      "detail": "BÀI 5 🎭 Sân khấu Sẵn sàng Đua với đồng hồ Đồng hồ đếm ngược 30 giây, vòng lặp 'Lặp đến khi' và tốc độ sao rơi"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 list lesson 6 Hoàn thành",
+      "ok": true,
+      "detail": "BÀI 6 🎭 Sân khấu Hoàn thành Bắt bọ game lỗi và dự án Game của bé Gỡ 3 lỗi trong game bắt sao rồi chọn mẫu, đặ"
+    },
+    {
+      "section": "F",
+      "name": "F-L6 progress persists after reload (3/6)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "API student sc6 completed flags match [1,3,6]",
+      "ok": true,
+      "detail": "[true,false,true,false,false,true]"
+    },
+    {
+      "section": "F",
+      "name": "F-L6-default project rejected: needs name/template + >=2 rule changes (Dự án:)",
+      "ok": true,
+      "detail": "Bài chưa đạt đủ các mục cần có. Bé hãy chạy thử và kiểm tra lại checklist nhé! Dự án: Game có tên riêng, dựa trên một mẫu và chỉnh ít nhất 2 quy tắc khác mặc định"
+    },
+    {
+      "section": "F",
+      "name": "F-L6-default project feedback mentions project scope",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L6-default project shows no completion screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "F",
+      "name": "F-L6-default project awards no XP",
+      "ok": true,
+      "detail": "650 -> 650"
+    },
+    {
+      "section": "F",
+      "name": "F smoke L2 student Run → running → Dừng → stopped",
+      "ok": true,
+      "detail": "true/true"
+    },
+    {
+      "section": "F",
+      "name": "F smoke L4 student Run → running → Dừng → stopped",
+      "ok": true,
+      "detail": "true/true"
+    },
+    {
+      "section": "F",
+      "name": "F smoke L5 student Run → running → Dừng → stopped",
+      "ok": true,
+      "detail": "true/true"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L1 opens (title matches)",
+      "ok": true,
+      "detail": "Bấm vào Khỉ Con vs Bấm vào Khỉ Con"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L1 run handled (no scripts/ready or stopped)",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L2 opens (title matches)",
+      "ok": true,
+      "detail": "Hai bạn hội thoại vs Hai bạn hội thoại"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L2 run handled (no scripts/ready or stopped)",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L3 opens (title matches)",
+      "ok": true,
+      "detail": "Khỉ gọi, Mèo trả lời vs Khỉ gọi, Mèo trả lời"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L3 run handled (no scripts/ready or stopped)",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L4 opens (title matches)",
+      "ok": true,
+      "detail": "Chuyển cảnh vs Chuyển cảnh"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L4 run handled (no scripts/ready or stopped)",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L5 opens (title matches)",
+      "ok": true,
+      "detail": "Kể chuyện bằng phím cách vs Kể chuyện bằng phím cách"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L5 run/stop works",
+      "ok": true,
+      "detail": "status=running -> true"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L6 opens (title matches)",
+      "ok": true,
+      "detail": "Bắt bọ truyện rối & Truyện 3 cảnh của bé vs Bắt bọ truyện rối & Truyện 3 cảnh của bé"
+    },
+    {
+      "section": "G",
+      "name": "Regression Unit 3 L6 run/stop works",
+      "ok": true,
+      "detail": "status=running -> true"
+    },
+    {
+      "section": "G",
+      "name": "Regression maze L1 opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "G",
+      "name": "Regression maze L1 adds command to script (1/10)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "G",
+      "name": "Regression maze L2 opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "G",
+      "name": "Regression maze L2 adds command to script (1/10)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "G",
+      "name": "Regression no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "H",
+      "name": "Mobile L1 no horizontal page overflow at 360px",
+      "ok": true,
+      "detail": "doc 360/360 body 360/360 violations=[]"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L1 touch D-pad visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "H",
+      "name": "Mobile L1 D-pad has 5 keys each >= 44px (touch target)",
+      "ok": true,
+      "detail": "ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L1 Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "H",
+      "name": "Mobile L1 touch-hold Right moves continuously and stops on release",
+      "ok": true,
+      "detail": "-80 -> 88"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L1 release stops touch movement",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "H",
+      "name": "Mobile L1 touch-hold Left moves back",
+      "ok": true,
+      "detail": "88 -> -48"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L1 Dừng → stopped",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 nested if inside else-branch rendered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 branch toggle touch target >= 44px",
+      "ok": true,
+      "detail": "192x44"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 tapping else-branch toggle activates insert target",
+      "ok": true,
+      "detail": "true / Đang thêm khối vào đây"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 adding Nếu...thì creates exactly 1 new block",
+      "ok": true,
+      "detail": "21 -> 22 new=blk_control_if_jekdety"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 new block is control_if nested inside else branch",
+      "ok": true,
+      "detail": "control_if"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 duplicate block adds 1 clone in same branch",
+      "ok": true,
+      "detail": "clones=blk_jw5i17a"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 delete removes clone only",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 move block out of branch to root",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 moved block can move up (enabled) and is last so down disabled",
+      "ok": true,
+      "detail": "upEnabled=true downDisabled=true"
+    },
+    {
+      "section": "H",
+      "name": "Mobile L4 nested editor no horizontal page overflow at 360px",
+      "ok": true,
+      "detail": "doc 360/360 body 360/360 violations=[]"
+    },
+    {
+      "section": "H",
+      "name": "Mobile no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "I",
+      "name": "sc6 restored to DRAFT after QA (rows=6)",
+      "ok": true,
+      "detail": "[status] sc6 -> draft rows=6"
+    },
+    {
+      "section": "I",
+      "name": "temporary QA student and referencing rows deleted",
+      "ok": true,
+      "detail": "[cleanup] u_1798446409828_7eda:user_daily_quests:4, u_1798446409828_7eda:user_scratch_progress:3, u_1798446409828_7eda:wallets:1, u_1798446409828_7eda:users:1"
+    }
+  ]
+}

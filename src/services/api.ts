@@ -96,18 +96,36 @@ export async function apiRequest<T>(endpoint: string, options: RequestInit = {})
     }
     const raw = data?.detail ?? data?.message;
     let message: string;
+    let detailErrors: { field: string; message: string }[] | undefined;
+    let detailWarnings: { field: string; message: string }[] | undefined;
     if (typeof raw === 'string') {
       message = raw;
     } else if (Array.isArray(raw)) {
       message = raw
         .map((item) => (typeof item === 'string' ? item : item?.msg || JSON.stringify(item)))
         .join('; ');
+      detailErrors = raw.map((item: any) => ({
+        field: Array.isArray(item?.loc) ? item.loc.filter((part: any) => part !== 'body').join('.') : '',
+        message: typeof item === 'string' ? item : item?.msg || JSON.stringify(item),
+      }));
     } else if (raw && typeof raw === 'object') {
-      message = (raw as { msg?: string }).msg || JSON.stringify(raw);
+      message = (raw as { message?: string; msg?: string }).message || (raw as { msg?: string }).msg || JSON.stringify(raw);
+      if (Array.isArray((raw as any).errors)) detailErrors = (raw as any).errors;
+      if (Array.isArray((raw as any).warnings)) detailWarnings = (raw as any).warnings;
     } else {
       message = text || `Lỗi HTTP ${response.status}: ${response.statusText}`;
     }
-    throw new Error(message || `Lỗi HTTP ${response.status}`);
+    const error = new Error(message || `Lỗi HTTP ${response.status}`) as Error & {
+      status?: number;
+      errors?: { field: string; message: string }[];
+      warnings?: { field: string; message: string }[];
+      detail?: any;
+    };
+    error.status = response.status;
+    error.detail = raw;
+    if (detailErrors) error.errors = detailErrors;
+    if (detailWarnings) error.warnings = detailWarnings;
+    throw error;
   }
 
   return data as T;
@@ -434,6 +452,8 @@ export const api = {
         hint?: string;
         alreadyRewarded?: boolean;
         starsEarned?: number;
+        checklistResults?: { id: string; passed: boolean; label?: string }[];
+        isGuest?: boolean;
       }>('/scratch/lessons/submit', {
         method: 'POST',
         body: JSON.stringify(data),
@@ -585,12 +605,22 @@ export const api = {
       lesson_num?: number;
       title: string;
       content?: string;
-      target_block_sequence: string;
+      target_block_sequence?: string;
       start_scene_json?: string;
       xp_reward?: number;
       engine_type?: string;
+      lesson_code?: string | null;
+      status?: 'draft' | 'published';
+      grade_level?: number | null;
+      goal?: string | null;
+      hints?: string[];
+      stage_config?: any;
     }) =>
-      apiRequest<{ success: boolean; lesson: any }>('/admin/scratch/lessons', {
+      apiRequest<{
+        success: boolean;
+        lesson: any;
+        warnings?: { field: string; message: string }[];
+      }>('/admin/scratch/lessons', {
         method: 'POST',
         body: JSON.stringify(data),
       }),
@@ -604,10 +634,40 @@ export const api = {
         start_scene_json?: string;
         xp_reward?: number;
         engine_type?: string;
+        lesson_num?: number;
+        lesson_code?: string | null;
+        status?: 'draft' | 'published';
+        grade_level?: number | null;
+        goal?: string | null;
+        hints?: string[];
+        stage_config?: any;
       },
     ) =>
-      apiRequest<{ success: boolean; lesson: any }>(`/admin/scratch/lessons/${lessonId}`, {
+      apiRequest<{
+        success: boolean;
+        lesson: any;
+        warnings?: { field: string; message: string }[];
+      }>(`/admin/scratch/lessons/${lessonId}`, {
         method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+
+    validateStageLesson: (data: {
+      course_id?: string;
+      lesson_id?: number;
+      lesson_num?: number;
+      title?: string;
+      goal?: string | null;
+      hints?: string[];
+      status?: 'draft' | 'published';
+      stage_config?: any;
+    }) =>
+      apiRequest<{
+        valid: boolean;
+        errors: { field: string; message: string }[];
+        warnings: { field: string; message: string }[];
+      }>('/admin/scratch/stage/validate', {
+        method: 'POST',
         body: JSON.stringify(data),
       }),
 

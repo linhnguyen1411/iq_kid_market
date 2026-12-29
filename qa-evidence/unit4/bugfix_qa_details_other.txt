@@ -1,0 +1,184 @@
+===PREFLIGHT===
+PASS | sc6 starts in DRAFT (rows=6) | [status] sc6 -> draft rows=6
+PASS | public API ok and hides sc6 while draft | status=200
+PASS | Unit 3 sc5 snapshot: 6 lessons, XP [120,150,180,180,200,250], all published | [[1,120,"published"],[2,150,"published"],[3,180,"published"],[4,180,"published"],[5,200,"published"],[6,250,"published"]]
+PASS | maze sc1 snapshot: 14 lessons, all published, L14 XP 250 | count=14 L14=Thu sao về đích/250
+PASS | sc2 snapshot: 4 lessons published | 
+PASS | sc3 snapshot: 4 lessons published | 
+PASS | admin token minted | u_admin/admin
+PASS | admin baseline xp read | 2870
+PASS | guest API sc6/1 hidden while draft | status=404
+===ADMIN===
+PASS | admin sc6 list shows 6 lessons | count=6
+PASS | admin list has lesson 1 "Điều khiển Khỉ Con" | 
+PASS | admin list has lesson 2 "Chạm là thắng" | 
+PASS | admin list has lesson 3 "Săn sao tính điểm" | 
+PASS | admin list has lesson 4 "Ba mạng và thắng thua" | 
+PASS | admin list has lesson 5 "Đua với đồng hồ" | 
+PASS | admin list has lesson 6 "Bắt bọ game lỗi và dự án Game của bé" | 
+PASS | admin list shows all 6 as Nháp | draft=6
+PASS | L1 admin number inputs compact (<=2 decimals, no long tails) | count=13 bad=[]
+PASS | L1 CMS preview banner (draft preview, no XP/progress saved) | 
+PASS | L1 CMS preview engine labelled as admin preview (Bài 1) | 
+PASS | L1 CMS preview has 1 sprite(s) from real lesson | count=1
+PASS | L1 CMS preview variable HUD shows 0 variable(s) | count=0
+PASS | L1 CMS preview HUD strip sits below the stage canvas | {"canvasBottom":634.984375,"hudTop":642.984375,"marker":null}
+PASS | L1 CMS preview start marker absent | none
+PASS | L2 admin number inputs compact (<=2 decimals, no long tails) | count=23 bad=[]
+PASS | L2 CMS preview banner (draft preview, no XP/progress saved) | 
+PASS | L2 CMS preview engine labelled as admin preview (Bài 2) | 
+PASS | L2 CMS preview has 3 sprite(s) from real lesson | count=3
+PASS | L2 CMS preview variable HUD shows 0 variable(s) | count=0
+PASS | L2 CMS preview HUD strip sits below the stage canvas | {"canvasBottom":634.984375,"hudTop":642.984375,"marker":{"text":"🚩 Điểm xuất phát","x":-147.46431179868534,"y":-97.72475764685049}
+PASS | L2 CMS preview start marker shown at L2/L4 start (-150,-100) | {"text":"🚩 Điểm xuất phát","x":-147.46431179868534,"y":-97.72475764685049}
+PASS | L3 admin number inputs compact (<=2 decimals, no long tails) | count=22 bad=[]
+PASS | L3 CMS preview banner (draft preview, no XP/progress saved) | 
+PASS | L3 CMS preview engine labelled as admin preview (Bài 3) | 
+PASS | L3 CMS preview has 2 sprite(s) from real lesson | count=2
+PASS | L3 CMS preview variable HUD shows 1 variable(s) | count=1
+PASS | L3 CMS preview HUD strip sits below the stage canvas | {"canvasBottom":634.984375,"hudTop":642.984375,"marker":null}
+PASS | L3 CMS preview start marker absent | none
+PASS | L4 admin number inputs compact (<=2 decimals, no long tails) | count=38 bad=[]
+PASS | L4 CMS preview banner (draft preview, no XP/progress saved) | 
+PASS | L4 CMS preview engine labelled as admin preview (Bài 4) | 
+PASS | L4 CMS preview has 3 sprite(s) from real lesson | count=3
+PASS | L4 CMS preview variable HUD shows 2 variable(s) | count=2
+PASS | L4 CMS preview HUD strip sits below the stage canvas | {"canvasBottom":634.984375,"hudTop":642.984375,"marker":{"text":"🚩 Điểm xuất phát","x":-147.46431179868534,"y":-97.72475764685049}
+PASS | L4 CMS preview start marker shown at L2/L4 start (-150,-100) | {"text":"🚩 Điểm xuất phát","x":-147.46431179868534,"y":-97.72475764685049}
+PASS | L5 admin number inputs compact (<=2 decimals, no long tails) | count=25 bad=[]
+PASS | L5 CMS preview banner (draft preview, no XP/progress saved) | 
+PASS | L5 CMS preview engine labelled as admin preview (Bài 5) | 
+PASS | L5 CMS preview has 2 sprite(s) from real lesson | count=2
+PASS | L5 CMS preview variable HUD shows 3 variable(s) | count=3
+PASS | L5 CMS preview HUD strip sits below the stage canvas | {"canvasBottom":634.984375,"hudTop":642.984375,"marker":null}
+PASS | L5 CMS preview start marker absent | none
+PASS | L6 admin number inputs compact (<=2 decimals, no long tails) | count=55 bad=[]
+PASS | L6 project rule speed inputs compact (1.5 / 0.5 / 3 / 0.25) | ["1.5","0.5","3","0.25"]
+PASS | L6 admin decimal input normalizes 0.6000000000000001 -> 0.6 on blur | 0.6
+PASS | L6 admin decimal input restored to 1.5 (nothing saved) | 1.5
+PASS | L6 CMS preview banner (draft preview, no XP/progress saved) | 
+PASS | L6 CMS preview engine labelled as admin preview (Bài 6) | 
+PASS | L6 CMS preview has 3 sprite(s) from real lesson | count=3
+PASS | L6 CMS preview variable HUD shows 2 variable(s) | count=2
+PASS | L6 CMS preview HUD strip sits below the stage canvas | {"canvasBottom":694.984375,"hudTop":702.984375,"marker":null}
+PASS | L6 CMS preview start marker absent | none
+PASS | L6 CMS preview project setup has name input, 3 templates, 4 rules | name=1 tpl=3 rules=4
+PASS | admin preview wrote NO lesson draft to localStorage | 
+PASS | admin preview wrote NO checklist progress to localStorage | 
+PASS | admin preview wrote NO guest progress key | iqkids_auth_token,iqkids_current_user_id,iqkids_sound_enabled,iqkids_visitor_id,iqkids_bgm_enabled
+PASS | admin XP unchanged after previews/decimal edits | 2870 -> 2870
+PASS | ADMIN no uncaught page errors | 
+===STUDENT_DRAFT===
+PASS | temporary TEST QA student created (to be deleted in cleanup) | u_1798448038781_d3aa test_qa_u4fix_1798448023564 xp=0
+PASS | student does not see Unit 4 course while draft | 
+PASS | student does not see draft lesson title L1 | 
+PASS | student does not see draft lesson title L2 | 
+PASS | student does not see draft lesson title L3 | 
+PASS | student does not see draft lesson title L4 | 
+PASS | student does not see draft lesson title L5 | 
+PASS | student does not see draft lesson title L6 | 
+PASS | student page does not show guest mode notice | 
+PASS | student sees 4 published courses / 28 lessons (Unit 4 hidden) | cards=4 lessons=28
+PASS | API student courses hide sc6 while draft | status=200
+PASS | API guest detail sc6/1 hidden | status=404
+PASS | API student detail sc6/1 hidden (403/404) | status=404
+PASS | student blocked from admin validate API (403) | status=403
+PASS | student navigating to /admin/scratch is redirected home | path=/
+PASS | student never sees admin editor UI | 
+===PUBLISH===
+PASS | helper temporarily publishes sc6 (rows=6) for guest checks | [status] sc6 -> published rows=6
+PASS | guest API returns Unit 4 with 6 lessons/titles/XP | 
+===SOUND===
+PASS | Sound L2 no oscillators before Run | {"created":0,"start":0,"stopNoArg":0,"stopWithArg":0,"disconnect":0}
+PASS | Sound L2 Run → running | running
+PASS | Sound L2 star touch shows speech bubble "Chúc mừng bé!" | Chúc mừng bé!
+PASS | Sound L2 star touch creates >=3 sine oscillators (chime) and starts them | notes=sine:[1046.5] | sine:[1318.51] | sine:[1567.98]
+PASS | Sound L2 chime frequencies match C6/E6/G6 synth (1046.5, 1318.51, 1567.98 Hz) | [[1046.5],[1318.51],[1567.98]]
+PASS | Sound L2 AudioContext running and oscillators wired to destination chain | ctx=running targets=[["GainNode"],["GainNode"],["GainNode"]]
+PASS | Sound L2 chime notes have scheduled stop times (self-terminating) | [[[2.9713333333333334]],[[3.0713333333333335]],[[3.1713333333333336]]]
+PASS | Sound L2 Stop while speaking → stopped | stopped
+PASS | Sound L2 Stop clears speech bubble immediately | null
+PASS | Sound L2 Stop silences active voices immediately (no-arg osc.stop + disconnect) | stopNoArg +3 disconnect +3 activeBefore=3
+PASS | Sound L2 no new oscillators created after Stop | 3 -> 3
+PASS | Sound mute button toggles preference to false & label to Bật âm thanh | false
+PASS | Sound muted run still shows star bubble (game logic unaffected) | 
+PASS | Sound muted run creates ZERO new oscillators | created 3 -> 3
+PASS | Sound unmute restores preference true | 
+PASS | Sound L1 guest completion screen shown | 
+PASS | Sound L1 submit creates 7 victory sine notes at expected frequencies | count=7 freqs=[523.25,659.25,783.99,1046.5,783.99,1046.5,1318.51]
+PASS | Sound L1 victory notes are staggered ~0.1s apart (arpeggio) & scheduled stops ~0.35s | [0,0.1,0.2,0.3,0.4,0.5,0.6]
+PASS | Sound L1 victory plays while AudioContext running | 
+PASS | Sound muted replay submit creates ZERO victory oscillators | created 7 -> 7
+PASS | SOUND no uncaught page errors | 
+===MOBILE===
+PASS | Mobile L1 no horizontal page overflow at 360px | doc 360/360 body 360/360 violations=[]
+PASS | Mobile L1 stage canvas & HUD strip within 360px viewport and HUD below canvas | {"canvas":{"left":8,"right":352,"width":344,"bottom":591.75},"hud":{"left":8,"right":352,"top":599.75}}
+PASS | Mobile L1 touch D-pad visible with 5 keys >=44px | ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52
+PASS | Mobile L1 Run → running | 
+PASS | Mobile L1 touch-hold Right moves monkey continuously | -80 -> 104
+PASS | Mobile L1 release stops touch movement | 104.0 -> 104.0
+PASS | Mobile L2 no horizontal page overflow at 360px | doc 360/360 body 360/360 violations=[]
+PASS | Mobile L2 stage canvas & HUD strip within 360px viewport and HUD below canvas | {"canvas":{"left":8,"right":352,"width":344,"bottom":591.75},"hud":{"left":8,"right":352,"top":599.75}}
+PASS | Mobile L2 touch D-pad visible with 5 keys >=44px | ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52
+PASS | Mobile L3 no horizontal page overflow at 360px | doc 360/360 body 360/360 violations=[]
+PASS | Mobile L3 stage canvas & HUD strip within 360px viewport and HUD below canvas | {"canvas":{"left":8,"right":352,"width":344,"bottom":591.75},"hud":{"left":8,"right":352,"top":599.75}}
+PASS | Mobile L3 touch D-pad visible with 5 keys >=44px | ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52
+PASS | Mobile L4 no horizontal page overflow at 360px | doc 360/360 body 360/360 violations=[]
+PASS | Mobile L4 stage canvas & HUD strip within 360px viewport and HUD below canvas | {"canvas":{"left":8,"right":352,"width":344,"bottom":591.75},"hud":{"left":8,"right":352,"top":599.75}}
+PASS | Mobile L4 touch D-pad visible with 5 keys >=44px | ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52
+PASS | Mobile L4 nested if inside else-branch rendered | 
+PASS | Mobile L4 branch toggle touch target >=44px | 192x44
+PASS | Mobile L4 touch tap else-branch toggle activates insert target | true / Đang thêm khối vào đây
+PASS | Mobile L4 palette add-block button touch target >=44px | 148x44
+PASS | Mobile L4 touch adding Nếu...thì creates exactly 1 new block | 21 -> 22 new=blk_control_if_3o32usk
+PASS | Mobile L4 new block is control_if nested inside else branch | control_if
+PASS | Mobile L4 block delete button touch target >=44px | 44x44
+PASS | Mobile L4 touch delete removes only the added block | 21/21
+PASS | Mobile L5 no horizontal page overflow at 360px | doc 360/360 body 360/360 violations=[]
+PASS | Mobile L5 stage canvas & HUD strip within 360px viewport and HUD below canvas | {"canvas":{"left":8,"right":352,"width":344,"bottom":591.75},"hud":{"left":8,"right":352,"top":599.75}}
+PASS | Mobile L5 touch D-pad visible with 5 keys >=44px | ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52
+PASS | Mobile L5 number stepper buttons >=44px (touch target) | 44x44 / 44x44
+PASS | Mobile L5 touch tap Giảm changes value immediately (compact) | -0.1 -> -1.1
+PASS | Mobile L5 touch tap Tăng changes value immediately (compact) | -1.1 -> -0.1
+PASS | Mobile L6 no horizontal page overflow at 360px | doc 360/360 body 360/360 violations=[]
+PASS | Mobile L6 stage canvas & HUD strip within 360px viewport and HUD below canvas | {"canvas":{"left":8,"right":352,"width":344,"bottom":697.25},"hud":{"left":8,"right":352,"top":705.25}}
+PASS | Mobile L6 touch D-pad visible with 5 keys >=44px | ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52
+PASS | Mobile L6 project setup no horizontal overflow at 360px | doc 360/360 violations=[]
+PASS | Mobile L6 project rule bump buttons >=44px | buttons=8 small=0
+PASS | MOBILE no uncaught page errors | 
+===REGRESSION===
+PASS | Regression Unit 3 L1 opens (title matches) | Bấm vào Khỉ Con vs Bấm vào Khỉ Con
+PASS | Regression Unit 3 L1 run handled (no scripts/ready) | status=ready
+PASS | Regression Unit 3 L5 opens (title matches) | Kể chuyện bằng phím cách vs Kể chuyện bằng phím cách
+PASS | Regression Unit 3 L5 Run → running | running
+PASS | Regression Unit 3 L5 shows opening dialogue bubble | Ngày xửa ngày xưa, có một bạn nhỏ rất tò mò.
+PASS | Regression Unit 3 L5 Dừng → stopped | stopped
+PASS | Regression Unit 3 L6 opens (title matches) | Bắt bọ truyện rối & Truyện 3 cảnh của bé vs Bắt bọ truyện rối & Truyện 3 cảnh của bé
+PASS | Regression Unit 3 L6 Run → running | running
+PASS | Regression Unit 3 L6 shows character dialogue | monkey=Chào Mèo, mình là Khỉ Con! cat=Chào Khỉ Con, mình là Mèo!
+PASS | Regression Unit 3 L6 scene backdrop changes (dialogue triggers scene change) | 🎬 Khu rừng -> 🎬 Bãi biển
+PASS | Regression Unit 3 L6 Dừng → stopped | stopped
+PASS | Regression maze L14 opens (Bài 14) | 
+PASS | Regression maze L14 adds command to script (1/10) | 
+PASS | REGRESSION no uncaught page errors | 
+===FINAL===
+PASS | sc6 restored to DRAFT (rows=6) | [status] sc6 -> draft rows=6
+PASS | public API ok after restore | status=200
+PASS | guest API hides sc6 again after restore | 
+PASS | course sc1 unchanged (count/XP/publication status) | count=14
+PASS | course sc2 unchanged (count/XP/publication status) | count=4
+PASS | course sc3 unchanged (count/XP/publication status) | count=4
+PASS | course sc4 unchanged (count/XP/publication status) | count=11
+PASS | course sc5 unchanged (count/XP/publication status) | count=6
+PASS | admin XP unchanged after full QA (baseline 2870-style) | 2870 -> 2870
+PASS | guest API sc6/1 hidden again (404) | status=404
+PASS | guest UI hides Unit 4 course after restore | 
+PASS | guest UI hides draft lesson title L1 | 
+PASS | guest UI hides draft lesson title L2 | 
+PASS | guest UI hides draft lesson title L3 | 
+PASS | guest UI hides draft lesson title L4 | 
+PASS | guest UI hides draft lesson title L5 | 
+PASS | guest UI hides draft lesson title L6 | 
+PASS | guest banner copy unchanged | 
+PASS | guest UI shows 4 courses / 28 lessons (Unit 4 drafts hidden) | cards=4 lessons=28
+PASS | temporary TEST QA student and referencing rows deleted | [cleanup] u_1798448038781_d3aa:wallets:1, u_1798448038781_d3aa:users:1

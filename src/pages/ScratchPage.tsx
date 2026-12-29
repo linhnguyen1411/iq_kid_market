@@ -14,6 +14,11 @@ import { playSynthSound } from '../components/game-engines/soundUtils';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
 import { SeoHead } from '../components/common/SeoHead';
+import {
+  getGuestCompletedCount,
+  isGuestLessonCompleted,
+  markGuestLessonCompleted,
+} from '../components/scratch-stage/stageStorage';
 
 interface LessonResult {
   success: boolean;
@@ -24,6 +29,7 @@ interface LessonResult {
   alreadyRewarded?: boolean;
   nextLessonNum?: number | null;
   isGuest?: boolean;
+  savedLocally?: boolean;
   courseId: string;
   lessonNum: number;
   lessonTitle: string;
@@ -185,6 +191,9 @@ export const ScratchPage: React.FC = () => {
     const lessonTitle = lesson.title;
 
     if (!user) {
+      if ((lesson.engine_type || 'algorithm_maze') === 'stage_story') {
+        markGuestLessonCompleted(course.id, lessonNum);
+      }
       const next = (course.lessons || []).find((l) => l.lesson_num === lessonNum + 1);
       playSynthSound('victory');
       setLessonResult({
@@ -193,6 +202,7 @@ export const ScratchPage: React.FC = () => {
         xpAwarded: 0,
         nextLessonNum: next ? next.lesson_num : null,
         isGuest: true,
+        savedLocally: (lesson.engine_type || 'algorithm_maze') === 'stage_story',
         courseId: course.id,
         lessonNum,
         lessonTitle,
@@ -329,6 +339,8 @@ export const ScratchPage: React.FC = () => {
       case 'algorithm_maze':
       default:
         return <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">🧭 Mê cung</span>;
+      case 'stage_story':
+        return <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-300">🎭 Sân khấu</span>;
     }
   };
 
@@ -370,7 +382,7 @@ export const ScratchPage: React.FC = () => {
                 </div>
               ) : (
                 <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-3 py-2 rounded-xl border border-slate-200">
-                  Chế độ khách · không lưu tiến độ
+                  Chế độ khách · lưu tạm trên thiết bị
                 </span>
               )}
               <PlayFullscreenButton />
@@ -401,7 +413,9 @@ export const ScratchPage: React.FC = () => {
                   {result.isGuest ? (
                     <div className="mt-5 rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
                       <p className="text-xs sm:text-sm font-bold text-indigo-950">
-                        Kết quả này chưa được lưu lại vì bé đang học ở chế độ khách.
+                        {result.savedLocally
+                          ? 'Bé đang học ở chế độ khách: tiến độ bài này được lưu tạm trên thiết bị này.'
+                          : 'Kết quả này chưa được lưu lại vì bé đang học ở chế độ khách.'}
                       </p>
                       <p className="text-xs text-indigo-800 mt-1 leading-relaxed">
                         Nhờ bố mẹ tạo tài khoản phụ huynh (miễn phí) để lưu tiến độ học tập của bé và xem lại các bài đã hoàn thành trên mọi thiết bị.
@@ -583,7 +597,7 @@ export const ScratchPage: React.FC = () => {
             <div>
               <p className="text-xs sm:text-sm font-black text-indigo-950">Bé đang học ở chế độ khách</p>
               <p className="text-[11px] sm:text-xs text-indigo-800 font-medium">
-                Kết quả sẽ không được lưu lại. Nhờ bố mẹ tạo tài khoản phụ huynh (miễn phí) để lưu tiến độ học tập của bé.
+                Tiến độ học tạm thời được lưu trên thiết bị này. Nhờ bố mẹ tạo tài khoản phụ huynh (miễn phí) để lưu XP và tiến độ học tập của bé theo tài khoản trên mọi thiết bị.
               </p>
             </div>
           </div>
@@ -665,7 +679,9 @@ export const ScratchPage: React.FC = () => {
         <div className="flex flex-col gap-8">
           {visibleCourses.map((course) => {
             const lessons = course.lessons || [];
-            const completedCount = lessons.filter((l) => Boolean(user) && l.completed).length;
+            const completedCount = user
+              ? lessons.filter((l) => Boolean(l.completed)).length
+              : getGuestCompletedCount(course.id, lessons);
 
             return (
               <div
@@ -689,7 +705,7 @@ export const ScratchPage: React.FC = () => {
                     <span className="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 text-[10px] font-black">
                       {lessons.length} bài học
                     </span>
-                    {user && completedCount > 0 && (
+                    {completedCount > 0 && (
                       <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black border border-emerald-300">
                         Đã xong {completedCount}/{lessons.length}
                       </span>
@@ -701,7 +717,9 @@ export const ScratchPage: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                   {lessons.map((lesson) => {
                     const isLocked = Boolean(user) && Boolean(lesson.isLocked);
-                    const isCompleted = Boolean(user) && Boolean(lesson.completed);
+                    const isCompleted = user
+                      ? Boolean(lesson.completed)
+                      : isGuestLessonCompleted(course.id, lesson.lesson_num);
 
                     return (
                       <button
@@ -745,7 +763,15 @@ export const ScratchPage: React.FC = () => {
                             {lesson.title}
                           </h4>
                           <p className="text-xs text-slate-700 font-medium line-clamp-2 leading-relaxed mb-4">
-                            {lesson.content || lesson.description || lesson.mission_prompt || 'Giải thuật toán điều khiển qua lưới'}
+                            {lesson.engine_type === 'stage_story'
+                              ? lesson.description ||
+                                lesson.goal ||
+                                lesson.content ||
+                                'Kể chuyện bằng sân khấu sự kiện'
+                              : lesson.content ||
+                                lesson.description ||
+                                lesson.mission_prompt ||
+                                'Giải thuật toán điều khiển qua lưới'}
                           </p>
                         </div>
 

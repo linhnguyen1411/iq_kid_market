@@ -919,6 +919,7 @@ class ScratchSubmitOut(BaseModel):
     alreadyRewarded: bool = False
     newXP: Optional[int] = None
     newLevel: Optional[int] = None
+    checklistResults: Optional[Any] = None
 
 
 class CreateScratchCourseIn(BaseModel):
@@ -936,10 +937,18 @@ class CreateScratchLessonIn(BaseModel):
     lesson_num: Optional[int] = None
     title: str
     content: Optional[str] = None
-    target_block_sequence: str
+    target_block_sequence: Optional[str] = ""
     start_scene_json: Optional[str] = None
     xp_reward: Optional[int] = 30
     engine_type: Optional[str] = "algorithm_maze"
+    lesson_code: Optional[str] = None
+    status: Optional[str] = None
+    grade_level: Optional[int] = None
+    goal: Optional[str] = None
+    hints: Optional[List[str]] = None
+    hints_json: Optional[str] = None
+    stage_config: Optional[Any] = None
+    stage_config_json: Optional[str] = None
 
 
 class UpdateScratchLessonIn(BaseModel):
@@ -949,6 +958,26 @@ class UpdateScratchLessonIn(BaseModel):
     start_scene_json: Optional[str] = None
     xp_reward: Optional[int] = None
     engine_type: Optional[str] = None
+    lesson_num: Optional[int] = None
+    lesson_code: Optional[str] = None
+    status: Optional[str] = None
+    grade_level: Optional[int] = None
+    goal: Optional[str] = None
+    hints: Optional[List[str]] = None
+    hints_json: Optional[str] = None
+    stage_config: Optional[Any] = None
+    stage_config_json: Optional[str] = None
+
+
+class ValidateStageLessonIn(BaseModel):
+    course_id: Optional[str] = None
+    lesson_id: Optional[int] = None
+    lesson_num: Optional[int] = 1
+    title: Optional[str] = None
+    goal: Optional[str] = None
+    hints: Optional[List[str]] = None
+    status: Optional[str] = "draft"
+    stage_config: Optional[Any] = None
 
 
 # ---------- Scratch Projects (Phase 6) ----------

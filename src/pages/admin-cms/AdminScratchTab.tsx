@@ -12,6 +12,7 @@ import { api } from '../../services/api';
 import { paths } from '../../routes/paths';
 import { playSynthSound } from '../../components/game-engines/soundUtils';
 import { CharacterSprite } from '../../components/game-engines/CharacterSprite';
+import { AdminStageLessonEditor } from './AdminStageLessonEditor';
 
 type ToolMode = 'character' | 'star' | 'rock' | 'tree' | 'river' | 'grass' | 'erase';
 type Direction = 'right' | 'down' | 'left' | 'up';
@@ -77,7 +78,7 @@ export const AdminScratchTab: React.FC = () => {
   const [lessonTitle, setLessonTitle] = useState('');
   const [lessonContent, setLessonContent] = useState('');
   const [xpReward, setXpReward] = useState(50);
-  const [engineType, setEngineType] = useState<'algorithm_maze' | 'scratch_studio'>('algorithm_maze');
+  const [engineType, setEngineType] = useState<'algorithm_maze' | 'scratch_studio' | 'stage_story'>('algorithm_maze');
 
   // Visual 2D Grid Studio States
   const [gridSize, setGridSize] = useState<number>(4);
@@ -108,7 +109,15 @@ export const AdminScratchTab: React.FC = () => {
   const [newCourseTitle, setNewCourseTitle] = useState('');
   const [newCourseDesc, setNewCourseDesc] = useState('');
   const [newCourseDifficulty, setNewCourseDifficulty] = useState('Cơ bản');
-  const [newCourseType, setNewCourseType] = useState<'algorithm_maze' | 'scratch_studio'>('algorithm_maze');
+  const [newCourseType, setNewCourseType] = useState<'algorithm_maze' | 'scratch_studio' | 'stage_story'>('algorithm_maze');
+
+  // Stage story lesson authoring
+  const [stageLesson, setStageLesson] = useState<ScratchLesson | null>(null);
+  const [stageCreating, setStageCreating] = useState(false);
+  const [stageEditorNonce, setStageEditorNonce] = useState(0);
+  const [deleteTarget, setDeleteTarget] = useState<ScratchLesson | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const stageEditorActive = stageCreating || stageLesson !== null;
 
   const loadCourses = useCallback(async () => {
     try {
@@ -312,6 +321,8 @@ export const AdminScratchTab: React.FC = () => {
   // Clear or reset form
   const clearLessonForm = () => {
     setEditingLessonId(null);
+    setStageLesson(null);
+    setStageCreating(false);
     setLessonNum((selectedCourse?.lessons?.length || 0) + 1);
     setLessonTitle('');
     setLessonContent('Lắp ráp các khối lệnh để điều khiển nhân vật vượt chướng ngại vật đến đích.');
@@ -325,8 +336,59 @@ export const AdminScratchTab: React.FC = () => {
     setObstacleDetails([]);
     setTargetBlocks(['move_forward', 'move_forward', 'turn_right', 'move_forward']);
     setXpReward(50);
-    setEngineType(selectedCourse?.course_type || 'algorithm_maze');
+    setEngineType(
+      selectedCourse?.course_type === 'stage_story' ? 'stage_story' : (selectedCourse?.course_type || 'algorithm_maze')
+    );
     setSimStatusMsg(null);
+  };
+
+  const openStageLesson = (lesson: ScratchLesson | null) => {
+    setMsg(null);
+    setStageLesson(lesson);
+    setStageCreating(lesson === null);
+    setStageEditorNonce((n) => n + 1);
+    setEditingLessonId(lesson ? Number(lesson.id) : null);
+  };
+
+  const openNewLesson = () => {
+    if (selectedCourse?.course_type === 'stage_story') {
+      openStageLesson(null);
+    } else {
+      clearLessonForm();
+    }
+  };
+
+  const handleStageSaved = async (lesson: any, message: string) => {
+    setMsg({ type: 'ok', text: message });
+    playSynthSound('victory');
+    if (lesson?.id) {
+      setEditingLessonId(Number(lesson.id));
+      setStageCreating(false);
+      setStageLesson(lesson);
+    }
+    await loadCourses();
+  };
+
+  const confirmDeleteLesson = async () => {
+    if (!deleteTarget) return;
+    const lesson = deleteTarget;
+    setDeleting(true);
+    setMsg(null);
+    try {
+      await api.scratch.deleteLesson(Number(lesson.id));
+      setMsg({ type: 'ok', text: `Đã xóa bài học "${lesson.title}"!` });
+      playSynthSound('victory');
+      if (editingLessonId === Number(lesson.id)) {
+        clearLessonForm();
+      }
+      setDeleteTarget(null);
+      await loadCourses();
+    } catch (err: any) {
+      setMsg({ type: 'err', text: err.message || 'Lỗi khi xóa bài học' });
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleSelectLessonToEdit = (lesson: ScratchLesson) => {
@@ -590,21 +652,8 @@ export const AdminScratchTab: React.FC = () => {
     }
   };
 
-  const handleDeleteLesson = async (lesson: ScratchLesson) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa bài học "${lesson.title}"?`)) return;
-    setLoading(true);
-    setMsg(null);
-    try {
-      await api.scratch.deleteLesson(Number(lesson.id));
-      setMsg({ type: 'ok', text: `Đã xóa bài học "${lesson.title}"!` });
-      playSynthSound('victory');
-      if (editingLessonId === Number(lesson.id)) clearLessonForm();
-      await loadCourses();
-    } catch (err: any) {
-      setMsg({ type: 'err', text: err.message || 'Lỗi khi xóa bài học' });
-    } finally {
-      setLoading(false);
-    }
+  const handleDeleteLesson = (lesson: ScratchLesson) => {
+    setDeleteTarget(lesson);
   };
 
   // Run Test Simulation inside the editor
@@ -857,22 +906,43 @@ export const AdminScratchTab: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Lessons List (4 Cols) */}
           <div className="lg:col-span-4 bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
               <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
                 Danh Sách Bài Học ({selectedCourse.lessons?.length || 0})
               </h4>
-              <button
-                type="button"
-                onClick={clearLessonForm}
-                className="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-xs hover:bg-indigo-100 flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Soạn bài mới
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={openNewLesson}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-xs hover:bg-indigo-100 flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Soạn bài mới
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openStageLesson(null)}
+                  className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 font-bold text-xs hover:bg-amber-100 flex items-center gap-1 cursor-pointer"
+                  title="Soạn bài sân khấu kể chuyện (Stage Story)"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Bài sân khấu
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2 max-h-[650px] overflow-y-auto pr-1">
               {(selectedCourse.lessons || []).map((l) => {
                 const isEditing = editingLessonId === Number(l.id);
+                const isStage = l.engine_type === 'stage_story';
+                const isDraft = l.status === 'draft';
+                const selectLesson = () => {
+                  if (isStage) {
+                    openStageLesson(l);
+                  } else {
+                    setStageLesson(null);
+                    setStageCreating(false);
+                    handleSelectLessonToEdit(l);
+                  }
+                };
                 return (
                   <div
                     key={l.id}
@@ -882,24 +952,58 @@ export const AdminScratchTab: React.FC = () => {
                         : 'border-slate-200/80 bg-slate-50/50 hover:bg-slate-100/80'
                     }`}
                   >
-                    <div className="min-w-0 flex-1 cursor-pointer" onClick={() => handleSelectLessonToEdit(l)}>
+                    <div className="min-w-0 flex-1 cursor-pointer" onClick={selectLesson}>
                       <div className="flex items-center gap-2">
                         <span className="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 font-mono font-bold text-[11px] flex items-center justify-center shrink-0">
                           {l.lesson_num}
                         </span>
                         <p className="font-bold text-xs text-slate-800 truncate">{l.title}</p>
                       </div>
-                      <p className="text-[11px] text-slate-400 mt-1 line-clamp-1 font-mono">
-                        Lệnh: <span className="text-indigo-600 font-bold">{l.target_block_sequence || '—'}</span>
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                        <span
+                          className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                            isStage
+                              ? 'bg-amber-100 text-amber-700'
+                              : 'bg-sky-100 text-sky-700'
+                          }`}
+                        >
+                          {isStage ? 'Sân khấu' : 'Mê cung'}
+                        </span>
+                        {isStage && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                              isDraft
+                                ? 'bg-slate-200 text-slate-600'
+                                : 'bg-emerald-100 text-emerald-700'
+                            }`}
+                          >
+                            {isDraft ? 'Nháp' : 'Đã xuất bản'}
+                          </span>
+                        )}
+                        {isStage && l.lesson_code && (
+                          <span className="text-[10px] font-mono text-slate-400">{l.lesson_code}</span>
+                        )}
+                        {isStage && l.grade_level != null && (
+                          <span className="text-[10px] text-slate-400">Lớp {l.grade_level}</span>
+                        )}
+                      </div>
+                      {isStage ? (
+                        <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                          {l.goal || l.description || 'Chưa có mục tiêu'}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] text-slate-400 mt-1 line-clamp-1 font-mono">
+                          Lệnh: <span className="text-indigo-600 font-bold">{l.target_block_sequence || '—'}</span>
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
-                        onClick={() => handleSelectLessonToEdit(l)}
+                        onClick={selectLesson}
                         className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-100 font-bold"
-                        title="Chỉnh sửa bài học trên Grid"
+                        title={isStage ? 'Chỉnh sửa bài sân khấu' : 'Chỉnh sửa bài học trên Grid'}
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
@@ -918,13 +1022,26 @@ export const AdminScratchTab: React.FC = () => {
 
               {(selectedCourse.lessons || []).length === 0 && (
                 <div className="text-center py-10 text-slate-400 text-xs">
-                  Khóa học này chưa có bài học nào. Bấm nút <strong>Soạn bài mới</strong> để bắt đầu tạo màn chơi!
+                  Khóa học này chưa có bài học nào. Bấm nút <strong>Soạn bài mới</strong> hoặc <strong>Bài sân khấu</strong> để bắt đầu tạo bài!
                 </div>
               )}
             </div>
           </div>
 
-          {/* Right Column: Visual 2D Grid Game Builder (8 Cols) */}
+          {/* Right Column: Stage Editor or Visual 2D Grid Game Builder (8 Cols) */}
+          {stageEditorActive ? (
+            <div className="lg:col-span-8 bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs">
+              <AdminStageLessonEditor
+                key={`stage-editor-${stageEditorNonce}`}
+                courseId={selectedCourseId}
+                courseTitle={selectedCourse.title}
+                lesson={stageLesson}
+                nextLessonNum={(selectedCourse.lessons?.reduce((m, l) => Math.max(m, l.lesson_num), 0) || 0) + 1}
+                onSaved={handleStageSaved}
+                onCancel={clearLessonForm}
+              />
+            </div>
+          ) : (
           <div className="lg:col-span-8 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div>
@@ -1467,6 +1584,42 @@ export const AdminScratchTab: React.FC = () => {
               </button>
             </div>
           </div>
+          )}
+        </div>
+      )}
+
+      {/* Modal: Confirm Delete Lesson */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs" data-testid="confirm-delete-modal">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xl max-w-md w-full space-y-4">
+            <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider pb-2 border-b border-slate-100">
+              XÓA BÀI HỌC
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Bạn có chắc muốn xóa bài học <strong className="text-slate-800">“{deleteTarget.title}”</strong>
+              {deleteTarget.engine_type === 'stage_story' ? ' (bài sân khấu)' : ' (bài mê cung)'}?
+              Hành động này không thể hoàn tác.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteLesson}
+                disabled={deleting}
+                data-testid="confirm-delete-btn"
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-xs disabled:opacity-50"
+              >
+                {deleting ? 'Đang xóa...' : 'Xóa bài học'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1522,6 +1675,7 @@ export const AdminScratchTab: React.FC = () => {
                   >
                     <option value="algorithm_maze">Mê cung thuật toán</option>
                     <option value="scratch_studio">Scratch khối lệnh</option>
+                    <option value="stage_story">Sân khấu kể chuyện (Unit 3+)</option>
                   </select>
                 </div>
               </div>

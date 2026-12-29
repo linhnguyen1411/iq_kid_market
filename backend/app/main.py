@@ -89,6 +89,21 @@ def ensure_scratch_columns(target_engine):
                 if "engine_type" not in lesson_cols:
                     conn.execute(text("ALTER TABLE scratch_lessons ADD COLUMN engine_type VARCHAR(50) DEFAULT 'algorithm_maze'"))
                     conn.commit()
+                stage_columns = [
+                    ("lesson_code", "VARCHAR(80)"),
+                    ("status", "VARCHAR(20) NOT NULL DEFAULT 'published'"),
+                    ("grade_level", "INTEGER"),
+                    ("goal", "TEXT"),
+                    ("hints_json", "TEXT"),
+                    ("stage_config_json", "TEXT"),
+                ]
+                for col_name, col_def in stage_columns:
+                    if col_name not in lesson_cols:
+                        conn.execute(text(f"ALTER TABLE scratch_lessons ADD COLUMN {col_name} {col_def}"))
+                        conn.commit()
+                if "status" not in lesson_cols:
+                    conn.execute(text("UPDATE scratch_lessons SET status = 'published' WHERE status IS NULL"))
+                    conn.commit()
             if "games" in tables:
                 game_cols = [c["name"] for c in insp.get_columns("games")]
                 if "current_version_num" not in game_cols:

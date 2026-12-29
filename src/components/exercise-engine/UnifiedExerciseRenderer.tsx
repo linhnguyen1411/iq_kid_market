@@ -5,6 +5,7 @@ import BlockQuizExercise from './BlockQuizExercise';
 import BlockPredictExercise from './BlockPredictExercise';
 import BlockDebugExercise from './BlockDebugExercise';
 import ScratchStudioEngine from '../scratch-studio/ScratchStudioEngine';
+import StageStoryEngine from '../scratch-stage/StageStoryEngine';
 
 export interface UnifiedExerciseProps {
   lesson: {
@@ -21,6 +22,12 @@ export interface UnifiedExerciseProps {
     simulation_scene?: any;
     xp_reward?: number;
     hint_text?: string;
+    goal?: string | null;
+    hints?: string[] | null;
+    stage_config?: any;
+    lesson_code?: string | null;
+    status?: string;
+    grade_level?: number | null;
   };
   onLessonComplete: (submittedSequence: string[]) => void;
   onBack: () => void;
@@ -92,6 +99,32 @@ export default function UnifiedExerciseRenderer({
             lesson={normalizedLesson}
             onLessonComplete={onLessonComplete}
             onBack={onBack}
+          />
+        </React.Fragment>
+      );
+
+    case 'stage_story':
+      return (
+        <React.Fragment key={engineKey}>
+          <StageStoryEngine
+            lesson={{
+              id: lesson.id,
+              course_id: lesson.course_id,
+              lesson_num: lesson.lesson_num,
+              title: lesson.title,
+              content: lesson.content || lesson.mission_prompt || lesson.description || '',
+              goal: lesson.goal ?? null,
+              hints: lesson.hints ?? null,
+              stage_config: lesson.stage_config,
+              engine_type: engineType,
+              xp_reward: guestMode ? 0 : lesson.xp_reward,
+              lesson_code: lesson.lesson_code ?? null,
+              status: lesson.status,
+              grade_level: lesson.grade_level ?? null,
+            }}
+            onLessonComplete={onLessonComplete}
+            onBack={onBack}
+            guestMode={guestMode}
           />
         </React.Fragment>
       );

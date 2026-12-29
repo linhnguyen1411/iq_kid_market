@@ -314,9 +314,15 @@ export interface ScratchLesson {
   xp_reward: number;
   coin_reward: number;
   hint_text?: string;
-  engine_type?: 'algorithm_maze' | 'scratch_studio' | 'block_sequence' | 'block_quiz' | 'block_predict' | 'block_debug';
+  engine_type?: 'algorithm_maze' | 'scratch_studio' | 'block_sequence' | 'block_quiz' | 'block_predict' | 'block_debug' | 'stage_story';
   content?: string;
   start_scene_json?: string;
+  stage_config?: any;
+  goal?: string | null;
+  hints?: string[] | null;
+  lesson_code?: string | null;
+  status?: string;
+  grade_level?: number | null;
   isLocked?: boolean;
   lockReason?: 'need_purchase' | 'need_previous' | null;
   completed?: boolean;
@@ -330,7 +336,7 @@ export interface ScratchCourse {
   thumbnail: string;
   grade_level: number;
   difficulty: string;
-  course_type?: 'algorithm_maze' | 'scratch_studio';
+  course_type?: 'algorithm_maze' | 'scratch_studio' | 'stage_story';
   price?: number;
   isPurchased?: boolean;
   lessons_count?: number;

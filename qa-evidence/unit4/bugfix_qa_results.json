@@ -1,0 +1,1820 @@
+{
+  "generatedAt": "2026-12-28T08:57:12.306Z",
+  "base": "http://127.0.0.1:5175",
+  "api": "http://127.0.0.1:8005",
+  "total": 289,
+  "passed": 289,
+  "failed": 0,
+  "bySection": {
+    "PREFLIGHT": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0
+    },
+    "ADMIN": {
+      "total": 59,
+      "passed": 59,
+      "failed": 0
+    },
+    "STUDENT_DRAFT": {
+      "total": 16,
+      "passed": 16,
+      "failed": 0
+    },
+    "PUBLISH": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    "BUG1": {
+      "total": 25,
+      "passed": 25,
+      "failed": 0
+    },
+    "BUG4": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    "BUG2": {
+      "total": 39,
+      "passed": 39,
+      "failed": 0
+    },
+    "BUG3": {
+      "total": 22,
+      "passed": 22,
+      "failed": 0
+    },
+    "BUG5": {
+      "total": 21,
+      "passed": 21,
+      "failed": 0
+    },
+    "SOUND": {
+      "total": 21,
+      "passed": 21,
+      "failed": 0
+    },
+    "MOBILE": {
+      "total": 35,
+      "passed": 35,
+      "failed": 0
+    },
+    "REGRESSION": {
+      "total": 14,
+      "passed": 14,
+      "failed": 0
+    },
+    "FINAL": {
+      "total": 20,
+      "passed": 20,
+      "failed": 0
+    }
+  },
+  "sectionErrors": [],
+  "student": {
+    "id": "u_1798448038781_d3aa",
+    "username": "test_qa_u4fix_1798448023564",
+    "name": "TEST QA Unit4 Fix 1798448023564",
+    "startXp": 0
+  },
+  "cleanup": "[cleanup] u_1798448038781_d3aa:wallets:1, u_1798448038781_d3aa:users:1",
+  "adminXpBefore": 2870,
+  "results": [
+    {
+      "section": "PREFLIGHT",
+      "name": "sc6 starts in DRAFT (rows=6)",
+      "ok": true,
+      "detail": "[status] sc6 -> draft rows=6"
+    },
+    {
+      "section": "PREFLIGHT",
+      "name": "public API ok and hides sc6 while draft",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "section": "PREFLIGHT",
+      "name": "Unit 3 sc5 snapshot: 6 lessons, XP [120,150,180,180,200,250], all published",
+      "ok": true,
+      "detail": "[[1,120,\"published\"],[2,150,\"published\"],[3,180,\"published\"],[4,180,\"published\"],[5,200,\"published\"],[6,250,\"published\"]]"
+    },
+    {
+      "section": "PREFLIGHT",
+      "name": "maze sc1 snapshot: 14 lessons, all published, L14 XP 250",
+      "ok": true,
+      "detail": "count=14 L14=Thu sao về đích/250"
+    },
+    {
+      "section": "PREFLIGHT",
+      "name": "sc2 snapshot: 4 lessons published",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "PREFLIGHT",
+      "name": "sc3 snapshot: 4 lessons published",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "PREFLIGHT",
+      "name": "admin token minted",
+      "ok": true,
+      "detail": "u_admin/admin"
+    },
+    {
+      "section": "PREFLIGHT",
+      "name": "admin baseline xp read",
+      "ok": true,
+      "detail": "2870"
+    },
+    {
+      "section": "PREFLIGHT",
+      "name": "guest API sc6/1 hidden while draft",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin sc6 list shows 6 lessons",
+      "ok": true,
+      "detail": "count=6"
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin list has lesson 1 \"Điều khiển Khỉ Con\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin list has lesson 2 \"Chạm là thắng\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin list has lesson 3 \"Săn sao tính điểm\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin list has lesson 4 \"Ba mạng và thắng thua\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin list has lesson 5 \"Đua với đồng hồ\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin list has lesson 6 \"Bắt bọ game lỗi và dự án Game của bé\"",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin list shows all 6 as Nháp",
+      "ok": true,
+      "detail": "draft=6"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L1 admin number inputs compact (<=2 decimals, no long tails)",
+      "ok": true,
+      "detail": "count=13 bad=[]"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L1 CMS preview banner (draft preview, no XP/progress saved)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L1 CMS preview engine labelled as admin preview (Bài 1)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L1 CMS preview has 1 sprite(s) from real lesson",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L1 CMS preview variable HUD shows 0 variable(s)",
+      "ok": true,
+      "detail": "count=0"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L1 CMS preview HUD strip sits below the stage canvas",
+      "ok": true,
+      "detail": "{\"canvasBottom\":634.984375,\"hudTop\":642.984375,\"marker\":null}"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L1 CMS preview start marker absent",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L2 admin number inputs compact (<=2 decimals, no long tails)",
+      "ok": true,
+      "detail": "count=23 bad=[]"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L2 CMS preview banner (draft preview, no XP/progress saved)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L2 CMS preview engine labelled as admin preview (Bài 2)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L2 CMS preview has 3 sprite(s) from real lesson",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L2 CMS preview variable HUD shows 0 variable(s)",
+      "ok": true,
+      "detail": "count=0"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L2 CMS preview HUD strip sits below the stage canvas",
+      "ok": true,
+      "detail": "{\"canvasBottom\":634.984375,\"hudTop\":642.984375,\"marker\":{\"text\":\"🚩 Điểm xuất phát\",\"x\":-147.46431179868534,\"y\":-97.72475764685049}}"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L2 CMS preview start marker shown at L2/L4 start (-150,-100)",
+      "ok": true,
+      "detail": "{\"text\":\"🚩 Điểm xuất phát\",\"x\":-147.46431179868534,\"y\":-97.72475764685049}"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L3 admin number inputs compact (<=2 decimals, no long tails)",
+      "ok": true,
+      "detail": "count=22 bad=[]"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L3 CMS preview banner (draft preview, no XP/progress saved)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L3 CMS preview engine labelled as admin preview (Bài 3)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L3 CMS preview has 2 sprite(s) from real lesson",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L3 CMS preview variable HUD shows 1 variable(s)",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L3 CMS preview HUD strip sits below the stage canvas",
+      "ok": true,
+      "detail": "{\"canvasBottom\":634.984375,\"hudTop\":642.984375,\"marker\":null}"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L3 CMS preview start marker absent",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L4 admin number inputs compact (<=2 decimals, no long tails)",
+      "ok": true,
+      "detail": "count=38 bad=[]"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L4 CMS preview banner (draft preview, no XP/progress saved)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L4 CMS preview engine labelled as admin preview (Bài 4)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L4 CMS preview has 3 sprite(s) from real lesson",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L4 CMS preview variable HUD shows 2 variable(s)",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L4 CMS preview HUD strip sits below the stage canvas",
+      "ok": true,
+      "detail": "{\"canvasBottom\":634.984375,\"hudTop\":642.984375,\"marker\":{\"text\":\"🚩 Điểm xuất phát\",\"x\":-147.46431179868534,\"y\":-97.72475764685049}}"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L4 CMS preview start marker shown at L2/L4 start (-150,-100)",
+      "ok": true,
+      "detail": "{\"text\":\"🚩 Điểm xuất phát\",\"x\":-147.46431179868534,\"y\":-97.72475764685049}"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L5 admin number inputs compact (<=2 decimals, no long tails)",
+      "ok": true,
+      "detail": "count=25 bad=[]"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L5 CMS preview banner (draft preview, no XP/progress saved)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L5 CMS preview engine labelled as admin preview (Bài 5)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L5 CMS preview has 2 sprite(s) from real lesson",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L5 CMS preview variable HUD shows 3 variable(s)",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L5 CMS preview HUD strip sits below the stage canvas",
+      "ok": true,
+      "detail": "{\"canvasBottom\":634.984375,\"hudTop\":642.984375,\"marker\":null}"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L5 CMS preview start marker absent",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 admin number inputs compact (<=2 decimals, no long tails)",
+      "ok": true,
+      "detail": "count=55 bad=[]"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 project rule speed inputs compact (1.5 / 0.5 / 3 / 0.25)",
+      "ok": true,
+      "detail": "[\"1.5\",\"0.5\",\"3\",\"0.25\"]"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 admin decimal input normalizes 0.6000000000000001 -> 0.6 on blur",
+      "ok": true,
+      "detail": "0.6"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 admin decimal input restored to 1.5 (nothing saved)",
+      "ok": true,
+      "detail": "1.5"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 CMS preview banner (draft preview, no XP/progress saved)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 CMS preview engine labelled as admin preview (Bài 6)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 CMS preview has 3 sprite(s) from real lesson",
+      "ok": true,
+      "detail": "count=3"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 CMS preview variable HUD shows 2 variable(s)",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 CMS preview HUD strip sits below the stage canvas",
+      "ok": true,
+      "detail": "{\"canvasBottom\":694.984375,\"hudTop\":702.984375,\"marker\":null}"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 CMS preview start marker absent",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "section": "ADMIN",
+      "name": "L6 CMS preview project setup has name input, 3 templates, 4 rules",
+      "ok": true,
+      "detail": "name=1 tpl=3 rules=4"
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin preview wrote NO lesson draft to localStorage",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin preview wrote NO checklist progress to localStorage",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin preview wrote NO guest progress key",
+      "ok": true,
+      "detail": "iqkids_auth_token,iqkids_current_user_id,iqkids_sound_enabled,iqkids_visitor_id,iqkids_bgm_enabled"
+    },
+    {
+      "section": "ADMIN",
+      "name": "admin XP unchanged after previews/decimal edits",
+      "ok": true,
+      "detail": "2870 -> 2870"
+    },
+    {
+      "section": "ADMIN",
+      "name": "ADMIN no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "temporary TEST QA student created (to be deleted in cleanup)",
+      "ok": true,
+      "detail": "u_1798448038781_d3aa test_qa_u4fix_1798448023564 xp=0"
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student does not see Unit 4 course while draft",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student does not see draft lesson title L1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student does not see draft lesson title L2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student does not see draft lesson title L3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student does not see draft lesson title L4",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student does not see draft lesson title L5",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student does not see draft lesson title L6",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student page does not show guest mode notice",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student sees 4 published courses / 28 lessons (Unit 4 hidden)",
+      "ok": true,
+      "detail": "cards=4 lessons=28"
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "API student courses hide sc6 while draft",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "API guest detail sc6/1 hidden",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "API student detail sc6/1 hidden (403/404)",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student blocked from admin validate API (403)",
+      "ok": true,
+      "detail": "status=403"
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student navigating to /admin/scratch is redirected home",
+      "ok": true,
+      "detail": "path=/"
+    },
+    {
+      "section": "STUDENT_DRAFT",
+      "name": "student never sees admin editor UI",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "PUBLISH",
+      "name": "helper temporarily publishes sc6 (rows=6) for guest checks",
+      "ok": true,
+      "detail": "[status] sc6 -> published rows=6"
+    },
+    {
+      "section": "PUBLISH",
+      "name": "guest API returns Unit 4 with 6 lessons/titles/XP",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 has no start marker",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 Run → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner SW: monkey reaches corner inside stage",
+      "ok": true,
+      "detail": "{\"leftPct\":8.33333,\"topPct\":88.8889,\"x\":-200.000016,\"y\":-140.00004000000004}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner SW: monkey center hit-test returns monkey (not covered by badges/HUD)",
+      "ok": true,
+      "detail": "{\"center\":{\"x\":107,\"y\":520},\"hit\":\"monkey\",\"centerInside\":true}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner SW: computed badges sit below canvas (none inside canvas)",
+      "ok": true,
+      "detail": "entries=4 canvasBottom=562 tops=600,600,626,626"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner SE: monkey reaches corner inside stage",
+      "ok": true,
+      "detail": "{\"leftPct\":91.6667,\"topPct\":88.8889,\"x\":200.00016000000002,\"y\":-140.00004000000004}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner SE: monkey center hit-test returns monkey (not covered by badges/HUD)",
+      "ok": true,
+      "detail": "{\"center\":{\"x\":492,\"y\":520},\"hit\":\"monkey\",\"centerInside\":true}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner SE: computed badges sit below canvas (none inside canvas)",
+      "ok": true,
+      "detail": "entries=4 canvasBottom=562 tops=600,600,626,626"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner NE: monkey reaches corner inside stage",
+      "ok": true,
+      "detail": "{\"leftPct\":91.6667,\"topPct\":11.1111,\"x\":200.00016000000002,\"y\":140.00004}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner NE: monkey center hit-test returns monkey (not covered by badges/HUD)",
+      "ok": true,
+      "detail": "{\"center\":{\"x\":492,\"y\":251},\"hit\":\"monkey\",\"centerInside\":true}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner NE: computed badges sit below canvas (none inside canvas)",
+      "ok": true,
+      "detail": "entries=4 canvasBottom=562 tops=600,600,626,626"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner NW: monkey reaches corner inside stage",
+      "ok": true,
+      "detail": "{\"leftPct\":8.33333,\"topPct\":11.1111,\"x\":-200.000016,\"y\":140.00004}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner NW: monkey center hit-test returns monkey (not covered by badges/HUD)",
+      "ok": true,
+      "detail": "{\"center\":{\"x\":107,\"y\":251},\"hit\":\"monkey\",\"centerInside\":true}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L1 corner NW: computed badges sit below canvas (none inside canvas)",
+      "ok": true,
+      "detail": "entries=4 canvasBottom=562 tops=600,600,626,626"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L3 has no start marker",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L3 monkey touched star once",
+      "ok": true,
+      "detail": "score=1"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L3 star moved to bottom-left corner (-190,-130)",
+      "ok": true,
+      "detail": "{\"leftPct\":10.4167,\"topPct\":86.1111,\"x\":-189.99984,\"y\":-129.99996}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L3 star at bottom-left is on top & inside stage (not covered by score badge)",
+      "ok": true,
+      "detail": "{\"hit\":\"star\",\"inside\":true,\"rect\":{\"left\":72.6875,\"top\":464.5625,\"right\":159.6875,\"bottom\":551.5625,\"width\":87,\"height\":87}}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L3 badges/score HUD stay below canvas",
+      "ok": true,
+      "detail": "entries=5"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L4 start marker shown at start (-150,-100) with label",
+      "ok": true,
+      "detail": "{\"exists\":true,\"text\":\"🚩 Điểm xuất phát\",\"leftPct\":19.278268375273885,\"topPct\":77.14576601301403,\"x\":-147.46431179868534,\"y\":-97.72475764685049,\"insideCanvas\":true}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L4 monkey touched star once",
+      "ok": true,
+      "detail": "score=1"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L4 star moved to bottom-left corner (-190,-130)",
+      "ok": true,
+      "detail": "{\"leftPct\":10.4167,\"topPct\":86.1111,\"x\":-189.99984,\"y\":-129.99996}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L4 star at bottom-left is on top & inside stage (not covered by score/lives badge)",
+      "ok": true,
+      "detail": "{\"hit\":\"star\",\"inside\":true,\"rect\":{\"left\":72.6875,\"top\":464.5625,\"right\":159.6875,\"bottom\":551.5625,\"width\":87,\"height\":87}}"
+    },
+    {
+      "section": "BUG1",
+      "name": "Bug1 L2 start marker shown at monkey start (-150,-100) with label",
+      "ok": true,
+      "detail": "{\"exists\":true,\"text\":\"🚩 Điểm xuất phát\",\"leftPct\":19.278268375273885,\"topPct\":77.14576601301403,\"x\":-147.46431179868534,\"y\":-97.72475764685049,\"insideCanvas\":true}"
+    },
+    {
+      "section": "BUG1",
+      "name": "BUG1 no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG4",
+      "name": "Bug4 L1 checklist has 4-arrow-keys item",
+      "ok": true,
+      "detail": "[\"Có kịch bản bắt đầu bằng 'Khi bấm cờ xanh'\",\"Dùng vòng lặp 'Lặp mãi' để kiểm tra phím liên tục\",\"Có đủ điều kiện cho 4 phím mũi tên\",\"Có khối di chuyển theo x, y\",\"Giữ mỗi phím mũi tên thì Khỉ Con đi liên tục, nhả phím thì dừng\",\"Khỉ Con luôn nằm trong sân khấu, không đi ra ngoài\"]"
+    },
+    {
+      "section": "BUG4",
+      "name": "Bug4 duplicate ArrowUp x4 does NOT pass 4-arrow-keys checklist item",
+      "ok": true,
+      "detail": "{\"label\":\"Có đủ điều kiện cho 4 phím mũi tên\",\"passed\":false}"
+    },
+    {
+      "section": "BUG4",
+      "name": "Bug4 duplicate-key program still passes other L1 items (loop/moves) but not all",
+      "ok": true,
+      "detail": "Có kịch bản bắt đầu bằng 'Khi bấm cờ xanh' | Dùng vòng lặp 'Lặp mãi' để kiểm tra phím liên tục | Có khối di chuyển theo x, y | Khỉ Con luôn nằm trong sân khấu, không đi ra ngoài"
+    },
+    {
+      "section": "BUG4",
+      "name": "Bug4 submit rejected with checklist label",
+      "ok": true,
+      "detail": "Chưa đủ checklist hoàn thành. Bé hãy chạy thử chương trình và làm thêm các mục còn thiếu nhé! Có đủ điều kiện cho 4 phím mũi tên (thiếu Mũi tên trái, Mũi tên phải, Mũi tên xuống) Giữ mỗi phím mũi tên thì Khỉ Con đi liên tục, nhả phím thì dừng"
+    },
+    {
+      "section": "BUG4",
+      "name": "Bug4 feedback names exactly the 3 missing directions in Vietnamese",
+      "ok": true,
+      "detail": "Chưa đủ checklist hoàn thành. Bé hãy chạy thử chương trình và làm thêm các mục còn thiếu nhé! Có đủ điều kiện cho 4 phím mũi tên (thiếu Mũi tên trái, Mũi tên phải, Mũi tên xuống) Giữ mỗi phím mũi tên thì Khỉ Con đi liên tục, nhả phím thì dừng"
+    },
+    {
+      "section": "BUG4",
+      "name": "Bug4 duplicate-key program shows no completion screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 Run → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 monkey hit rock once (lives 2, back to start)",
+      "ok": true,
+      "detail": "lives=2"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 Dừng → stopped",
+      "ok": true,
+      "detail": "stopped"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 after partial run: lives_once + rock_return passed, score_once not passed",
+      "ok": true,
+      "detail": "passed=7/10: Điểm được đặt về 0 khi bắt đầu ván | Mạng được đặt về 3 khi bắt đầu ván | Mỗi lần chạm Hòn đá chỉ trừ 1 mạng | Chạm Hòn đá thì Khỉ Con quay về vị trí xuất phát | So sánh Điểm với 5 để biết lúc thắng | So sánh Mạng với 0 để biết lúc thua | Dùng khối Nếu-không-thì với phép so sánh cho thắng/thua"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 checklist progress stored in localStorage with reports",
+      "ok": true,
+      "detail": "reports=3"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 Đặt lại → ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 Reset keeps every achieved checklist item",
+      "ok": true,
+      "detail": "before=7 after=7"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 checklist storage kept after Reset",
+      "ok": true,
+      "detail": "{\"programKey\":\"{\\\"sprites\\\":[{\\\"id\\\":\\\"monkey\\\",\\\"scripts\\\":[{\\\"id\\\":\\\"l4_monkey\\\",\\\"blocks\\\":[{\\\"id\\\":\\\"l4_m_flag\\\",\\\"o"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 re-Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 Stop after short re-run keeps achieved checklist items",
+      "ok": true,
+      "detail": "before=7 after=7"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 achieved checklist items survive page reload (program unchanged)",
+      "ok": true,
+      "detail": "before=7 after=7: Điểm được đặt về 0 khi bắt đầu ván | Mạng được đặt về 3 khi bắt đầu ván | Mỗi lần chạm Hòn đá chỉ trừ 1 mạng | Chạm Hòn đá thì Khỉ Con quay về vị trí xuất phát | So sánh Điểm với 5 để biết lúc thắng | So sánh Mạng với 0 để biết lúc thua | Dùng khối Nếu-không-thì với phép so sánh cho thắng/thua"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 deleting \"Đặt Điểm = 0\" drops reset_score checklist item",
+      "ok": true,
+      "detail": "passed=Mạng được đặt về 3 khi bắt đầu ván | Mỗi lần chạm Hòn đá chỉ trừ 1 mạng | Chạm Hòn đá thì Khỉ Con quay về vị trí xuất phát | So sánh Điểm với 5 để biết lúc thắng | So sánh Mạng với 0 để biết lúc thua | Dùng khối Nếu-không-thì với phép so sánh cho thắng/thua"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 other achieved items remain after deletion (reset_lives, lives_once, rock_return)",
+      "ok": true,
+      "detail": "Mạng được đặt về 3 khi bắt đầu ván | Mỗi lần chạm Hòn đá chỉ trừ 1 mạng | Chạm Hòn đá thì Khỉ Con quay về vị trí xuất phát | So sánh Điểm với 5 để biết lúc thắng | So sánh Mạng với 0 để biết lúc thua | Dùng khối Nếu-không-thì với phép so sánh cho thắng/thua"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 score_once remains not passed (never achieved)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 submit after edit names reset_score + score_once in Vietnamese",
+      "ok": true,
+      "detail": "Chưa đủ checklist hoàn thành. Bé hãy chạy thử chương trình và làm thêm các mục còn thiếu nhé! Điểm được đặt về 0 khi bắt đầu ván Mỗi lần chạm Ngôi sao chỉ cộng 1 điểm Thắng khi đủ 5 điểm, thua khi hết 0 mạng, có màn hình kết thúc và khóa điều khiển Game thực sự kết thúc bằng màn hình thắng hoặc thua"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 feedback has no raw checklist ids",
+      "ok": true,
+      "detail": "Chưa đủ checklist hoàn thành. Bé hãy chạy thử chương trình và làm thêm các mục còn thiếu nhé! Điểm được đặt về 0 khi bắt đầu ván Mỗi lần chạm Ngôi sao chỉ cộng 1 điểm Thắng khi đủ 5 điểm, thua khi hết 0 mạng, có màn hình kết thúc và khóa điều khiển G"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L4 incomplete program shows no completion screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 has no start marker",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 debug run 1 → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 run 1 starts score 0 / lives 3",
+      "ok": true,
+      "detail": "score=0 lives=3"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 run 1 catch adds exactly 1 point",
+      "ok": true,
+      "detail": "score=1"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 star respawn inside stage bounds & visible (not behind HUD/badge)",
+      "ok": true,
+      "detail": "{\"leftPct\":38.6,\"topPct\":29.4162,\"x\":-54.71999999999999,\"y\":74.10168} hit=star onTop=true inside=true"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 star respawn does not overlap monkey or rock",
+      "ok": true,
+      "detail": "star={\"leftPct\":38.6,\"topPct\":29.4162,\"x\":-54.71999999999999,\"y\":74.10168} monkey={\"leftPct\":65.4167,\"topPct\":24.4444,\"x\":74.00016000000002,\"y\":92.00016} rock={\"leftPct\":75,\"topPct\":77.7778,\"x\":120,\"y\":-100.00008}"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 run 1 checkpoint: debug_score_once passed, debug_lives_once not yet",
+      "ok": true,
+      "detail": "passed=Điểm được đặt về 0 mỗi khi bắt đầu ván mới | Chạm Ngôi sao chỉ cộng đúng 1 điểm, không tăng liên tục khi còn chồng nhau"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 debug run 2 → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 run 2 resets score 0 / lives 3",
+      "ok": true,
+      "detail": "score=0 lives=3"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 run 2 ends lose after 3 rock hits (lives 0)",
+      "ok": true,
+      "detail": "lose: 😢 Thua rồi! Hết mạng rồi! Thử lại nhé! Bấm Chạy để chơi ván mới nhé!"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 run 2 adds lives/end items across runs (debug_lives_once, debug_end_rules, debug_end_screen)",
+      "ok": true,
+      "detail": "passed=5/5: Điểm được đặt về 0 mỗi khi bắt đầu ván mới | Chạm Ngôi sao chỉ cộng đúng 1 điểm, không tăng liên tục khi còn chồng nhau | Chạm Hòn đá trừ đúng 1 mạng | Thắng khi đủ 5 điểm, thua khi hết mạng; màn hình kết thúc khóa điều khiển | Game kết thúc bằng màn hình thắng hoặc thua"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 item achieved in run 1 (debug_score_once) still passes after run 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 debug_reset_score passed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 all 5 debug checklist items passed from two different runs",
+      "ok": true,
+      "detail": "5/5"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 debug checklist stored multiple run reports (>=2)",
+      "ok": true,
+      "detail": "reports=4"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 project draft shows saved name \"Săn sao nhà bé\"",
+      "ok": true,
+      "detail": "Săn sao nhà bé"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 project draft shows custom rules (speed 1, winScore 3, lives 3, time 30)",
+      "ok": true,
+      "detail": "{\"speed\":\"1\",\"winScore\":\"3\",\"lives\":\"3\",\"time\":\"30\"}"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 project run reaches win with custom winScore=3",
+      "ok": true,
+      "detail": "win"
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 fixed debug (2 runs) + project submit passed checklist",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 completion screen shown after multi-run debug + project",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "Bug2 L6 guest completion awards no XP text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG2",
+      "name": "BUG2 no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 has no start marker",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 initial speed 1.5 / score 0 / time ~30",
+      "ok": true,
+      "detail": "speed=1.5 score=0 time=30"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal Run → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal run ends at ~30s with win time-up screen",
+      "ok": true,
+      "detail": "elapsed=29777ms res=win time=0.18"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal speed never below floor 0.5 and reaches 0.5",
+      "ok": true,
+      "detail": "min=0.5 max=1.5 n=467"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal star falls gradually faster (first ~1.5s, tail ~0.5s)",
+      "ok": true,
+      "detail": "cycles=46 first=1.47s tail=0.53s"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal star visibly sweeps stage (y range >= 180)",
+      "ok": true,
+      "detail": "maxY=140.0 minY=-140.0"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal every score increase is exactly +1 with real-catch proximity evidence",
+      "ok": true,
+      "detail": "increments=17 decreases=0 bad=[]"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal final score equals number of real catches",
+      "ok": true,
+      "detail": "final=17 catches=17"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal checklist all 6 items passed after time-up",
+      "ok": true,
+      "detail": "✓ Điểm được đặt về 0 khi bắt đ | ✓ Mỗi lần chạm Ngôi sao chỉ cộ | ✓ Điểm cuối cùng khớp đúng với | ✓ Sao rơi nhanh dần về nửa sau | ✓ Đồng hồ đếm ngược 30 giây và | ✓ Game kết thúc bằng màn hình "
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal submit passed checklist (no feedback error)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 normal completion screen shown (guest, no XP)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 stress Run → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 stress run lasted full 30s and ended with win time-up screen",
+      "ok": true,
+      "detail": "elapsed=29750ms res=win time=0.22"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 stress: speed variable NEVER goes below floor 0.5 (no negative/zero)",
+      "ok": true,
+      "detail": "min=0.5 n=468 negativeOrLow=0 attempts~595"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 stress: many decrements pinned at floor 0.5 (>=200 samples, ~500+ attempts)",
+      "ok": true,
+      "detail": "pinnedSamples=467/468 attempts~595"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 stress: star still falls visibly at floor speed (~0.5s per fall, many falls)",
+      "ok": true,
+      "detail": "cycles=55 avgDur=0.54s starY=140..-140"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 stress: every score increase is exactly +1 with real-catch proximity evidence",
+      "ok": true,
+      "detail": "increments=20 decreases=0 bad=[]"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 stress: final score equals number of real catches (not inflated by negative speed)",
+      "ok": true,
+      "detail": "final=20 catches=20 falls~55"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 stress runtime items passed (reset_score, score_once, score_sync, clock, end_screen)",
+      "ok": true,
+      "detail": "✓ Điểm được đặt về 0 khi b | ✓ Mỗi lần chạm Ngôi sao ch | ✓ Điểm cuối cùng khớp đúng | ✓ Sao rơi nhanh dần về nửa | ✓ Đồng hồ đếm ngược 30 giâ | ✓ Game kết thúc bằng màn h"
+    },
+    {
+      "section": "BUG3",
+      "name": "Bug3 L5 stress: score_sync item passed (final score matches real touches)",
+      "ok": true,
+      "detail": "{\"label\":\"Điểm cuối cùng khớp đúng với số sao bé bắt được\",\"passed\":true}"
+    },
+    {
+      "section": "BUG3",
+      "name": "BUG3 no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L5 speed init input starts compact \"1.5\"",
+      "ok": true,
+      "detail": "1.5"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L5 input 0.6000000000000001 normalized to \"0.6\" on blur",
+      "ok": true,
+      "detail": "0.6"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L5 speed delta input starts compact \"-0.1\"",
+      "ok": true,
+      "detail": "-0.1"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L5 input -0.1500000059 normalized to \"-0.15\" on blur",
+      "ok": true,
+      "detail": "-0.15"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L5 edited valid decimal blocks show no validation issue box",
+      "ok": true,
+      "detail": "init=0 delta=0"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 all visible child number inputs display compact (max 2 decimals)",
+      "ok": true,
+      "detail": "count=4 bad=[]"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L5 Run → running (valid decimals not blocked)",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L5 edited speed 0.6 → first fall ~0.6s then floor ~0.5s (speed HUD never below 0.5)",
+      "ok": true,
+      "detail": "cycles=0.61,0.51,0.57,0.50 speeds=0.6,0.5"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L5 stage variable HUD shows compact numbers (no long decimal tails)",
+      "ok": true,
+      "detail": "Điểm 0 Thời gian 27.32giây Giây mỗi lần rơi 0.5giây"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L1 while ArrowRight held: badge shows \"giữ Mũi tên phải → đúng\"",
+      "ok": true,
+      "detail": "Điều kiện: giữ Mũi tên phải → sai"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L1 after releasing ArrowRight: badge flips to \"→ sai\" (not stuck đúng)",
+      "ok": true,
+      "detail": "Điều kiện: giữ Mũi tên phải → sai"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L1 Stop while key still held flips badge to \"→ sai\"",
+      "ok": true,
+      "detail": "before=Điều kiện: giữ Mũi tên phải → đúng after=Điều kiện: giữ Mũi tên phải → sai"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L4 running with ArrowRight held shows \"giữ Mũi tên phải → đúng\"",
+      "ok": true,
+      "detail": "Điều kiện: giữ Mũi tên phải → đúng"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L4 at lose overlay (key still physically held) badge shows \"→ sai\" and stays sai",
+      "ok": true,
+      "detail": "res=lose badge=Điều kiện: giữ Mũi tên phải → sai"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 respawn stress Run → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L4 random respawn stress: many distinct spawn positions sampled (>=10)",
+      "ok": true,
+      "detail": "distinct=32 of 60 samples"
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L4 random respawn: every spawn inside stage bounds (±200/±140)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L4 random respawn: no spawn overlaps monkey",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L4 random respawn: no spawn overlaps rock",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG5",
+      "name": "Bug5 L4 random respawn: every spawn visible on top (not covered by score/lives HUD badges)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "BUG5",
+      "name": "BUG5 no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 no oscillators before Run",
+      "ok": true,
+      "detail": "{\"created\":0,\"start\":0,\"stopNoArg\":0,\"stopWithArg\":0,\"disconnect\":0}"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 Run → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 star touch shows speech bubble \"Chúc mừng bé!\"",
+      "ok": true,
+      "detail": "Chúc mừng bé!"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 star touch creates >=3 sine oscillators (chime) and starts them",
+      "ok": true,
+      "detail": "notes=sine:[1046.5] | sine:[1318.51] | sine:[1567.98]"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 chime frequencies match C6/E6/G6 synth (1046.5, 1318.51, 1567.98 Hz)",
+      "ok": true,
+      "detail": "[[1046.5],[1318.51],[1567.98]]"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 AudioContext running and oscillators wired to destination chain",
+      "ok": true,
+      "detail": "ctx=running targets=[[\"GainNode\"],[\"GainNode\"],[\"GainNode\"]]"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 chime notes have scheduled stop times (self-terminating)",
+      "ok": true,
+      "detail": "[[[2.9713333333333334]],[[3.0713333333333335]],[[3.1713333333333336]]]"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 Stop while speaking → stopped",
+      "ok": true,
+      "detail": "stopped"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 Stop clears speech bubble immediately",
+      "ok": true,
+      "detail": "null"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 Stop silences active voices immediately (no-arg osc.stop + disconnect)",
+      "ok": true,
+      "detail": "stopNoArg +3 disconnect +3 activeBefore=3"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L2 no new oscillators created after Stop",
+      "ok": true,
+      "detail": "3 -> 3"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound mute button toggles preference to false & label to Bật âm thanh",
+      "ok": true,
+      "detail": "false"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound muted run still shows star bubble (game logic unaffected)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound muted run creates ZERO new oscillators",
+      "ok": true,
+      "detail": "created 3 -> 3"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound unmute restores preference true",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L1 guest completion screen shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L1 submit creates 7 victory sine notes at expected frequencies",
+      "ok": true,
+      "detail": "count=7 freqs=[523.25,659.25,783.99,1046.5,783.99,1046.5,1318.51]"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L1 victory notes are staggered ~0.1s apart (arpeggio) & scheduled stops ~0.35s",
+      "ok": true,
+      "detail": "[0,0.1,0.2,0.3,0.4,0.5,0.6]"
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound L1 victory plays while AudioContext running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "SOUND",
+      "name": "Sound muted replay submit creates ZERO victory oscillators",
+      "ok": true,
+      "detail": "created 7 -> 7"
+    },
+    {
+      "section": "SOUND",
+      "name": "SOUND no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L1 no horizontal page overflow at 360px",
+      "ok": true,
+      "detail": "doc 360/360 body 360/360 violations=[]"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L1 stage canvas & HUD strip within 360px viewport and HUD below canvas",
+      "ok": true,
+      "detail": "{\"canvas\":{\"left\":8,\"right\":352,\"width\":344,\"bottom\":591.75},\"hud\":{\"left\":8,\"right\":352,\"top\":599.75}}"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L1 touch D-pad visible with 5 keys >=44px",
+      "ok": true,
+      "detail": "ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L1 Run → running",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L1 touch-hold Right moves monkey continuously",
+      "ok": true,
+      "detail": "-80 -> 104"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L1 release stops touch movement",
+      "ok": true,
+      "detail": "104.0 -> 104.0"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L2 no horizontal page overflow at 360px",
+      "ok": true,
+      "detail": "doc 360/360 body 360/360 violations=[]"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L2 stage canvas & HUD strip within 360px viewport and HUD below canvas",
+      "ok": true,
+      "detail": "{\"canvas\":{\"left\":8,\"right\":352,\"width\":344,\"bottom\":591.75},\"hud\":{\"left\":8,\"right\":352,\"top\":599.75}}"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L2 touch D-pad visible with 5 keys >=44px",
+      "ok": true,
+      "detail": "ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L3 no horizontal page overflow at 360px",
+      "ok": true,
+      "detail": "doc 360/360 body 360/360 violations=[]"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L3 stage canvas & HUD strip within 360px viewport and HUD below canvas",
+      "ok": true,
+      "detail": "{\"canvas\":{\"left\":8,\"right\":352,\"width\":344,\"bottom\":591.75},\"hud\":{\"left\":8,\"right\":352,\"top\":599.75}}"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L3 touch D-pad visible with 5 keys >=44px",
+      "ok": true,
+      "detail": "ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 no horizontal page overflow at 360px",
+      "ok": true,
+      "detail": "doc 360/360 body 360/360 violations=[]"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 stage canvas & HUD strip within 360px viewport and HUD below canvas",
+      "ok": true,
+      "detail": "{\"canvas\":{\"left\":8,\"right\":352,\"width\":344,\"bottom\":591.75},\"hud\":{\"left\":8,\"right\":352,\"top\":599.75}}"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 touch D-pad visible with 5 keys >=44px",
+      "ok": true,
+      "detail": "ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 nested if inside else-branch rendered",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 branch toggle touch target >=44px",
+      "ok": true,
+      "detail": "192x44"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 touch tap else-branch toggle activates insert target",
+      "ok": true,
+      "detail": "true / Đang thêm khối vào đây"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 palette add-block button touch target >=44px",
+      "ok": true,
+      "detail": "148x44"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 touch adding Nếu...thì creates exactly 1 new block",
+      "ok": true,
+      "detail": "21 -> 22 new=blk_control_if_3o32usk"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 new block is control_if nested inside else branch",
+      "ok": true,
+      "detail": "control_if"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 block delete button touch target >=44px",
+      "ok": true,
+      "detail": "44x44"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L4 touch delete removes only the added block",
+      "ok": true,
+      "detail": "21/21"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L5 no horizontal page overflow at 360px",
+      "ok": true,
+      "detail": "doc 360/360 body 360/360 violations=[]"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L5 stage canvas & HUD strip within 360px viewport and HUD below canvas",
+      "ok": true,
+      "detail": "{\"canvas\":{\"left\":8,\"right\":352,\"width\":344,\"bottom\":591.75},\"hud\":{\"left\":8,\"right\":352,\"top\":599.75}}"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L5 touch D-pad visible with 5 keys >=44px",
+      "ok": true,
+      "detail": "ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L5 number stepper buttons >=44px (touch target)",
+      "ok": true,
+      "detail": "44x44 / 44x44"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L5 touch tap Giảm changes value immediately (compact)",
+      "ok": true,
+      "detail": "-0.1 -> -1.1"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L5 touch tap Tăng changes value immediately (compact)",
+      "ok": true,
+      "detail": "-1.1 -> -0.1"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L6 no horizontal page overflow at 360px",
+      "ok": true,
+      "detail": "doc 360/360 body 360/360 violations=[]"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L6 stage canvas & HUD strip within 360px viewport and HUD below canvas",
+      "ok": true,
+      "detail": "{\"canvas\":{\"left\":8,\"right\":352,\"width\":344,\"bottom\":697.25},\"hud\":{\"left\":8,\"right\":352,\"top\":705.25}}"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L6 touch D-pad visible with 5 keys >=44px",
+      "ok": true,
+      "detail": "ArrowUp:52x52 ArrowLeft:52x52 ArrowDown:52x52 ArrowRight:52x52 space:98x52"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L6 project setup no horizontal overflow at 360px",
+      "ok": true,
+      "detail": "doc 360/360 violations=[]"
+    },
+    {
+      "section": "MOBILE",
+      "name": "Mobile L6 project rule bump buttons >=44px",
+      "ok": true,
+      "detail": "buttons=8 small=0"
+    },
+    {
+      "section": "MOBILE",
+      "name": "MOBILE no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L1 opens (title matches)",
+      "ok": true,
+      "detail": "Bấm vào Khỉ Con vs Bấm vào Khỉ Con"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L1 run handled (no scripts/ready)",
+      "ok": true,
+      "detail": "status=ready"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L5 opens (title matches)",
+      "ok": true,
+      "detail": "Kể chuyện bằng phím cách vs Kể chuyện bằng phím cách"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L5 Run → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L5 shows opening dialogue bubble",
+      "ok": true,
+      "detail": "Ngày xửa ngày xưa, có một bạn nhỏ rất tò mò."
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L5 Dừng → stopped",
+      "ok": true,
+      "detail": "stopped"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L6 opens (title matches)",
+      "ok": true,
+      "detail": "Bắt bọ truyện rối & Truyện 3 cảnh của bé vs Bắt bọ truyện rối & Truyện 3 cảnh của bé"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L6 Run → running",
+      "ok": true,
+      "detail": "running"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L6 shows character dialogue",
+      "ok": true,
+      "detail": "monkey=Chào Mèo, mình là Khỉ Con! cat=Chào Khỉ Con, mình là Mèo!"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L6 scene backdrop changes (dialogue triggers scene change)",
+      "ok": true,
+      "detail": "🎬 Khu rừng -> 🎬 Bãi biển"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression Unit 3 L6 Dừng → stopped",
+      "ok": true,
+      "detail": "stopped"
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression maze L14 opens (Bài 14)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "REGRESSION",
+      "name": "Regression maze L14 adds command to script (1/10)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "REGRESSION",
+      "name": "REGRESSION no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "sc6 restored to DRAFT (rows=6)",
+      "ok": true,
+      "detail": "[status] sc6 -> draft rows=6"
+    },
+    {
+      "section": "FINAL",
+      "name": "public API ok after restore",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "section": "FINAL",
+      "name": "guest API hides sc6 again after restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "course sc1 unchanged (count/XP/publication status)",
+      "ok": true,
+      "detail": "count=14"
+    },
+    {
+      "section": "FINAL",
+      "name": "course sc2 unchanged (count/XP/publication status)",
+      "ok": true,
+      "detail": "count=4"
+    },
+    {
+      "section": "FINAL",
+      "name": "course sc3 unchanged (count/XP/publication status)",
+      "ok": true,
+      "detail": "count=4"
+    },
+    {
+      "section": "FINAL",
+      "name": "course sc4 unchanged (count/XP/publication status)",
+      "ok": true,
+      "detail": "count=11"
+    },
+    {
+      "section": "FINAL",
+      "name": "course sc5 unchanged (count/XP/publication status)",
+      "ok": true,
+      "detail": "count=6"
+    },
+    {
+      "section": "FINAL",
+      "name": "admin XP unchanged after full QA (baseline 2870-style)",
+      "ok": true,
+      "detail": "2870 -> 2870"
+    },
+    {
+      "section": "FINAL",
+      "name": "guest API sc6/1 hidden again (404)",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "section": "FINAL",
+      "name": "guest UI hides Unit 4 course after restore",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "guest UI hides draft lesson title L1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "guest UI hides draft lesson title L2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "guest UI hides draft lesson title L3",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "guest UI hides draft lesson title L4",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "guest UI hides draft lesson title L5",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "guest UI hides draft lesson title L6",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "guest banner copy unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "FINAL",
+      "name": "guest UI shows 4 courses / 28 lessons (Unit 4 drafts hidden)",
+      "ok": true,
+      "detail": "cards=4 lessons=28"
+    },
+    {
+      "section": "FINAL",
+      "name": "temporary TEST QA student and referencing rows deleted",
+      "ok": true,
+      "detail": "[cleanup] u_1798448038781_d3aa:wallets:1, u_1798448038781_d3aa:users:1"
+    }
+  ]
+}

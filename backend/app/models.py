@@ -369,6 +369,12 @@ class ScratchLesson(Base):
     start_scene_json = Column(Text)
     xp_reward = Column(Integer, default=30)
     engine_type = Column(String(50), default="algorithm_maze", nullable=True)
+    lesson_code = Column(String(80), nullable=True)
+    status = Column(String(20), default="published", nullable=False, server_default="published")
+    grade_level = Column(Integer, nullable=True)
+    goal = Column(Text, nullable=True)
+    hints_json = Column(Text, nullable=True)
+    stage_config_json = Column(Text, nullable=True)
 
     course = relationship("ScratchCourse", back_populates="lessons")
 
