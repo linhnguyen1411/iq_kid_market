@@ -168,7 +168,7 @@ const NumberField: React.FC<{
           disabled={disabled}
           aria-label={`Giảm ${label}`}
           onClick={() => bump(-1)}
-          className="min-w-[44px] min-h-[44px] rounded-xl bg-white border-2 border-slate-300 text-slate-700 font-black text-lg hover:bg-slate-100 active:scale-95 disabled:opacity-50 cursor-pointer"
+          className="min-w-[48px] min-h-[48px] rounded-xl bg-white border-2 border-slate-300 text-slate-700 font-black text-lg hover:bg-slate-100 active:scale-95 disabled:opacity-50 cursor-pointer"
         >
           −
         </button>
@@ -191,14 +191,14 @@ const NumberField: React.FC<{
               (e.target as HTMLInputElement).blur();
             }
           }}
-          className="min-h-[44px] w-20 sm:w-24 min-w-0 rounded-xl border-2 border-slate-300 bg-white px-2 text-center text-base font-extrabold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
+          className="min-h-[48px] w-20 sm:w-24 min-w-0 rounded-xl border-2 border-slate-300 bg-white px-2 text-center text-base font-extrabold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
         />
         <button
           type="button"
           disabled={disabled}
           aria-label={`Tăng ${label}`}
           onClick={() => bump(1)}
-          className="min-w-[44px] min-h-[44px] rounded-xl bg-white border-2 border-slate-300 text-slate-700 font-black text-lg hover:bg-slate-100 active:scale-95 disabled:opacity-50 cursor-pointer"
+          className="min-w-[48px] min-h-[48px] rounded-xl bg-white border-2 border-slate-300 text-slate-700 font-black text-lg hover:bg-slate-100 active:scale-95 disabled:opacity-50 cursor-pointer"
         >
           +
         </button>
@@ -235,7 +235,7 @@ const MessageField: React.FC<{
             onChange(next);
           }
         }}
-        className="min-h-[44px] w-full rounded-xl border-2 border-slate-300 bg-white px-2 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
+        className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 bg-white px-2 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
       >
         {presets.map((m) => (
           <option key={m} value={m}>
@@ -252,7 +252,7 @@ const MessageField: React.FC<{
           maxLength={30}
           placeholder="Nhập tên tin ngắn (tối đa 30 ký tự)"
           onChange={(e) => onChange(e.target.value)}
-          className="min-h-[44px] w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
+          className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
         />
       )}
     </label>
@@ -328,7 +328,7 @@ const OperandEditor: React.FC<{
   };
 
   const selectClass =
-    'min-h-[44px] w-full min-w-0 rounded-xl border-2 border-slate-300 bg-white px-2 text-sm sm:text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50';
+    'min-h-[48px] w-full min-w-0 rounded-xl border-2 border-slate-300 bg-white px-2 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50';
 
   return (
     <div
@@ -474,7 +474,7 @@ const ConditionEditor: React.FC<{
   };
 
   const selectClass =
-    'min-h-[44px] w-full min-w-0 rounded-xl border-2 border-slate-300 bg-white px-2 text-sm sm:text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50';
+    'min-h-[48px] w-full min-w-0 rounded-xl border-2 border-slate-300 bg-white px-2 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50';
 
   return (
     <div
@@ -621,7 +621,7 @@ const ParamField: React.FC<{
                 });
               }
             }}
-            className={`min-h-[44px] px-2.5 rounded-xl border-2 text-xs font-black cursor-pointer active:scale-95 disabled:opacity-50 ${
+            className={`min-h-[48px] px-2.5 rounded-xl border-2 text-xs font-black cursor-pointer active:scale-95 disabled:opacity-50 ${
               isExpression
                 ? 'bg-indigo-600 border-indigo-700 text-white'
                 : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100'
@@ -702,7 +702,7 @@ const ParamField: React.FC<{
             const matched = options.find((o) => String(o.value) === raw);
             onChange(def.name, matched ? matched.value : raw);
           }}
-          className="min-h-[44px] w-full rounded-xl border-2 border-slate-300 bg-white px-2 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
+          className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 bg-white px-2 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
         >
           {options.map((o) => (
             <option key={String(o.value)} value={String(o.value)}>
@@ -734,7 +734,7 @@ const ParamField: React.FC<{
         maxLength={def.maxLength || 60}
         placeholder={def.name === 'text' ? 'Nhập câu nói (tối đa 60 ký tự)' : def.label}
         onChange={(e) => onChange(def.name, e.target.value)}
-        className="min-h-[44px] w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
+        className="min-h-[48px] w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none disabled:opacity-50"
       />
     </label>
   );
@@ -1099,7 +1099,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                   if (active) setTargetSlot(null);
                   else setTargetSlot({ blockId: block.id, branch: branchKey });
                 }}
-                className={`min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-xl border-2 text-xs sm:text-sm font-black transition-colors cursor-pointer active:scale-95 disabled:opacity-50 ${btnClass}`}
+                className={`min-h-[48px] inline-flex items-center gap-1.5 px-3 rounded-xl border-2 text-xs sm:text-sm font-black transition-colors cursor-pointer active:scale-95 disabled:opacity-50 ${btnClass}`}
               >
                 {active ? <Check className="w-4 h-4" /> : <CornerDownRight className="w-4 h-4" />}
                 <span>{active ? 'Đang thêm khối vào đây' : toggleLabel}</span>
@@ -1155,7 +1155,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                       aria-label="Đưa khối lên"
                       title="Đưa lên"
                       onClick={() => handleMove(scriptId, block.id, -1)}
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      className="min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <ArrowUp className="w-5 h-5" />
                     </button>
@@ -1165,7 +1165,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                       aria-label="Đưa khối xuống"
                       title="Đưa xuống"
                       onClick={() => handleMove(scriptId, block.id, 1)}
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                      className="min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                     >
                       <ArrowDown className="w-5 h-5" />
                     </button>
@@ -1175,7 +1175,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                       aria-label="Nhân bản khối"
                       title="Nhân bản"
                       onClick={() => handleDuplicate(scriptId, block.id)}
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 disabled:opacity-30 cursor-pointer"
+                      className="min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 disabled:opacity-30 cursor-pointer"
                     >
                       <Copy className="w-5 h-5" />
                     </button>
@@ -1185,7 +1185,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                       aria-label="Xóa khối"
                       title="Xóa khối"
                       onClick={() => handleDeleteBlock(scriptId, block.id)}
-                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-rose-600 hover:bg-rose-50 active:scale-95 disabled:opacity-30 cursor-pointer"
+                      className="min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl text-rose-600 hover:bg-rose-50 active:scale-95 disabled:opacity-30 cursor-pointer"
                     >
                       <Trash2 className="w-5 h-5" />
                     </button>
@@ -1200,7 +1200,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                       type="button"
                       disabled={disabled}
                       onClick={() => handleMoveOut(scriptId, block.id)}
-                      className="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 rounded-xl border-2 border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-black hover:bg-slate-50 active:scale-95 disabled:opacity-50 cursor-pointer"
+                      className="min-h-[48px] inline-flex items-center gap-1.5 px-2.5 rounded-xl border-2 border-slate-300 bg-white text-slate-700 text-xs sm:text-sm font-black hover:bg-slate-50 active:scale-95 disabled:opacity-50 cursor-pointer"
                     >
                       <CornerUpLeft className="w-4 h-4" />
                       <span>Chuyển ra ngoài</span>
@@ -1212,7 +1212,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                       type="button"
                       disabled={disabled}
                       onClick={() => handleMoveInto(scriptId, block.id, target.containerId, target.branch)}
-                      className="min-h-[44px] inline-flex items-center gap-1.5 px-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50 text-indigo-800 text-xs sm:text-sm font-black hover:bg-indigo-100 active:scale-95 disabled:opacity-50 cursor-pointer min-w-0 max-w-full"
+                      className="min-h-[48px] inline-flex items-center gap-1.5 px-2.5 rounded-xl border-2 border-indigo-200 bg-indigo-50 text-indigo-800 text-xs sm:text-sm font-black hover:bg-indigo-100 active:scale-95 disabled:opacity-50 cursor-pointer min-w-0 max-w-full"
                     >
                       <CornerDownRight className="w-4 h-4 shrink-0" />
                       <span className="truncate">{target.label}</span>
@@ -1316,7 +1316,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                   setActiveScriptId(script.id);
                   setTargetSlot(null);
                 }}
-                className={`min-h-[44px] inline-flex items-center gap-2 px-3 rounded-xl border-2 text-xs sm:text-sm font-black cursor-pointer min-w-0 max-w-full ${
+                className={`min-h-[48px] inline-flex items-center gap-2 px-3 rounded-xl border-2 text-xs sm:text-sm font-black cursor-pointer min-w-0 max-w-full ${
                   isTargetRoot
                     ? 'bg-indigo-600 border-indigo-700 text-white'
                     : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -1337,7 +1337,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmScriptId(null)}
-                    className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-white border border-slate-300 text-slate-700 cursor-pointer"
+                    className="min-h-[48px] min-w-[48px] inline-flex items-center justify-center rounded-xl bg-white border border-slate-300 text-slate-700 cursor-pointer"
                     aria-label="Hủy xóa kịch bản"
                   >
                     <X className="w-5 h-5" />
@@ -1345,7 +1345,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDeleteScript(script.id)}
-                    className="min-h-[44px] px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer"
+                    className="min-h-[48px] px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer"
                   >
                     Xóa
                   </button>
@@ -1357,7 +1357,7 @@ export const StageScriptEditor: React.FC<StageScriptEditorProps> = ({
                   onClick={() => setConfirmScriptId(script.id)}
                   aria-label="Xóa kịch bản"
                   title="Xóa kịch bản"
-                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-rose-600 hover:bg-rose-50 cursor-pointer disabled:opacity-40"
+                  className="min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl text-rose-600 hover:bg-rose-50 cursor-pointer disabled:opacity-40"
                 >
                   <Trash2 className="w-5 h-5" />
                 </button>

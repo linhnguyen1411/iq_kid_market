@@ -36,7 +36,7 @@ export const NotFoundPage: React.FC = () => {
       </div>
       <Link
         to={paths.home}
-        className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-indigo-600 mt-6 min-h-[44px]"
+        className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-indigo-600 mt-6 min-h-[48px]"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
         <span>Quay lại</span>

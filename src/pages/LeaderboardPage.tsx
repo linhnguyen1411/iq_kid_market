@@ -88,7 +88,7 @@ export const LeaderboardPage: React.FC = () => {
               playSynthSound('click');
             }}
             aria-pressed={activeTab === 'leaderboard'}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`min-h-[48px] px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'leaderboard'
                 ? 'bg-white text-orange-600 shadow-md'
                 : 'text-white/85 hover:bg-white/10'
@@ -105,7 +105,7 @@ export const LeaderboardPage: React.FC = () => {
               playSynthSound('click');
             }}
             aria-pressed={activeTab === 'badges'}
-            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+            className={`min-h-[48px] px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'badges'
                 ? 'bg-white text-orange-600 shadow-md'
                 : 'text-white/85 hover:bg-white/10'
@@ -131,7 +131,7 @@ export const LeaderboardPage: React.FC = () => {
             </div>
             <Link
               to={paths.profile}
-              className="shrink-0 min-h-[44px] px-4 rounded-xl bg-white border border-indigo-200 text-indigo-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-indigo-50"
+              className="shrink-0 min-h-[48px] px-4 rounded-xl bg-white border border-indigo-200 text-indigo-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-indigo-50"
             >
               <Settings2 className="w-4 h-4" />
               <span>Quản lý trong Hồ sơ</span>
@@ -155,7 +155,7 @@ export const LeaderboardPage: React.FC = () => {
                     playSynthSound('click');
                   }}
                   aria-pressed={timeframe === tf.code}
-                  className={`min-h-[44px] px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`min-h-[48px] px-4 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                     timeframe === tf.code
                       ? 'bg-indigo-600 text-white shadow-xs'
                       : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -179,7 +179,7 @@ export const LeaderboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={fetchLeaderboardData}
-                className="min-h-[44px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                className="min-h-[48px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
               >
                 Thử lại
               </button>

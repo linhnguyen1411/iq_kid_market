@@ -67,7 +67,7 @@ const ROLES = [
 ];
 
 const fieldClass =
-  'block w-full min-w-0 max-w-full box-border rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100';
+  'block w-full min-w-0 max-w-full box-border min-h-[48px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base sm:text-sm font-semibold text-slate-800 outline-none transition-all focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100';
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
@@ -79,6 +79,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [errorField, setErrorField] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState('');
 
   const [username, setUsername] = useState('');
@@ -106,6 +107,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (isOpen) {
       setMode(initialMode);
       setErrorMsg('');
+      setErrorField(null);
       setSuccessMsg('');
       setResetRequested(false);
       setDevResetToken('');
@@ -126,6 +128,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const switchMode = (nextMode: 'login' | 'register' | 'forgot') => {
     setMode(nextMode);
     setErrorMsg('');
+    setErrorField(null);
     setSuccessMsg('');
     if (nextMode !== 'forgot') {
       setResetRequested(false);
@@ -134,30 +137,48 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     playSynthSound('click');
   };
 
+  const showFieldError = (field: string, message: string) => {
+    setErrorMsg(message);
+    setErrorField(field);
+  };
+
+  const renderFieldError = (field: string) =>
+    errorMsg && errorField === field ? (
+      <p role="alert" className="mt-1 flex items-start gap-1 text-xs font-bold text-rose-600">
+        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+        <span className="min-w-0 break-words">{errorMsg}</span>
+      </p>
+    ) : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setErrorField(null);
     setSuccessMsg('');
 
     if (mode === 'register') {
-      if (!consentAccepted) {
-        setErrorMsg('Vui lòng đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.');
-        return;
-      }
-      if (role === 'student' && !guardianConsentAccepted) {
-        setErrorMsg('Cần xác nhận của cha/mẹ hoặc người giám hộ hợp pháp trước khi tạo tài khoản học sinh.');
+      if (!name.trim()) {
+        showFieldError('name', 'Vui lòng nhập tên hiển thị.');
         return;
       }
       if (role === 'parent' && !email.trim()) {
-        setErrorMsg('Phụ huynh cần nhập email để khôi phục tài khoản khi cần.');
+        showFieldError('email', 'Phụ huynh cần nhập email để khôi phục tài khoản khi cần.');
+        return;
+      }
+      if (role !== 'parent' && !username.trim()) {
+        showFieldError('username', 'Vui lòng nhập tên đăng nhập.');
         return;
       }
       if (password.length < 6) {
-        setErrorMsg('Mật khẩu cần có ít nhất 6 ký tự.');
+        showFieldError('password', 'Mật khẩu cần có ít nhất 6 ký tự.');
         return;
       }
-      if (!name.trim()) {
-        setErrorMsg('Vui lòng nhập tên hiển thị.');
+      if (!consentAccepted) {
+        showFieldError('consent', 'Vui lòng đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư.');
+        return;
+      }
+      if (role === 'student' && !guardianConsentAccepted) {
+        showFieldError('guardian', 'Cần xác nhận của cha/mẹ hoặc người giám hộ hợp pháp trước khi tạo tài khoản học sinh.');
         return;
       }
     }
@@ -166,8 +187,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     try {
       if (mode === 'login') {
-        if (!username.trim() || !password) {
-          setErrorMsg('Vui lòng nhập tên đăng nhập (hoặc email) và mật khẩu.');
+        if (!username.trim()) {
+          showFieldError('username', 'Vui lòng nhập tên đăng nhập hoặc email.');
+          setLoading(false);
+          return;
+        }
+        if (!password) {
+          showFieldError('password', 'Vui lòng nhập mật khẩu.');
           setLoading(false);
           return;
         }
@@ -211,9 +237,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleForgotRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setErrorField(null);
     setSuccessMsg('');
     if (!forgotIdentifier.trim()) {
-      setErrorMsg('Vui lòng nhập tên đăng nhập hoặc email đã đăng ký.');
+      showFieldError('forgot', 'Vui lòng nhập tên đăng nhập hoặc email đã đăng ký.');
       return;
     }
     setLoading(true);
@@ -236,13 +263,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
+    setErrorField(null);
     setSuccessMsg('');
     if (!resetToken.trim()) {
-      setErrorMsg('Vui lòng nhập mã đặt lại mật khẩu.');
+      showFieldError('resetToken', 'Vui lòng nhập mã đặt lại mật khẩu.');
       return;
     }
     if (newPassword.length < 6) {
-      setErrorMsg('Mật khẩu mới cần có ít nhất 6 ký tự.');
+      showFieldError('resetPassword', 'Mật khẩu mới cần có ít nhất 6 ký tự.');
       return;
     }
     setLoading(true);
@@ -281,7 +309,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Đóng"
-          className="absolute top-3 right-3 z-10 min-h-[44px] min-w-[44px] rounded-full bg-white/90 p-2 text-slate-500 shadow-sm transition-all hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center"
+          className="absolute top-3 right-3 z-10 min-h-[48px] min-w-[48px] rounded-full bg-white/90 p-2 text-slate-600 shadow-sm transition-all hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center"
         >
           <X className="h-5 w-5" />
         </button>
@@ -314,7 +342,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className={`min-h-[40px] flex-1 rounded-xl py-1.5 text-xs font-bold transition-all ${
+                className={`min-h-[48px] flex-1 rounded-xl py-1.5 text-xs font-bold transition-all ${
                   mode === 'login'
                     ? 'bg-white font-extrabold text-slate-800 shadow-md'
                     : 'text-white/80 hover:text-white'
@@ -325,7 +353,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => switchMode('register')}
-                className={`min-h-[40px] flex-1 rounded-xl py-1.5 text-xs font-bold transition-all ${
+                className={`min-h-[48px] flex-1 rounded-xl py-1.5 text-xs font-bold transition-all ${
                   mode === 'register'
                     ? 'bg-white font-extrabold text-slate-800 shadow-md'
                     : 'text-white/80 hover:text-white'
@@ -338,7 +366,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-left sm:p-6">
-          {errorMsg && (
+          {errorMsg && !errorField && (
             <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span className="min-w-0 break-words">{errorMsg}</span>
@@ -355,7 +383,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'forgot' ? (
             <div className="space-y-4">
               {!resetRequested ? (
-                <form onSubmit={handleForgotRequest} className="w-full min-w-0 space-y-4">
+                <form onSubmit={handleForgotRequest} noValidate className="w-full min-w-0 space-y-4">
                   <div className="min-w-0">
                     <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-700">
                       <Mail className="h-3.5 w-3.5 text-slate-400" /> Tên đăng nhập hoặc Email
@@ -369,11 +397,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setForgotIdentifier(e.target.value)}
                       className={fieldClass}
                     />
+                    {renderFieldError('forgot')}
                   </div>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex w-full min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex w-full min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {loading ? (
                       <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -387,13 +416,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="button"
                     onClick={() => switchMode('login')}
-                    className="w-full min-h-[44px] text-xs font-bold text-indigo-600 hover:underline"
+                    className="w-full min-h-[48px] text-xs font-bold text-indigo-600 hover:underline"
                   >
                     Quay lại đăng nhập
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleResetPassword} className="w-full min-w-0 space-y-4">
+                <form onSubmit={handleResetPassword} noValidate className="w-full min-w-0 space-y-4">
                   <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-3 text-xs font-semibold text-blue-900">
                     {devResetToken
                       ? `Môi trường thử nghiệm chưa gửi email thật. Mã đặt lại dùng một lần đã được điền sẵn (hết hạn sau ${devExpiresMinutes ?? 15} phút).`
@@ -412,6 +441,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setResetToken(e.target.value)}
                       className={fieldClass}
                     />
+                    {renderFieldError('resetToken')}
                   </div>
                   <div className="min-w-0">
                     <label className="mb-1 flex items-center gap-1 text-xs font-bold text-slate-700">
@@ -426,11 +456,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setNewPassword(e.target.value)}
                       className={fieldClass}
                     />
+                    {renderFieldError('resetPassword')}
                   </div>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex w-full min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex w-full min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {loading ? (
                       <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -441,7 +472,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setResetRequested(false)}
-                    className="w-full min-h-[44px] text-xs font-bold text-indigo-600 hover:underline"
+                    className="w-full min-h-[48px] text-xs font-bold text-indigo-600 hover:underline"
                   >
                     Gửi lại yêu cầu khác
                   </button>
@@ -454,7 +485,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="w-full min-w-0 space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="w-full min-w-0 space-y-4">
               {mode === 'register' && (
                 <>
                   <div className="min-w-0">
@@ -472,6 +503,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                             onClick={() => {
                               setRole(r.id as 'parent' | 'student' | 'teacher');
                               setErrorMsg('');
+                              setErrorField(null);
                               playSynthSound('click');
                             }}
                             className={`relative flex min-w-0 flex-col justify-between rounded-2xl border-2 p-3 text-left transition-all min-h-[88px] ${
@@ -580,7 +612,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                                 aria-label={av.label}
                                 aria-pressed={childAvatar === av.id}
                                 onClick={() => setChildAvatar(av.id)}
-                                className={`min-h-[44px] min-w-[44px] rounded-xl border-2 text-xl flex items-center justify-center transition-all ${
+                                className={`min-h-[48px] min-w-[48px] rounded-xl border-2 text-xl flex items-center justify-center transition-all ${
                                   childAvatar === av.id
                                     ? `${av.bg} ring-2 ring-purple-400`
                                     : 'border-slate-200 bg-white'
@@ -608,6 +640,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setName(e.target.value)}
                       className={fieldClass}
                     />
+                    {renderFieldError('name')}
                   </div>
                 </>
               )}
@@ -628,6 +661,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setEmail(e.target.value)}
                       className={fieldClass}
                     />
+                    {renderFieldError('email')}
                     {isParent && (
                       <p className="mt-1 text-[11px] text-slate-500">
                         Dùng để khôi phục tài khoản và liên hệ khi cần thiết. Không dùng email của trẻ.
@@ -668,6 +702,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   onChange={(e) => setUsername(e.target.value)}
                   className={fieldClass}
                 />
+                {renderFieldError('username')}
                 {mode === 'register' && isParent && (
                   <p className="mt-1 text-[11px] text-slate-500">
                     Nếu để trống, hệ thống tự tạo tên đăng nhập từ email của bạn.
@@ -684,7 +719,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     id="auth-grade"
                     value={grade}
                     onChange={(e) => setGrade(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-xs font-extrabold text-blue-700 shadow-sm outline-none sm:w-auto"
+                    className="min-h-[48px] w-full rounded-xl border border-blue-200 bg-white px-3 py-1.5 text-base sm:text-xs font-extrabold text-blue-700 shadow-sm outline-none sm:w-auto"
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
                       <option key={g} value={g}>Lớp {g}</option>
@@ -717,11 +752,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute top-1/2 right-1 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-slate-600"
+                    className="absolute top-1/2 right-1 -translate-y-1/2 min-h-[48px] min-w-[48px] flex items-center justify-center text-slate-500 hover:text-slate-700"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                {renderFieldError('password')}
 
                 {mode === 'register' && password && (
                   <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -755,7 +791,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       .
                     </span>
                   </label>
+                  {renderFieldError('consent')}
                   {role === 'student' && (
+                    <>
                     <label className="flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900 cursor-pointer">
                       <input
                         type="checkbox"
@@ -769,6 +807,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         theo Điều khoản sử dụng và Chính sách quyền riêng tư của IQ Kids.
                       </span>
                     </label>
+                    {renderFieldError('guardian')}
+                    </>
                   )}
                 </div>
               )}
@@ -776,7 +816,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3.5 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 px-4 py-3.5 text-sm font-extrabold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? (
                   <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -792,7 +832,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => switchMode('forgot')}
-                  className="w-full min-h-[44px] text-xs font-bold text-indigo-600 hover:underline"
+                  className="w-full min-h-[48px] text-xs font-bold text-indigo-600 hover:underline"
                 >
                   Quên mật khẩu?
                 </button>

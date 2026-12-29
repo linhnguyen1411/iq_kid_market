@@ -293,7 +293,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           <button
             type="button"
             onClick={() => openAuthModal('register')}
-            className="mt-2.5 min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+            className="mt-2.5 min-h-[48px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span>Tạo tài khoản học sinh</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -325,15 +325,15 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           <button
             onClick={onBack}
             aria-label="Trở về"
-            className="flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-2.5 sm:px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0"
+            className="flex items-center justify-center gap-2 min-h-[48px] min-w-[48px] px-2.5 sm:px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">Trở về</span>
           </button>
 
           <div className="text-center min-w-0 flex-1 px-1">
-            <h2 className="text-xs sm:text-sm font-black text-slate-800 truncate">{game.title}</h2>
-            <span className="block text-[10px] font-mono font-bold text-indigo-600 truncate">
+            <h2 className="text-xs sm:text-sm font-black text-slate-800 break-words leading-snug">{game.title}</h2>
+            <span className="block text-[10px] font-mono font-bold text-indigo-600 leading-snug whitespace-normal break-words">
               Màn {currentLevelNum} / {levels.length || 1} • {currentLevel?.title || 'Màn chơi'}
               {totalQuestions > 1 ? ` • Câu ${activeQuestionIndex + 1}/${totalQuestions}` : ''}
               {isAdminPreview
@@ -345,7 +345,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <div className="flex items-center gap-1 sm:gap-2 text-[10px] sm:text-xs font-bold text-amber-600 bg-amber-50 px-2 sm:px-3 min-h-[44px] rounded-xl border border-amber-200">
+            <div className="flex items-center gap-1 sm:gap-2 text-[10px] sm:text-xs font-bold text-amber-600 bg-amber-50 px-2 sm:px-3 min-h-[48px] rounded-xl border border-amber-200">
               {isAdminPreview ? (
                 <>
                   <ShieldCheck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
@@ -384,7 +384,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
               <button
                 type="button"
                 onClick={() => onRequestUnlock(game)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black shrink-0"
+                className="min-h-[48px] px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black shrink-0"
               >
                 Mở khóa {game.price.toLocaleString('vi-VN')} Sao IQ
               </button>
@@ -441,14 +441,14 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
             <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3 max-w-sm mx-auto">
               <button
                 onClick={replayFromStart}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full sm:w-auto min-h-[48px] px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Chơi lại từ đầu</span>
               </button>
               <button
                 onClick={onBack}
-                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-xl font-bold text-xs shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                className="w-full sm:w-auto min-h-[52px] px-6 py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-xl font-bold text-xs shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer"
               >
                 <span>Về kho game</span>
                 <CheckCircle2 className="w-4 h-4" />
@@ -525,7 +525,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                     type="button"
                     onClick={() => goNextOrFinish(levelResult.levelNum)}
                     disabled={isLockedNext}
-                    className="w-full sm:w-auto min-h-[48px] px-6 py-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl font-black text-sm shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98 disabled:opacity-50"
+                    className="w-full sm:w-auto min-h-[52px] px-6 py-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl font-black text-sm shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98 disabled:opacity-50"
                   >
                     <span>Sang màn {levelResult.levelNum + 1}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -580,7 +580,7 @@ export const GamePlayPage: React.FC<GamePlayPageProps> = ({
                   setCurrentQuestionIndex(pendingAdvance.nextIndex);
                   setPendingAdvance(null);
                 }}
-                className="min-h-[48px] px-6 py-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl font-black text-sm shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
+                className="min-h-[52px] px-6 py-3 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl font-black text-sm shadow-md flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-98"
               >
                 <span>Tiếp tục</span>
                 <ArrowRight className="w-4 h-4" />

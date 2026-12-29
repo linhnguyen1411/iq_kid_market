@@ -109,10 +109,6 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
 
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center font-sans">
-      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 sm:p-4 mb-4 text-center text-slate-700 font-bold text-xs md:text-sm w-full break-words">
-        🤖 {question.prompt || "Lập trình các bước di chuyển đưa Khỉ con đến Ngôi Sao!"}
-      </div>
-
       {/* Grid 4x4 */}
       <div className="w-full bg-slate-900 border-2 border-slate-800 rounded-2xl p-2.5 sm:p-4 mb-4 flex flex-col items-center shadow-md">
         <div className="w-full max-w-[280px] mx-auto grid grid-cols-4 gap-1.5 sm:gap-2 bg-slate-950 p-2 sm:p-3 rounded-xl border border-slate-800">
@@ -155,7 +151,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
               type="button"
               onClick={handleReset}
               disabled={isRunning}
-              className="min-h-[44px] px-2 -my-2 shrink-0 text-xxs text-rose-500 hover:text-rose-600 font-bold flex items-center gap-1 cursor-pointer"
+              className="min-h-[48px] px-2 -my-2 shrink-0 text-xxs text-rose-500 hover:text-rose-600 font-bold flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" /> Làm lại
             </button>
@@ -177,7 +173,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
                   key={idx}
                   onClick={() => handleRemoveCommand(idx)}
                   disabled={isRunning}
-                  className={`${cmdInfo?.color || "bg-indigo-600"} text-white px-2.5 py-1.5 min-h-[44px] rounded-lg text-xs font-bold flex items-center gap-1 shadow-sm hover:opacity-80 transition-opacity cursor-pointer`}
+                  className={`${cmdInfo?.color || "bg-indigo-600"} text-white px-2.5 py-1.5 min-h-[48px] rounded-lg text-xs font-bold flex items-center gap-1 shadow-sm hover:opacity-80 transition-opacity cursor-pointer`}
                   title="Chạm để xoá lệnh này"
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -200,7 +196,7 @@ export default function ScratchEngine({ question, onComplete }: GameEngineProps)
               key={cmd.id}
               disabled={isRunning || sequence.length >= 10 || solved}
               onClick={() => handleAddCommand(cmd.id)}
-              className="min-h-[44px] px-3 py-2 sm:px-3.5 sm:py-2.5 bg-white border-2 border-slate-200 hover:border-kids-purple hover:bg-purple-50 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-[48px] px-3 py-2 sm:px-3.5 sm:py-2.5 bg-white border-2 border-slate-200 hover:border-kids-purple hover:bg-purple-50 text-slate-700 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-sm hover:-translate-y-0.5 transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Icon className="w-4 h-4 text-kids-purple" />
               <span>{cmd.label}</span>

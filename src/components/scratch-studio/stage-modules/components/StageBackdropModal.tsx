@@ -62,7 +62,7 @@ export default function StageBackdropModal({
 
           <button
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[48px] flex items-center justify-center p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition-colors cursor-pointer shrink-0"
             aria-label="Đóng modal"
             title="Đóng modal"
           >
@@ -78,7 +78,7 @@ export default function StageBackdropModal({
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                className={`min-h-[48px] px-3 py-2 rounded-xl text-xs font-black transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 shrink-0 ${
                   isActive
                     ? 'bg-amber-400 text-black shadow-sm'
                     : 'bg-slate-800/80 text-slate-200 hover:bg-slate-700 hover:text-white font-bold'
@@ -176,7 +176,7 @@ export default function StageBackdropModal({
           </div>
           <button
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs transition-colors cursor-pointer shrink-0"
+            className="min-h-[48px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs transition-colors cursor-pointer shrink-0"
           >
             Đóng
           </button>

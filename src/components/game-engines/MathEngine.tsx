@@ -107,10 +107,6 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
           <Sparkles className="w-5 h-5" />
         </div>
 
-        <p className="text-xs font-bold text-slate-500 mb-2 break-words">
-          {question.prompt || 'Em hãy tính và điền kết quả chính xác:'}
-        </p>
-
         <h2 className="text-2xl sm:text-3xl md:text-4xl font-black font-mono text-indigo-950 tracking-normal sm:tracking-wider mb-4 break-words">
           {expressionDisplay}
         </h2>
@@ -172,7 +168,7 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
                 setShowHint(true);
                 playSynthSound('click');
               }}
-              className="min-h-[44px] text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1.5 mx-auto bg-indigo-50 px-4 py-2 rounded-full border border-indigo-200/60 cursor-pointer transition-colors"
+              className="min-h-[48px] text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1.5 mx-auto bg-indigo-50 px-4 py-2 rounded-full border border-indigo-200/60 cursor-pointer transition-colors"
             >
               <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>Gợi ý cách giải 💡</span>
@@ -203,11 +199,12 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
           type="button"
           disabled={solved || !inputVal}
           onClick={handleDelete}
-          className="h-[52px] min-h-[48px] bg-rose-50 hover:bg-rose-100 border-2 border-rose-200/80 rounded-2xl flex items-center justify-center text-rose-600 shadow-xs active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-40"
+          className="h-[52px] min-h-[48px] bg-rose-50 hover:bg-rose-100 border-2 border-rose-200/80 rounded-2xl flex items-center justify-center gap-1 text-rose-700 shadow-xs active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-40"
           title="Xóa 1 ký tự"
           aria-label="Xóa 1 chữ số"
         >
-          <Delete className="w-5 h-5" />
+          <Delete className="w-4 h-4 shrink-0" />
+          <span className="text-xs font-black">Xóa</span>
         </button>
 
         <button
@@ -223,11 +220,12 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
           type="button"
           disabled={solved || !inputVal}
           onClick={handleCheck}
-          className="h-[52px] min-h-[48px] bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl flex items-center justify-center font-black text-lg shadow-md active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-40"
+          className="h-[52px] min-h-[48px] px-1.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-2xl flex items-center justify-center gap-1 font-black text-xs sm:text-sm shadow-md active:translate-y-0.5 transition-all cursor-pointer disabled:opacity-40"
           title="Kiểm tra đáp án"
           aria-label="Kiểm tra đáp án"
         >
-          <Check className="w-6 h-6 stroke-[3]" />
+          <Check className="w-5 h-5 stroke-[3] shrink-0" />
+          <span>Kiểm tra</span>
         </button>
       </div>
 
@@ -235,7 +233,7 @@ export default function MathEngine({ question, onComplete }: GameEngineProps) {
         <button
           type="button"
           onClick={handleClear}
-          className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-100 cursor-pointer"
+          className="min-h-[48px] px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
         >
           Xóa hết
         </button>

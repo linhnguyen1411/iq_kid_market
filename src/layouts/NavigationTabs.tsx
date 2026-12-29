@@ -73,7 +73,7 @@ export const NavigationTabs: React.FC = () => {
               to={tab.to}
               end={tab.end}
               className={({ isActive }) =>
-                `flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                `flex items-center gap-2 min-h-[48px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all duration-200 cursor-pointer ${
                   isActive
                     ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-sm shadow-indigo-200 scale-[1.02]'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'

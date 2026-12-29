@@ -163,7 +163,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ kind }) => {
 
       <Link
         to={paths.home}
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-indigo-600 w-fit min-h-[44px]"
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-indigo-600 w-fit min-h-[48px]"
       >
         <ArrowLeft className="w-4 h-4" />
         <span>Về trang chủ</span>
@@ -202,7 +202,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ kind }) => {
         <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <a
             href="tel:0905777594"
-            className="inline-flex items-center gap-2 text-xs font-bold text-indigo-600 hover:text-indigo-800 min-h-[44px]"
+            className="inline-flex items-center gap-2 text-xs font-bold text-indigo-600 hover:text-indigo-800 min-h-[48px]"
           >
             <Phone className="w-4 h-4" />
             <span>Hotline hỗ trợ: 0905 777 594 (Mr. Linh)</span>

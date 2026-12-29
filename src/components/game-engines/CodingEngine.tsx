@@ -46,10 +46,6 @@ export default function CodingEngine({ question, onComplete }: GameEngineProps) 
 
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center">
-      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 sm:p-4 mb-4 text-center text-slate-700 font-bold text-xs md:text-sm w-full break-words">
-        💻 {question.prompt || question.data?.challenge}
-      </div>
-
       <div className="w-full bg-slate-900 text-slate-200 rounded-2xl p-3 sm:p-4 font-mono text-xs mb-4 sm:mb-6 border border-slate-800 shadow-md text-left overflow-x-auto max-w-full">
         <span className="text-slate-500 uppercase tracking-widest text-[9px] font-bold block mb-1">Mã Lập Trình Sai (Bugged):</span>
         <pre className="whitespace-pre">{question.data?.code_block}</pre>

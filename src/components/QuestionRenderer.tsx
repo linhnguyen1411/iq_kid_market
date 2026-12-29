@@ -149,7 +149,7 @@ export default function QuestionRenderer({
             <button
               id="back_to_game_prep"
               onClick={onBack}
-              className="min-h-[44px] px-3 sm:px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm transition-all cursor-pointer shrink-0"
+              className="min-h-[48px] px-3 sm:px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm transition-all cursor-pointer shrink-0"
             >
               ↩️ Thoát
             </button>
@@ -191,14 +191,14 @@ export default function QuestionRenderer({
               <button
                 type="button"
                 onClick={handleRetrySubmit}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black cursor-pointer"
+                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black cursor-pointer"
               >
                 Thử gửi lại
               </button>
               <button
                 type="button"
                 onClick={onBack}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-black cursor-pointer"
+                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-black cursor-pointer"
               >
                 Về trang chơi
               </button>
@@ -242,7 +242,7 @@ export default function QuestionRenderer({
                 <button
                   type="button"
                   onClick={handleRetryAnswer}
-                  className="mt-3 min-h-[44px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                  className="mt-3 min-h-[48px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Thử lại</span>

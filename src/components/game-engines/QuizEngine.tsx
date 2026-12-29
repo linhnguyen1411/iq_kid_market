@@ -55,9 +55,6 @@ export default function QuizEngine({ question, onComplete }: GameEngineProps) {
 
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center">
-      <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-4 sm:p-6 mb-4 sm:mb-6 text-slate-800 font-bold text-center text-sm md:text-base w-full break-words">
-        ❓ {question.prompt}
-      </div>
       {feedback && (
         <div
           role="status"

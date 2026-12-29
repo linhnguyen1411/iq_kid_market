@@ -13,10 +13,16 @@ import { trackPageView } from '../services/analytics';
 import { paths } from '../routes/paths';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
+interface ScratchSummary {
+  tracks: number;
+  lessons: number;
+}
+
 interface AppDataContextValue {
   games: Game[];
   gamesLoading: boolean;
   gameCategories: GameCategory[];
+  scratchSummary: ScratchSummary | null;
   leaderboard: LeaderboardItem[];
   selectedCategory: string;
   setSelectedCategory: (cat: string) => void;
@@ -51,6 +57,7 @@ export function AppShell() {
   const [games, setGames] = useState<Game[]>([]);
   const [gamesLoading, setGamesLoading] = useState(true);
   const [gameCategories, setGameCategories] = useState<GameCategory[]>([]);
+  const [scratchSummary, setScratchSummary] = useState<ScratchSummary | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardItem[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [unlockGame, setUnlockGame] = useState<Game | null>(null);
@@ -80,24 +87,56 @@ export function AppShell() {
   }, []);
 
   const refreshGames = useCallback(async () => {
-    try {
-      const [gamesData, lbData] = await Promise.all([
-        api.games.getGames(),
-        api.scores.getLeaderboard(),
-      ]);
-      setGames(gamesData || []);
-      setLeaderboard(lbData || []);
-    } catch (err) {
-      console.warn('Lỗi khi tải dữ liệu khởi tạo:', err);
-    } finally {
-      setGamesLoading(false);
+    // Tải trò chơi và bảng vàng độc lập: lỗi bảng vàng không được làm mất danh sách trò chơi
+    const [gamesRes, lbRes] = await Promise.allSettled([
+      api.games.getGames(),
+      api.scores.getLeaderboard(),
+    ]);
+    if (gamesRes.status === 'fulfilled') {
+      setGames(gamesRes.value || []);
+    } else {
+      console.warn('Lỗi khi tải danh sách trò chơi:', gamesRes.reason);
     }
+    if (lbRes.status === 'fulfilled') {
+      setLeaderboard(lbRes.value || []);
+    } else {
+      console.warn('Lỗi khi tải bảng vàng:', lbRes.reason);
+    }
+    setGamesLoading(false);
   }, []);
 
   useEffect(() => {
     refreshGames();
     refreshCategories();
   }, [refreshGames, refreshCategories]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.scratch
+      .getCourses()
+      .then((courses) => {
+        if (cancelled) return;
+        const visible = (Array.isArray(courses) ? courses : []).filter((c) => {
+          const lessons = c.lessons || [];
+          return (
+            lessons.length > 0 &&
+            lessons.some((l) => (l.engine_type || 'algorithm_maze') !== 'scratch_studio')
+          );
+        });
+        if (visible.length > 0) {
+          setScratchSummary({
+            tracks: visible.length,
+            lessons: visible.reduce((sum, c) => sum + (c.lessons?.length || 0), 0),
+          });
+        }
+      })
+      .catch(() => {
+        // Số liệu Scratch trên trang chủ chỉ là thông tin bổ trợ
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const startPlay = useCallback(
     (game: Game, levelNum = 1) => {
@@ -119,6 +158,7 @@ export function AppShell() {
       games,
       gamesLoading,
       gameCategories,
+      scratchSummary,
       leaderboard,
       selectedCategory,
       setSelectedCategory,
@@ -133,6 +173,7 @@ export function AppShell() {
       games,
       gamesLoading,
       gameCategories,
+      scratchSummary,
       leaderboard,
       selectedCategory,
       refreshGames,

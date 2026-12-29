@@ -465,13 +465,14 @@ export default function AlgorithmMazeEngine({
               onBack();
             }}
             aria-label="Quay lại"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
+            className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
             title="Quay lại"
           >
             <ArrowLeft className="w-4 h-4" />
+            <span className="sr-only">Quay lại</span>
           </button>
           <div className="min-w-0 flex-1">
-            <span className="font-black text-xs text-slate-100 truncate block">
+            <span className="font-black text-[11px] text-slate-100 leading-snug break-words line-clamp-2 block">
               Bài {lesson.lesson_num}: {lesson.title}
             </span>
           </div>
@@ -485,14 +486,15 @@ export default function AlgorithmMazeEngine({
                 type="button"
                 onClick={runSimulation}
                 disabled={isRunning || blocksWorkplace.length === 0}
-                className={`min-h-[44px] flex items-center gap-1 px-2.5 sm:px-3 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer ${
+                className={`min-h-[52px] flex items-center gap-1 px-3 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer ${
                   isRunning
                     ? 'bg-emerald-400 opacity-85 animate-pulse text-black ring-2 ring-emerald-300'
                     : 'bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-black disabled:opacity-50'
                 }`}
+                aria-label="Chạy thuật toán"
                 title="Chạy thuật toán"
               >
-                <Flag className="w-3.5 h-3.5 fill-black text-black shrink-0" />
+                <Flag className="w-4 h-4 fill-black text-black shrink-0" />
                 <span>{isRunning ? 'Chạy...' : 'Chạy'}</span>
               </button>
 
@@ -501,10 +503,11 @@ export default function AlgorithmMazeEngine({
                 onClick={resetSimulation}
                 disabled={isRunning}
                 aria-label="Đặt lại vị trí"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
+                className="min-w-[48px] min-h-[48px] px-2 flex items-center justify-center gap-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
                 title="Đặt lại vị trí"
               >
-                <RotateCcw className="w-4 h-4" />
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span className="text-[11px] font-black hidden min-[400px]:inline">Đặt lại</span>
               </button>
             </>
           ) : (
@@ -512,7 +515,7 @@ export default function AlgorithmMazeEngine({
               type="button"
               onClick={handleClaimSuccessReward}
               disabled={isClaimingReward}
-              className="min-h-[44px] flex items-center gap-1.5 px-2.5 sm:px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-[11px] sm:text-xs shadow-lg cursor-pointer transition-all active:scale-95 animate-bounce disabled:opacity-80 disabled:cursor-wait"
+              className="min-h-[52px] flex items-center gap-1.5 px-2.5 sm:px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-[11px] sm:text-xs shadow-lg cursor-pointer transition-all active:scale-95 animate-bounce motion-reduce:animate-none disabled:opacity-80 disabled:cursor-wait"
             >
               <Award className="w-4 h-4 text-black shrink-0" />
               <span>{isClaimingReward ? 'Đang Chuyển...' : 'Nhận Thưởng'}</span>
@@ -530,7 +533,7 @@ export default function AlgorithmMazeEngine({
               isCancelledRef.current = true;
               onBack();
             }}
-            className="min-h-[44px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+            className="min-h-[48px] px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Trở Lại</span>
@@ -551,7 +554,7 @@ export default function AlgorithmMazeEngine({
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold text-slate-600 border border-slate-200">
             <button
               onClick={() => setSpriteTheme('monkey')}
-              className={`min-h-[44px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+              className={`min-h-[48px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'monkey'
                   ? 'bg-amber-400 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
@@ -563,7 +566,7 @@ export default function AlgorithmMazeEngine({
             </button>
             <button
               onClick={() => setSpriteTheme('cat')}
-              className={`min-h-[44px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+              className={`min-h-[48px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'cat'
                   ? 'bg-amber-400 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
@@ -575,7 +578,7 @@ export default function AlgorithmMazeEngine({
             </button>
             <button
               onClick={() => setSpriteTheme('robot')}
-              className={`min-h-[44px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+              className={`min-h-[48px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'robot'
                   ? 'bg-sky-300 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
@@ -587,7 +590,7 @@ export default function AlgorithmMazeEngine({
             </button>
             <button
               onClick={() => setSpriteTheme('spaceship')}
-              className={`min-h-[44px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+              className={`min-h-[48px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
                 spriteTheme === 'spaceship'
                   ? 'bg-rose-300 text-black shadow-xs font-black'
                   : 'hover:bg-slate-200 text-slate-600'
@@ -600,7 +603,7 @@ export default function AlgorithmMazeEngine({
           </div>
 
           {Boolean(lesson.xp_reward) && (
-            <div className="flex items-center gap-1.5 min-h-[44px] bg-amber-400 border border-amber-500 text-black px-3 py-1.5 rounded-xl text-xs font-black shadow-2xs">
+            <div className="flex items-center gap-1.5 min-h-[48px] bg-amber-400 border border-amber-500 text-black px-3 py-1.5 rounded-xl text-xs font-black shadow-2xs">
               <Sparkles className="w-4 h-4 text-black" />
               <span>+{lesson.xp_reward} XP</span>
             </div>
@@ -670,7 +673,7 @@ export default function AlgorithmMazeEngine({
               <button
                 type="button"
                 onClick={() => setShowCoordinates(!showCoordinates)}
-                className={`min-h-[44px] px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 border ${
+                className={`min-h-[48px] px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center gap-1 border ${
                   showCoordinates
                     ? 'bg-sky-300 text-black border-sky-400 shadow-xs'
                     : 'bg-slate-800 text-slate-200 border-slate-700 hover:text-white'
@@ -684,13 +687,13 @@ export default function AlgorithmMazeEngine({
           </div>
 
           {/* Theme Selector Pills */}
-          <div className="w-full flex items-center justify-center gap-1 mb-1 p-1 bg-slate-950/80 border border-slate-800 rounded-xl">
+          <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-1 mb-1 p-1 bg-slate-950/80 border border-slate-800 rounded-xl">
             {MAZE_THEMES.map((theme) => (
               <button
                 key={theme.id}
                 type="button"
                 onClick={() => setMazeThemeBg(theme.bg)}
-                className={`flex-1 min-w-0 min-h-[44px] px-1.5 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                className={`col-span-1 min-w-0 min-h-[48px] px-1.5 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   mazeThemeBg === theme.bg
                     ? 'bg-amber-400 text-black shadow-sm'
                     : 'text-slate-200 hover:text-white hover:bg-slate-800 bg-slate-900/60'
@@ -707,7 +710,7 @@ export default function AlgorithmMazeEngine({
                     style={{ imageRendering: 'pixelated' }}
                   />
                 )}
-                <span className="truncate">{theme.name}</span>
+                <span className="whitespace-nowrap">{theme.name}</span>
               </button>
             ))}
           </div>
@@ -912,11 +915,11 @@ export default function AlgorithmMazeEngine({
                   type="button"
                   onClick={() => addBlock(tool.code)}
                   disabled={isRunning || success}
-                  className={`w-full min-h-[44px] text-left p-2 sm:p-2.5 rounded-xl border font-black text-xs flex items-center justify-between gap-1 shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${tool.color}`}
+                  className={`w-full min-h-[48px] text-left p-2 sm:p-2.5 rounded-xl border font-black text-xs flex items-center justify-between gap-1 shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${tool.color}`}
                 >
                   <div className="min-w-0">
-                    <span className="block text-xs font-black text-black truncate">{tool.label}</span>
-                    <span className="text-[10px] font-bold text-black block truncate">{tool.desc}</span>
+                    <span className="block text-xs font-black text-black leading-tight break-words">{tool.label}</span>
+                    <span className="text-[10px] font-bold text-black block leading-tight break-words">{tool.desc}</span>
                   </div>
                   <Plus className="w-4 h-4 shrink-0 stroke-[3] text-black" />
                 </button>
@@ -934,11 +937,11 @@ export default function AlgorithmMazeEngine({
                 {blocksWorkplace.length > 0 && !isRunning && (
                   <button
                     onClick={clearBlocks}
-                    className="min-w-[44px] min-h-[44px] -my-2 flex items-center justify-center gap-1 text-xs text-rose-300 hover:text-rose-200 lg:text-rose-600 font-black cursor-pointer shrink-0"
+                    className="min-w-[48px] min-h-[48px] -my-2 flex items-center justify-center gap-1 text-[10px] sm:text-xs text-rose-300 hover:text-rose-200 lg:text-rose-600 font-black cursor-pointer shrink-0"
                     title="Xóa hết kịch bản"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Xóa hết</span>
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Xóa hết</span>
                   </button>
                 )}
               </div>
@@ -956,7 +959,7 @@ export default function AlgorithmMazeEngine({
                     return (
                       <div
                         key={idx}
-                        className={`p-1.5 pl-2 min-h-[44px] rounded-xl text-xs font-black flex items-center justify-between gap-1 shadow-xs transition-all ${
+                        className={`p-1.5 pl-2 min-h-[48px] rounded-xl text-xs font-black flex items-center justify-between gap-1 shadow-xs transition-all ${
                           isStepping
                             ? 'ring-3 ring-amber-400 scale-102 bg-amber-400 text-black shadow-md'
                             : resolved?.color || 'bg-amber-300 text-black border border-amber-400'
@@ -969,7 +972,7 @@ export default function AlgorithmMazeEngine({
                           <button
                             onClick={() => removeBlock(idx)}
                             aria-label="Xóa bước này"
-                            className="min-w-[44px] min-h-[44px] flex items-center justify-center text-black hover:text-rose-700 cursor-pointer shrink-0"
+                            className="min-w-[48px] min-h-[48px] flex items-center justify-center text-black hover:text-rose-700 cursor-pointer shrink-0"
                             title="Xóa bước này"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -990,7 +993,7 @@ export default function AlgorithmMazeEngine({
                     type="button"
                     onClick={runSimulation}
                     disabled={isRunning || blocksWorkplace.length === 0}
-                    className="flex-1 min-h-[44px] py-2.5 bg-gradient-to-r from-emerald-400 to-green-400 hover:from-emerald-300 hover:to-green-300 text-black font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
+                    className="flex-1 min-h-[52px] py-2.5 bg-gradient-to-r from-emerald-400 to-green-400 hover:from-emerald-300 hover:to-green-300 text-black font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50 transition-all active:scale-98"
                   >
                     <Flag className="w-4 h-4 fill-black text-black" />
                     <span>{isRunning ? 'Đang Chạy...' : 'CHẠY THUẬT TOÁN'}</span>
@@ -999,10 +1002,11 @@ export default function AlgorithmMazeEngine({
                     type="button"
                     onClick={resetSimulation}
                     disabled={isRunning}
-                    className="min-w-[44px] min-h-[44px] py-2.5 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center cursor-pointer transition-colors"
+                    className="min-w-[48px] min-h-[48px] py-2.5 px-4 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     title="Đặt lại vị trí ban đầu"
                   >
-                    <RotateCcw className="w-4 h-4" />
+                    <RotateCcw className="w-4 h-4 shrink-0" />
+                    <span>Đặt lại</span>
                   </button>
                 </>
               ) : (

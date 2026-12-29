@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, Flag, Hand, Plus, RotateCcw, Save, Send, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, Flag, Hand, Plus, RotateCcw, Save, Send, Square, Trash2, Volume2, VolumeX, X } from 'lucide-react';
 import CharacterSprite from '../game-engines/CharacterSprite';
 import { PlayFullscreenButton } from '../play/PlayModeShell';
 import { useAuth } from '../../context/AuthContext';
@@ -1057,15 +1057,15 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
             }
             onBack();
           }}
-          className="min-h-[44px] px-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-black cursor-pointer shrink-0"
+          className="min-h-[48px] px-3 inline-flex items-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-black cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Về danh sách</span>
         </button>
 
         <div className="min-w-0 flex-1 text-center">
-          <h2 className="text-sm sm:text-lg font-black text-slate-900 truncate">{lesson.title}</h2>
-          <span className="block text-[11px] sm:text-xs font-bold text-indigo-700 truncate">
+          <h2 className="text-sm sm:text-lg font-black text-slate-900 break-words leading-snug">{lesson.title}</h2>
+          <span className="block text-[11px] sm:text-xs font-bold text-indigo-700 break-words leading-snug">
             Bài {lesson.lesson_num}
             {projectEnabled ? ` · ${phaseTitle}` : ''}
             {guestMode ? ' · Chế độ khách (lưu trên thiết bị này)' : ''}
@@ -1079,7 +1079,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
             onClick={handleToggleSound}
             aria-label={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh'}
             title={soundOn ? 'Tắt âm thanh' : 'Bật âm thanh'}
-            className={`min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl border-2 cursor-pointer ${
+            className={`min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl border-2 cursor-pointer ${
               soundOn
                 ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
                 : 'bg-slate-100 border-slate-300 text-slate-500'
@@ -1107,7 +1107,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
           <button
             type="button"
             onClick={() => switchPhase('debug')}
-            className={`min-h-[44px] px-3.5 rounded-xl border-2 text-sm font-black whitespace-nowrap cursor-pointer transition-colors ${
+            className={`min-h-[48px] px-3.5 rounded-xl border-2 text-sm font-black whitespace-nowrap cursor-pointer transition-colors ${
               phase === 'debug'
                 ? 'bg-rose-600 border-rose-700 text-white'
                 : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -1118,7 +1118,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
           <button
             type="button"
             onClick={() => switchPhase('project')}
-            className={`min-h-[44px] px-3.5 rounded-xl border-2 text-sm font-black whitespace-nowrap cursor-pointer transition-colors ${
+            className={`min-h-[48px] px-3.5 rounded-xl border-2 text-sm font-black whitespace-nowrap cursor-pointer transition-colors ${
               phase === 'project'
                 ? 'bg-indigo-600 border-indigo-700 text-white'
                 : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -1162,7 +1162,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                     maxLength={50}
                     placeholder="Ví dụ: Bắt sao thần tốc"
                     onChange={(e) => updateMeta({ name: e.target.value })}
-                    className="min-h-[44px] w-full rounded-xl border-2 border-indigo-300 bg-white px-3 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="min-h-[48px] w-full rounded-xl border-2 border-indigo-300 bg-white px-3 text-base font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </label>
               )}
@@ -1210,14 +1210,14 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                               <button
                                 type="button"
                                 onClick={() => applyProjectTemplate(tpl)}
-                                className="min-h-[44px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer"
+                                className="min-h-[48px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer"
                               >
                                 Đổi sang mẫu này
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setPendingTemplateId(null)}
-                                className="min-h-[44px] px-3 rounded-xl bg-white border-2 border-slate-300 text-slate-700 text-xs font-black cursor-pointer"
+                                className="min-h-[48px] px-3 rounded-xl bg-white border-2 border-slate-300 text-slate-700 text-xs font-black cursor-pointer"
                               >
                                 Hủy
                               </button>
@@ -1271,7 +1271,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                               aria-label={`Giảm ${def.label}`}
                               disabled={current <= min + 1e-9}
                               onClick={() => updateRuleValue(key, Math.max(min, round(current - step)))}
-                              className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-50 border-2 border-slate-300 text-slate-800 text-lg font-black cursor-pointer active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+                              className="min-w-[48px] min-h-[48px] rounded-xl bg-slate-50 border-2 border-slate-300 text-slate-800 text-lg font-black cursor-pointer active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
                             >
                               −
                             </button>
@@ -1291,7 +1291,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                               aria-label={`Tăng ${def.label}`}
                               disabled={current >= max - 1e-9}
                               onClick={() => updateRuleValue(key, Math.min(max, round(current + step)))}
-                              className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-50 border-2 border-slate-300 text-slate-800 text-lg font-black cursor-pointer active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+                              className="min-w-[48px] min-h-[48px] rounded-xl bg-slate-50 border-2 border-slate-300 text-slate-800 text-lg font-black cursor-pointer active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
                             >
                               +
                             </button>
@@ -1313,7 +1313,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
             <button
               type="button"
               onClick={handleRun}
-              className="min-h-[48px] px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm sm:text-base font-black inline-flex items-center gap-1.5 border-b-4 border-emerald-700 active:translate-y-0.5 cursor-pointer"
+              className="min-h-[52px] px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm sm:text-base font-black inline-flex items-center gap-1.5 border-b-4 border-emerald-700 active:translate-y-0.5 cursor-pointer"
               aria-label="Chạy chương trình"
             >
               <Flag className="w-5 h-5" />
@@ -1349,8 +1349,8 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
               }`}
               title="Bật để kéo nhân vật trên sân khấu"
             >
-              <Hand className="w-4 h-4" />
-              <span>{dragMode ? 'Đang kéo được' : 'Kéo nhân vật'}</span>
+              {dragMode ? <Check className="w-4 h-4" /> : <Hand className="w-4 h-4" />}
+              <span>{dragMode ? 'Đang kéo được ✓' : 'Kéo nhân vật'}</span>
             </button>
             <span
               role="status"
@@ -1366,7 +1366,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
               type="button"
               onClick={handleSubmit}
               disabled={submitting}
-              className="min-h-[48px] px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm sm:text-base font-black inline-flex items-center gap-1.5 border-b-4 border-orange-700 active:translate-y-0.5 disabled:opacity-60 cursor-pointer"
+              className="min-h-[52px] px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-sm sm:text-base font-black inline-flex items-center gap-1.5 border-b-4 border-orange-700 active:translate-y-0.5 disabled:opacity-60 cursor-pointer"
               aria-label="Nộp bài"
             >
               <Send className="w-5 h-5" />
@@ -1401,7 +1401,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                   type="button"
                   onClick={() => setShowSpriteLibrary((v) => !v)}
                   disabled={program.sprites.length >= projectMaxSprites}
-                  className="min-h-[44px] px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 text-indigo-800 text-xs sm:text-sm font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                  className="min-h-[48px] px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border-2 border-indigo-200 text-indigo-800 text-xs sm:text-sm font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Thêm nhân vật</span>
@@ -1419,7 +1419,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                     type="button"
                     onClick={() => setShowSpriteLibrary(false)}
                     aria-label="Đóng thư viện nhân vật"
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-white border border-indigo-200 text-slate-600 cursor-pointer"
+                    className="min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl bg-white border border-indigo-200 text-slate-600 cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -1464,7 +1464,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                         disabled={minSpritesReached}
                         aria-label={`Xóa nhân vật ${sprite.name || sprite.id}`}
                         title={minSpritesReached ? `Cần ít nhất ${projectMinSprites} nhân vật` : 'Xóa nhân vật khỏi dự án'}
-                        className="min-w-[44px] min-h-[48px] ml-1 inline-flex items-center justify-center rounded-xl border-2 border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                        className="min-w-[48px] min-h-[48px] ml-1 inline-flex items-center justify-center rounded-xl border-2 border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1493,7 +1493,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                       type="button"
                       onClick={() => toggleProjectBackdrop(key)}
                       aria-pressed={chosen}
-                      className={`min-h-[44px] px-3 rounded-xl border-2 text-xs sm:text-sm font-black cursor-pointer active:scale-95 ${
+                      className={`min-h-[48px] px-3 rounded-xl border-2 text-xs sm:text-sm font-black cursor-pointer active:scale-95 ${
                         chosen
                           ? 'bg-violet-600 border-violet-700 text-white'
                           : 'bg-white border-violet-200 text-violet-800 hover:bg-violet-100'
@@ -1510,7 +1510,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                 <select
                   value={program.backdrop || (program.backdrops || [])[0] || config.stage.backdrop || 'forest'}
                   onChange={(e) => setProjectBackdrop(e.target.value)}
-                  className="min-h-[44px] rounded-xl border-2 border-violet-300 bg-white px-2 text-base font-bold text-slate-900 focus:border-violet-500 focus:outline-none"
+                  className="min-h-[48px] rounded-xl border-2 border-violet-300 bg-white px-2 text-base font-bold text-slate-900 focus:border-violet-500 focus:outline-none"
                 >
                   {(program.backdrops && program.backdrops.length > 0
                     ? program.backdrops
@@ -1524,7 +1524,7 @@ export const StageStoryEngine: React.FC<StageStoryEngineProps> = ({
                 <button
                   type="button"
                   onClick={saveProjectNow}
-                  className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-violet-100 border-2 border-violet-300 text-violet-800 text-xs sm:text-sm font-black inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[48px] px-3 rounded-xl bg-white hover:bg-violet-100 border-2 border-violet-300 text-violet-800 text-xs sm:text-sm font-black inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>Lưu dự án</span>

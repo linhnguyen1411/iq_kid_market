@@ -1,7 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
-  Gamepad2, Search, Filter, Play,
-  Sparkles, X, ArrowUpDown, RotateCcw, Trophy
+  Search, Sparkles, X, RotateCcw, SlidersHorizontal, Check, Trophy, Gamepad2,
 } from 'lucide-react';
 import { Game, GameCategory } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -10,6 +10,12 @@ import { GameDetailModal } from '../components/GameDetailModal';
 import { PurchaseModal } from '../components/PurchaseModal';
 import { playSynthSound } from '../components/game-engines/soundUtils';
 import { SeoHead } from '../components/common/SeoHead';
+import {
+  ALL_SUBJECT_META,
+  GRADE_FILTER_OPTIONS,
+  SUBJECT_ORDER,
+  getSubjectMeta,
+} from '../lib/subjectMeta';
 
 const normalizeSearch = (value: string) =>
   value
@@ -20,15 +26,8 @@ const normalizeSearch = (value: string) =>
     .toLowerCase()
     .trim();
 
-// Debounce hook
-function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedValue(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debouncedValue;
-}
+const RETURN_KEY = 'iqkids_library_return';
+const RETURN_TTL_MS = 10 * 60 * 1000;
 
 interface MarketplacePageProps {
   games: Game[];
@@ -48,48 +47,155 @@ const FALLBACK_CATEGORIES: GameCategory[] = [
   { code: 'english', label: 'Tiếng Anh Tiểu Học', icon: '🇬🇧', sort_order: 5, is_active: true },
 ];
 
+const ChipScroller: React.FC<{ ariaLabel: string; children: React.ReactNode }> = ({
+  ariaLabel,
+  children,
+}) => {
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  const updateEdges = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    const left = el.scrollLeft > 4;
+    const right = maxScroll - el.scrollLeft > 4;
+    setEdges((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }, []);
+
+  useEffect(() => {
+    updateEdges();
+    const el = scrollerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(el);
+    Array.from(el.children).forEach((child: Element) => observer.observe(child));
+    window.addEventListener('resize', updateEdges);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', updateEdges);
+    };
+  }, [updateEdges]);
+
+  return (
+    <div className="relative flex-1 min-w-0">
+      <div
+        ref={scrollerRef}
+        role="group"
+        aria-label={ariaLabel}
+        onScroll={updateEdges}
+        className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+      >
+        {children}
+      </div>
+      {edges.left && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 left-0 w-5 bg-gradient-to-r from-white via-white/80 to-transparent"
+        />
+      )}
+      {edges.right && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-white via-white/80 to-transparent"
+        />
+      )}
+    </div>
+  );
+};
+
 export const MarketplacePage: React.FC<MarketplacePageProps> = ({
   games,
   loading = false,
   gameCategories,
-  selectedCategory,
   setSelectedCategory,
   onPlayGame,
   onNavigateToWallet = () => {},
 }) => {
   const { user, purchases, storeEnabled } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const debouncedSearch = useDebounce(searchTerm, 250);
+  const qParam = searchParams.get('q') || '';
+  const monParam = searchParams.get('mon');
+  const lopParam = searchParams.get('lop');
 
-  const [selectedGrade, setSelectedGrade] = useState('all');
-  const [selectedType, setSelectedType] = useState('all');
-  const [sortBy, setSortBy] = useState(storeEnabled ? 'popular' : 'default');
+  const studentDefaultGrade = useMemo(() => {
+    if (user?.role !== 'student') return null;
+    const raw = Number((user as { grade?: number | string | null }).grade);
+    return Number.isFinite(raw) && raw >= 1 && raw <= 5 ? String(Math.round(raw)) : null;
+  }, [user]);
 
+  const defaultGradeValue = studentDefaultGrade ?? 'all';
+  const selectedGrade =
+    lopParam && (lopParam === 'all' || ['1', '2', '3', '4', '5'].includes(lopParam))
+      ? lopParam
+      : defaultGradeValue;
+  const selectedSubject = monParam && monParam !== 'all' ? monParam : 'all';
+  const currentSubjectMeta = getSubjectMeta(selectedSubject);
+
+  const [searchInput, setSearchInput] = useState(qParam);
   useEffect(() => {
-    if (storeEnabled && !['popular', 'rating', 'price_asc', 'price_desc', 'newest'].includes(sortBy)) {
-      setSortBy('popular');
-    } else if (!storeEnabled && !['default', 'name', 'grade'].includes(sortBy)) {
-      setSortBy('default');
-    }
-  }, [storeEnabled, sortBy]);
+    setSearchInput(qParam);
+  }, [qParam]);
 
-  // Modals state
+  const [selectedType, setSelectedType] = useState('all');
+  const defaultSort = storeEnabled ? 'popular' : 'default';
+  const [sortBy, setSortBy] = useState(defaultSort);
+  useEffect(() => {
+    setSortBy(defaultSort);
+    setSelectedType('all');
+  }, [defaultSort]);
+
+  const [showExtraFilters, setShowExtraFilters] = useState(false);
+
   const [detailGame, setDetailGame] = useState<Game | null>(null);
   const [purchaseGame, setPurchaseGame] = useState<Game | null>(null);
-  const [showMobileFilter, setShowMobileFilter] = useState(false);
 
-  const categoryFilterOptions = useMemo(() => {
-    const list = (gameCategories?.length ? gameCategories : FALLBACK_CATEGORIES)
-      .filter((c) => c.is_active)
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  const updateParams = useCallback(
+    (patch: Record<string, string | null>) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        Object.entries(patch).forEach(([key, value]) => {
+          if (value === null || value === '') next.delete(key);
+          else next.set(key, value);
+        });
+        return next;
+      }, { replace: true });
+    },
+    [setSearchParams],
+  );
+
+  const handleGradeChange = (value: string) => {
+    playSynthSound('click');
+    updateParams({ lop: value });
+  };
+
+  const handleSubjectChange = (value: string) => {
+    playSynthSound('click');
+    updateParams({ mon: value === 'all' ? null : value });
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchInput(value);
+    updateParams({ q: value.length ? value : null });
+  };
+
+  useEffect(() => {
+    setSelectedCategory(selectedSubject);
+  }, [selectedSubject, setSelectedCategory]);
+
+  const subjectFilterOptions = useMemo(() => {
+    const raw = (gameCategories?.length ? gameCategories : FALLBACK_CATEGORIES).filter(
+      (c) => c.is_active !== false,
+    );
+    const codes: string[] = [...SUBJECT_ORDER];
+    raw.forEach((c) => {
+      if (c.code && !codes.includes(c.code)) codes.push(c.code);
+    });
     return [
-      { code: 'all', label: 'Tất Cả Thể Loại', icon: '🎯' },
-      ...list.map((c) => ({
-        code: c.code,
-        label: c.label,
-        icon: c.icon || '🎮',
-      })),
+      { code: 'all', meta: ALL_SUBJECT_META },
+      ...codes.map((code) => ({ code, meta: getSubjectMeta(code) })),
     ];
   }, [gameCategories]);
 
@@ -98,30 +204,27 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
     [games],
   );
 
-  // Filter & Search & Sort logic
+  const normalizedQuery = normalizeSearch(searchInput);
+
   const filteredAndSortedGames = useMemo(() => {
     const list = games.filter((game) => {
-      // 1. Tìm kiếm không dấu trên toàn bộ tên trò chơi, mô tả
-      if (debouncedSearch.trim()) {
-        const term = normalizeSearch(debouncedSearch);
+      if (searchInput.trim()) {
+        const term = normalizedQuery;
         const haystack = normalizeSearch(
           `${game.title || ''} ${game.description || ''} ${game.detailed_description || ''}`,
         );
         if (!haystack.includes(term)) return false;
       }
 
-      // 2. Category
-      if (selectedCategory !== 'all' && game.category !== selectedCategory) {
+      if (selectedSubject !== 'all' && game.category !== selectedSubject) {
         return false;
       }
 
-      // 3. Grade
       if (selectedGrade !== 'all') {
         const gNum = parseInt(selectedGrade, 10);
         if (gNum < game.grade_from || gNum > game.grade_to) return false;
       }
 
-      // 4. Loại phí (chỉ áp dụng khi bật thanh toán)
       if (storeEnabled) {
         if (selectedType === 'free' && game.price > 0) return false;
         if (selectedType === 'paid' && game.price === 0) return false;
@@ -143,35 +246,272 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
       if (sortBy === 'price_desc') return b.price - a.price;
       return (b.plays_count || 0) - (a.plays_count || 0);
     });
-  }, [games, debouncedSearch, selectedCategory, selectedGrade, selectedType, sortBy, storeEnabled]);
+  }, [games, searchInput, normalizedQuery, selectedSubject, selectedGrade, selectedType, sortBy, storeEnabled]);
 
-  const handleResetFilters = () => {
-    setSearchTerm('');
-    setSelectedCategory('all');
-    setSelectedGrade('all');
-    setSelectedType('all');
-    setSortBy(storeEnabled ? 'popular' : 'default');
+  const activeSecondaryCount =
+    (storeEnabled && selectedType !== 'all' ? 1 : 0) + (sortBy !== defaultSort ? 1 : 0);
+  const hasActiveMainFilters =
+    selectedSubject !== 'all' ||
+    searchInput.trim() !== '' ||
+    selectedGrade !== defaultGradeValue;
+
+  const isInitialLoading = loading && games.length === 0;
+
+  const gradeButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const subjectButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const ensureChipVisible = (el: HTMLButtonElement | null | undefined) => {
+    if (!el) return;
+    const container = el.parentElement;
+    if (!container) return;
+    const cRect = container.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    if (eRect.left < cRect.left || eRect.right > cRect.right) {
+      const delta = eRect.left - cRect.left;
+      container.scrollTo({
+        left: container.scrollLeft + delta - (cRect.width - eRect.width) / 2,
+        behavior: 'smooth',
+      });
+    }
   };
 
+  useEffect(() => {
+    ensureChipVisible(gradeButtonRefs.current[selectedGrade]);
+  }, [selectedGrade]);
+
+  useEffect(() => {
+    ensureChipVisible(subjectButtonRefs.current[selectedSubject]);
+  }, [selectedSubject]);
+
+  const rememberLibraryPosition = () => {
+    try {
+      const search = window.location.search || '';
+      sessionStorage.setItem(
+        RETURN_KEY,
+        JSON.stringify({ search, scrollY: window.scrollY, ts: Date.now() }),
+      );
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn sessionStorage
+    }
+  };
+
+  const pendingScrollRef = useRef<number | null>(null);
+  const expectedSearchRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let target: number | null = null;
+    const navState = location.state as { restoreScroll?: number } | null;
+    if (navState && typeof navState.restoreScroll === 'number') {
+      target = navState.restoreScroll;
+    }
+    try {
+      const raw = sessionStorage.getItem(RETURN_KEY);
+      if (raw) {
+        sessionStorage.removeItem(RETURN_KEY);
+        const parsed = JSON.parse(raw) as { search?: string; scrollY?: number; ts?: number };
+        if (parsed && typeof parsed.ts === 'number' && Date.now() - parsed.ts < RETURN_TTL_MS) {
+          if (target === null && typeof parsed.scrollY === 'number') target = parsed.scrollY;
+          const savedSearch =
+            typeof parsed.search === 'string' && parsed.search !== '?' ? parsed.search : '';
+          if (!window.location.search && savedSearch) {
+            setSearchParams(new URLSearchParams(savedSearch.replace(/^\?/, '')), { replace: true });
+          }
+          expectedSearchRef.current = savedSearch || window.location.search || '';
+        }
+      }
+    } catch {
+      // Bỏ qua lỗi đọc sessionStorage
+    }
+    if (target !== null) {
+      pendingScrollRef.current = target;
+      if (expectedSearchRef.current === null) {
+        expectedSearchRef.current = window.location.search || '';
+      }
+    }
+    // Chỉ chạy một lần khi vào thư viện
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const searchString = searchParams.toString();
+
+  useEffect(() => {
+    if (pendingScrollRef.current === null) return;
+    if (loading && games.length === 0) return;
+    const expected = expectedSearchRef.current;
+    if (expected && expected !== `?${searchString}`) return;
+    const target = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+    const raf = window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        window.scrollTo({ top: target, behavior: 'auto' });
+      }, 80);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [loading, games.length, searchString]);
+
+  const handlePlayGame = (game: Game, levelNum?: number) => {
+    rememberLibraryPosition();
+    onPlayGame(game, levelNum);
+  };
+
+  const clearSecondaryFilters = () => {
+    playSynthSound('click');
+    setSelectedType('all');
+    setSortBy(defaultSort);
+  };
+
+  const handleResetFilters = () => {
+    playSynthSound('click');
+    setSearchInput('');
+    setSelectedType('all');
+    setSortBy(defaultSort);
+    setSearchParams(new URLSearchParams(), { replace: true });
+  };
+
+  const handleShowAllGames = () => {
+    playSynthSound('click');
+    setSearchInput('');
+    setSelectedType('all');
+    updateParams({ q: null, mon: null, lop: 'all' });
+  };
+
+  const sortOptions = storeEnabled
+    ? [
+        { value: 'popular', label: 'Phổ biến nhất' },
+        { value: 'rating', label: 'Đánh giá cao' },
+        { value: 'price_asc', label: 'Giá: Thấp đến Cao' },
+        { value: 'price_desc', label: 'Giá: Cao đến Thấp' },
+        { value: 'newest', label: 'Mới nhất' },
+      ]
+    : [
+        { value: 'default', label: 'Mặc định' },
+        { value: 'name', label: 'Tên A → Z' },
+        { value: 'grade', label: 'Khối lớp thấp → cao' },
+      ];
+
+  const extraFilterPanel = (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-black text-slate-900">Bộ lọc thêm</h3>
+        <button
+          type="button"
+          onClick={() => setShowExtraFilters(false)}
+          aria-label="Đóng bộ lọc thêm"
+          className="min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border-2 border-slate-200 cursor-pointer"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div>
+        <h4 className="text-[11px] font-black text-slate-500 uppercase tracking-wider mb-2">
+          Sắp xếp theo
+        </h4>
+        <div className="grid grid-cols-1 gap-1.5">
+          {sortOptions.map((opt) => {
+            const active = sortBy === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setSortBy(opt.value);
+                  playSynthSound('click');
+                }}
+                className={`w-full min-h-[48px] px-3.5 rounded-xl border-2 text-xs font-black flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                  active
+                    ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-600'
+                    : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                <span>{opt.label}</span>
+                {active && <Check className="w-4 h-4 shrink-0" strokeWidth={3} />}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {storeEnabled && (
+        <div>
+          <h4 className="text-[11px] font-black text-slate-500 uppercase tracking-wider mb-2">
+            Loại bản quyền
+          </h4>
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { code: 'all', label: 'Tất cả' },
+              { code: 'free', label: 'Miễn phí' },
+              { code: 'paid', label: 'Có phí' },
+            ].map((item) => {
+              const active = selectedType === item.code;
+              return (
+                <button
+                  key={item.code}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSelectedType(item.code);
+                    playSynthSound('click');
+                  }}
+                  className={`min-h-[48px] px-2 rounded-xl border-2 text-xs font-black inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-emerald-700 text-white border-emerald-800'
+                      : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  {active && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={3} />}
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-2 pt-1 border-t border-slate-100">
+        <button
+          type="button"
+          onClick={clearSecondaryFilters}
+          disabled={activeSecondaryCount === 0}
+          className="w-full min-h-[48px] px-4 rounded-xl border-2 border-slate-300 bg-white text-slate-800 hover:bg-slate-100 text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <RotateCcw className="w-4 h-4" />
+          <span>Xóa tất cả lọc phụ</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowExtraFilters(false)}
+          className="w-full min-h-[52px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black cursor-pointer transition-colors"
+        >
+          Xong
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="flex flex-col gap-6 text-left">
+    <div className="flex flex-col gap-4 sm:gap-5 text-left">
       <SeoHead
-        title="Kho Game Trí Tuệ Miễn Phí"
-        description={`Khám phá ${games.length} trò chơi giáo dục giúp phát triển tư duy logic, toán học, tiếng Việt và lập trình cho trẻ. Học miễn phí, không cần nạp tiền.`}
+        title="Thư Viện Game Trí Tuệ Lớp 1–5"
+        description={`Khám phá ${games.length} trò chơi giáo dục giúp phát triển tư duy logic, toán học, tiếng Việt, tiếng Anh và lập trình cho học sinh Lớp 1–5.`}
         ogType="website"
       />
-      {/* 1. Real Stats Banner */}
-      <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 rounded-3xl p-6 md:p-8 text-white shadow-xl relative overflow-hidden border border-purple-500/20">
-        <div className="z-10 relative max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md text-[10px] font-bold px-3 py-1 rounded-full mb-2 uppercase tracking-wider text-yellow-300 border border-white/20">
+
+      {/* Banner giới thiệu thư viện */}
+      <div className="bg-gradient-to-r from-indigo-900 via-purple-900 to-pink-900 rounded-2xl sm:rounded-3xl p-4 md:p-7 text-white shadow-xl relative overflow-hidden border border-purple-500/20">
+        <div className="z-10 relative max-w-3xl">
+          <span className="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-md text-[10px] font-bold px-3 py-1 rounded-full mb-1.5 uppercase tracking-wider text-yellow-300 border border-white/20">
             <Sparkles className="w-3.5 h-3.5" />
             Thư viện trò chơi IQ Kids
           </span>
-          <h2 className="text-2xl md:text-3xl font-black mb-2 tracking-tight">
-            Kho Game Trí Tuệ Cho Bé 🚀
+          <h2 className="text-lg md:text-3xl font-black mb-1.5 tracking-tight">
+            Kho Game Trí Tuệ Cho Bé Lớp 1–5 🚀
           </h2>
-          <p className="text-xs md:text-sm text-purple-100 leading-relaxed">
-            {games.length > 0 ? (
+          <p className="text-[11px] md:text-sm text-purple-100 leading-relaxed">
+            {isInitialLoading ? (
+              <span className="inline-block h-4 w-64 max-w-full rounded bg-white/20 animate-pulse align-middle" />
+            ) : games.length > 0 ? (
               <>
                 Hiện có <strong className="text-white">{games.length} trò chơi</strong>
                 {totalLevels > 0 && (
@@ -179,7 +519,8 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                     {' '}với tổng cộng <strong className="text-white">{totalLevels} màn chơi</strong>
                   </>
                 )}{' '}
-                thuộc các chủ đề Toán học, Tư duy IQ, Tiếng Việt và Lập trình.
+                thuộc 5 môn: Toán, Tiếng Việt, Tiếng Anh, Tư Duy IQ và Lập trình Scratch. Môn Scratch
+                tính là 1 trò chơi gồm các lộ trình bài học riêng khi vào mục Học Scratch.
               </>
             ) : (
               'Thư viện trò chơi đang được cập nhật.'
@@ -188,308 +529,288 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
               ? 'Mỗi trò chơi có các màn học thử miễn phí, mở khóa thêm bằng Sao IQ.'
               : 'Tất cả trò chơi và màn chơi đang miễn phí trong giai đoạn học thử.'}
           </p>
-          <div className="flex flex-wrap gap-2 mt-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1.5 text-[11px] font-bold">
-              <Gamepad2 className="w-3.5 h-3.5 text-emerald-300" />
-              {games.length} trò chơi
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1.5 text-[11px] font-bold">
-              <Trophy className="w-3.5 h-3.5 text-amber-300" />
-              {totalLevels} màn chơi
-            </span>
+          <div className="hidden sm:flex flex-wrap gap-2 mt-4">
+            {isInitialLoading ? (
+              <span className="inline-block h-7 w-28 rounded-full bg-white/20 animate-pulse" />
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1.5 text-[11px] font-bold">
+                  <Gamepad2 className="w-3.5 h-3.5 text-emerald-300" />
+                  {games.length} trò chơi
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/20 px-3 py-1.5 text-[11px] font-bold">
+                  <Trophy className="w-3.5 h-3.5 text-amber-300" />
+                  {totalLevels} màn chơi
+                </span>
+              </>
+            )}
           </div>
         </div>
         <div className="absolute -right-12 -bottom-12 w-56 h-56 bg-pink-500/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -left-12 -top-12 w-56 h-56 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
       </div>
 
-      {/* 2. Search & Toolbar Header */}
-      <div className="flex flex-col gap-3 bg-white rounded-2xl p-4 shadow-xs border border-slate-200/80">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h3 className="text-base sm:text-lg font-black text-slate-800 flex items-center gap-2">
-              <Gamepad2 className="w-5 h-5 text-pink-600" />
-              <span>DANH MỤC TRÒ CHƠI GIÁO DỤC</span>
-            </h3>
-            <p className="text-slate-400 text-[11px] sm:text-xs">
-              Tìm kiếm theo từ khóa hoặc tùy chọn khối lớp phù hợp với bé
-            </p>
-          </div>
+      {showExtraFilters && (
+        <button
+          type="button"
+          aria-label="Đóng bộ lọc thêm"
+          onClick={() => setShowExtraFilters(false)}
+          className="hidden lg:block fixed inset-0 z-20 cursor-default"
+        />
+      )}
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            {/* Real-time Debounced Search Input */}
-            <div className="relative flex-1 sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Tìm tên trò chơi, chủ đề..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white outline-hidden rounded-xl py-2 pl-9 pr-8 text-xs font-semibold text-slate-800 transition-all"
-              />
-              {searchTerm && (
-                <button
-                  onClick={() => setSearchTerm('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* Mobile Filter Toggle Button */}
-            <button
-              type="button"
-              onClick={() => setShowMobileFilter((v) => !v)}
-              className={`lg:hidden flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
-                showMobileFilter || selectedGrade !== 'all' || (storeEnabled && selectedType !== 'all')
-                  ? 'bg-indigo-50 border-indigo-300 text-indigo-700'
-                  : 'bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
-              <Filter className="w-3.5 h-3.5" />
-              <span>Bộ lọc</span>
-              {(selectedGrade !== 'all' || (storeEnabled && selectedType !== 'all')) && (
-                <span className="w-2 h-2 rounded-full bg-indigo-600" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Category Horizontal Quick-Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-1 pb-1 -mx-1 px-1">
-          {categoryFilterOptions.map((cat) => (
-            <button
-              key={cat.code}
-              onClick={() => {
-                setSelectedCategory(cat.code);
-                playSynthSound('click');
-              }}
-              className={`shrink-0 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                selectedCategory === cat.code
-                  ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs scale-102'
-                  : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700'
-              }`}
-            >
-              <span>{cat.icon}</span>
-              <span>{cat.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 3. Main Layout: Filters Sidebar (Left) + Games Grid (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Filters Sidebar (3 Cols on Desktop, Collapsible on Mobile) */}
-        <div className={`lg:col-span-3 bg-white rounded-2xl p-4.5 border border-slate-200/80 shadow-xs flex-col gap-5 ${
-          showMobileFilter ? 'flex' : 'hidden lg:flex'
-        }`}>
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <div className="flex items-center gap-1.5 text-slate-800 text-xs font-black uppercase tracking-wide">
-              <Filter className="w-4 h-4 text-indigo-600" />
-              <span>BỘ LỌC ĐA CHIỀU</span>
-            </div>
-            {(selectedCategory !== 'all' || selectedGrade !== 'all' || (storeEnabled && selectedType !== 'all') || searchTerm) && (
+      {/* Thanh lọc: tìm kiếm + Bộ lọc thêm + hai hàng lớp/môn, dính khi cuộn */}
+      <div className="sticky top-14 md:top-[128px] z-30 [@media(max-height:500px)]:static -mx-3 sm:mx-0 bg-white/95 backdrop-blur-md border-y-2 sm:border-2 border-slate-200 sm:rounded-2xl shadow-sm px-3 py-2 flex flex-col gap-1.5">
+        {/* Hàng trên: ô tìm kiếm + nút Bộ lọc thêm */}
+        <div className="relative flex items-center gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              inputMode="search"
+              aria-label="Tìm kiếm trò chơi (gõ không dấu vẫn ra)"
+              placeholder="Tìm trò chơi..."
+              value={searchInput}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="w-full min-h-[48px] bg-slate-50 border-2 border-slate-200 focus:border-indigo-500 focus:bg-white outline-hidden rounded-xl py-2 pl-10 pr-12 text-base sm:text-sm font-semibold text-slate-800 transition-all"
+            />
+            {searchInput && (
               <button
-                onClick={handleResetFilters}
-                className="text-[10px] text-slate-400 hover:text-indigo-600 font-bold flex items-center gap-1 cursor-pointer"
+                type="button"
+                aria-label="Xóa từ khóa tìm kiếm"
+                onClick={() => handleSearchChange('')}
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-200 cursor-pointer"
               >
-                <RotateCcw className="w-3 h-3" />
-                <span>Đặt lại</span>
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          {/* Filter 1: Khối Lớp */}
-          <div>
-            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 font-mono">
-              KHỐI LỚP HỌC
-            </h4>
-            <div className="grid grid-cols-3 gap-1.5">
-              {['all', '1', '2', '3', '4', '5'].map((gradeVal) => (
-                <button
-                  key={gradeVal}
-                  onClick={() => {
-                    setSelectedGrade(gradeVal);
-                    playSynthSound('click');
-                  }}
-                  className={`py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                    selectedGrade === gradeVal
-                      ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-2xs font-extrabold'
-                      : 'bg-slate-50 border-slate-200/60 text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {gradeVal === 'all' ? 'Tất cả' : `Lớp ${gradeVal}`}
-                </button>
-              ))}
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowExtraFilters((v) => !v)}
+            aria-expanded={showExtraFilters}
+            aria-controls="extra-filters-panel"
+            className={`min-h-[48px] px-2.5 sm:px-4 rounded-xl border-2 text-[11px] sm:text-sm font-black inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
+              showExtraFilters || activeSecondaryCount > 0
+                ? 'bg-indigo-50 border-indigo-400 text-indigo-800'
+                : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-100'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4 shrink-0" />
+            <span className="whitespace-nowrap">Bộ lọc thêm</span>
+            {activeSecondaryCount > 0 && (
+              <span className="min-w-[20px] h-[20px] px-1 rounded-full bg-amber-500 text-white text-[11px] font-black inline-flex items-center justify-center">
+                {activeSecondaryCount}
+              </span>
+            )}
+          </button>
 
-          {/* Filter 2: Thể Loại */}
-          <div>
-            <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 font-mono">
-              THỂ LOẠI BÀI HỌC
-            </h4>
-            <div className="flex flex-col gap-1">
-              {categoryFilterOptions.map((cat) => (
-                <button
-                  key={cat.code}
-                  onClick={() => {
-                    setSelectedCategory(cat.code);
-                    playSynthSound('click');
-                  }}
-                  className={`text-left px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                    selectedCategory === cat.code
-                      ? 'bg-gradient-to-r from-pink-500 to-rose-500 text-white shadow-2xs'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <span>{cat.icon}</span>
-                  <span>{cat.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Filter 3: Loại Phí (chỉ khi bật thanh toán) */}
-          {storeEnabled && (
-            <div>
-              <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 font-mono">
-                LOẠI BẢN QUYỀN
-              </h4>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { code: 'all', label: 'Tất cả' },
-                  { code: 'free', label: 'Miễn phí' },
-                  { code: 'paid', label: 'Có phí' },
-                ].map((typeItem) => (
-                  <button
-                    key={typeItem.code}
-                    onClick={() => {
-                      setSelectedType(typeItem.code);
-                      playSynthSound('click');
-                    }}
-                    className={`py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                      selectedType === typeItem.code
-                        ? 'bg-emerald-50 border-emerald-500 text-emerald-700 shadow-2xs font-extrabold'
-                        : 'bg-slate-50 border-slate-200/60 text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {typeItem.label}
-                  </button>
-                ))}
-              </div>
+          {showExtraFilters && (
+            <div
+              id="extra-filters-panel"
+              className="hidden lg:block absolute right-0 top-full mt-2 w-[360px] max-h-[70vh] overflow-y-auto bg-white rounded-2xl border-2 border-slate-200 shadow-2xl p-4 z-40"
+            >
+              {extraFilterPanel}
             </div>
           )}
         </div>
 
-        {/* Games Grid & Sort (9 Cols) */}
-        <div className="lg:col-span-9">
-          {/* Sắp xếp & Số lượng Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 bg-white rounded-xl p-3 border border-slate-200/80">
-            <p className="text-xs font-bold text-slate-600">
-              Tìm thấy <strong className="text-indigo-600 font-extrabold">{filteredAndSortedGames.length}</strong> trò chơi phù hợp
-            </p>
-
-            <div className="flex items-center gap-2 text-xs">
-              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
-              <span className="text-slate-400 font-medium">Sắp xếp theo:</span>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-700 outline-hidden cursor-pointer"
-              >
-                {storeEnabled ? (
-                  <>
-                    <option value="popular">Phổ biến nhất</option>
-                    <option value="rating">Đánh giá cao</option>
-                    <option value="price_asc">Giá: Thấp đến Cao</option>
-                    <option value="price_desc">Giá: Cao đến Thấp</option>
-                    <option value="newest">Mới nhất</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="default">Mặc định</option>
-                    <option value="name">Tên A → Z</option>
-                    <option value="grade">Khối lớp thấp → cao</option>
-                  </>
-                )}
-              </select>
-            </div>
-          </div>
-
-          {/* Games Card Grid or Skeleton */}
-          {loading && games.length === 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {[1, 2, 3, 4, 5, 6].map((idx) => (
-                <div
-                  key={idx}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs animate-pulse space-y-4"
-                >
-                  <div className="w-14 h-14 bg-slate-200 rounded-2xl mx-auto" />
-                  <div className="space-y-2">
-                    <div className="h-4 bg-slate-200 rounded-md w-3/4 mx-auto" />
-                    <div className="h-3 bg-slate-100 rounded-md w-full" />
-                    <div className="h-3 bg-slate-100 rounded-md w-2/3 mx-auto" />
-                  </div>
-                  <div className="flex justify-between items-center pt-2">
-                    <div className="h-4 bg-slate-100 rounded-md w-16" />
-                    <div className="h-8 bg-indigo-100 rounded-xl w-24" />
-                  </div>
-                </div>
-              ))}
-            </div>
+        {/* Tóm tắt lựa chọn hiện tại */}
+        <p
+          data-testid="library-summary"
+          aria-live="polite"
+          className="text-xs sm:text-sm font-bold text-slate-700 min-w-0 leading-snug px-0.5"
+        >
+          {isInitialLoading ? (
+            <span className="inline-block h-4 w-48 max-w-full rounded bg-slate-200 animate-pulse align-middle" />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {filteredAndSortedGames.map((game) => {
-                const isBought = user?.role === 'admin' || purchases.includes(game.id);
-
-                return (
-                  <GameCard
-                    key={game.id}
-                    game={game}
-                    isPurchased={isBought}
-                    onSelectDetail={(g) => setDetailGame(g)}
-                    onPlayDirect={(g) => onPlayGame(g, 1)}
-                    onBuyDirect={(g) => { if (storeEnabled) setPurchaseGame(g); }}
-                  />
-                );
-              })}
-            </div>
+            <>
+              <span className="text-slate-900 font-black">
+                {selectedGrade === 'all' ? 'Tất cả lớp' : `Lớp ${selectedGrade}`}
+              </span>
+              <span className="text-slate-400"> · </span>
+              <span className="text-slate-900 font-black">
+                <span aria-hidden>{currentSubjectMeta.icon}</span>{' '}
+                {selectedSubject === 'all' ? 'Tất cả môn' : currentSubjectMeta.label}
+              </span>
+              <span className="text-slate-400"> · </span>
+              <span className="text-indigo-700 font-black">
+                {filteredAndSortedGames.length} trò chơi
+              </span>
+              {searchInput.trim() && (
+                <>
+                  <span className="text-slate-400"> · </span>
+                  <span className="text-slate-700">“{searchInput.trim()}”</span>
+                </>
+              )}
+            </>
           )}
+        </p>
 
-          {/* Empty State */}
-          {!loading && filteredAndSortedGames.length === 0 && (
-            <div className="bg-white rounded-2xl p-12 text-center border border-slate-200/80 shadow-xs">
-              <div className="text-5xl mb-3">🔍</div>
-              <h3 className="text-base font-bold text-slate-700 mb-1">Không tìm thấy trò chơi nào phù hợp</h3>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto mb-4">
-                {selectedCategory !== 'all'
-                  ? `Chưa có trò chơi nào thuộc danh mục này hoặc bị lọc bởi khối lớp.`
-                  : 'Hãy thử thay đổi từ khóa tìm kiếm hoặc bấm đặt lại toàn bộ bộ lọc.'}
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                {selectedCategory !== 'all' && (
-                  <button
-                    onClick={() => setSelectedCategory('all')}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer shadow-xs"
-                  >
-                    Xem tất cả thể loại
-                  </button>
-                )}
+        {/* Hàng lọc lớp */}
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="hidden md:inline-block w-8 shrink-0 text-[10px] font-black uppercase tracking-wider text-slate-400">
+            Lớp
+          </span>
+          <ChipScroller ariaLabel="Lọc theo lớp">
+            {GRADE_FILTER_OPTIONS.map((gradeVal) => {
+              const active = selectedGrade === gradeVal;
+              return (
                 <button
-                  onClick={handleResetFilters}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                  key={gradeVal}
+                  type="button"
+                  ref={(el) => {
+                    gradeButtonRefs.current[gradeVal] = el;
+                  }}
+                  aria-pressed={active}
+                  onClick={() => handleGradeChange(gradeVal)}
+                  className={`shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[48px] px-3.5 sm:px-4 rounded-full border-2 text-xs sm:text-sm font-black whitespace-nowrap transition-all cursor-pointer ${
+                    active
+                      ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white border-indigo-600 shadow-sm'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-slate-900'
+                  }`}
                 >
-                  Đặt lại tất cả bộ lọc
+                  {active && <Check className="w-4 h-4 shrink-0" strokeWidth={3} />}
+                  <span>{gradeVal === 'all' ? 'Tất cả' : `Lớp ${gradeVal}`}</span>
                 </button>
-              </div>
-            </div>
+              );
+            })}
+          </ChipScroller>
+        </div>
+
+        {/* Hàng lọc môn + nút Đặt lại */}
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="hidden md:inline-block w-8 shrink-0 text-[10px] font-black uppercase tracking-wider text-slate-400">
+            Môn
+          </span>
+          <ChipScroller ariaLabel="Lọc theo môn học">
+            {subjectFilterOptions.map((opt) => {
+              const active = selectedSubject === opt.code;
+              const meta = opt.meta;
+              return (
+                <button
+                  key={opt.code}
+                  type="button"
+                  ref={(el) => {
+                    subjectButtonRefs.current[opt.code] = el;
+                  }}
+                  aria-pressed={active}
+                  onClick={() => handleSubjectChange(opt.code)}
+                  className={`shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[48px] px-3.5 sm:px-4 rounded-full border-2 text-xs sm:text-sm font-black whitespace-nowrap transition-all cursor-pointer ${
+                    active ? `${meta.activeChip} shadow-sm` : meta.idleChip
+                  }`}
+                >
+                  {active && <Check className="w-4 h-4 shrink-0" strokeWidth={3} />}
+                  <span aria-hidden>{meta.icon}</span>
+                  <span>{meta.label}</span>
+                </button>
+              );
+            })}
+          </ChipScroller>
+          {hasActiveMainFilters && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              aria-label="Đặt lại bộ lọc"
+              className="shrink-0 inline-flex items-center gap-1 min-h-[48px] px-2.5 sm:px-3 rounded-full bg-rose-50 border-2 border-rose-200 text-rose-700 hover:bg-rose-100 text-[11px] sm:text-xs font-black cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span>Đặt lại</span>
+            </button>
           )}
         </div>
       </div>
 
-      {/* 4. Game Detail Modal */}
+      {/* Danh sách trò chơi */}
+      <div className="min-w-0">
+        {isInitialLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((idx) => (
+              <div
+                key={idx}
+                className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs animate-pulse space-y-4"
+              >
+                <div className="w-14 h-14 bg-slate-200 rounded-2xl mx-auto" />
+                <div className="space-y-2">
+                  <div className="h-4 bg-slate-200 rounded-md w-3/4 mx-auto" />
+                  <div className="h-3 bg-slate-100 rounded-md w-full" />
+                  <div className="h-3 bg-slate-100 rounded-md w-2/3 mx-auto" />
+                </div>
+                <div className="h-12 bg-emerald-100 rounded-xl w-full" />
+              </div>
+            ))}
+          </div>
+        ) : filteredAndSortedGames.length === 0 ? (
+          <div className="bg-white rounded-3xl p-8 sm:p-12 text-center border-2 border-dashed border-slate-300 shadow-xs flex flex-col items-center gap-3">
+            <div className="text-5xl" aria-hidden>🔍</div>
+            <h3 className="text-base sm:text-lg font-black text-slate-800">
+              Không tìm thấy trò chơi phù hợp
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 font-medium max-w-md leading-relaxed">
+              Chưa có trò chơi nào khớp với{' '}
+              <strong className="text-slate-900">
+                {selectedGrade === 'all' ? 'tất cả lớp' : `Lớp ${selectedGrade}`}
+                {selectedSubject !== 'all' ? ` · ${currentSubjectMeta.label}` : ''}
+              </strong>
+              {searchInput.trim() ? ` · từ khóa “${searchInput.trim()}”` : ''}. Bé hãy thử chọn lớp
+              hoặc môn khác nhé!
+            </p>
+            <button
+              type="button"
+              onClick={handleShowAllGames}
+              className="mt-1 min-h-[52px] px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black shadow-md inline-flex items-center gap-2 cursor-pointer transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Xóa bộ lọc, xem tất cả trò chơi</span>
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {filteredAndSortedGames.map((game) => {
+              const isBought = user?.role === 'admin' || purchases.includes(game.id);
+              return (
+                <GameCard
+                  key={game.id}
+                  game={game}
+                  isPurchased={isBought}
+                  onSelectDetail={(g) => setDetailGame(g)}
+                  onPlayDirect={(g) => handlePlayGame(g, 1)}
+                  onBuyDirect={(g) => {
+                    if (storeEnabled) setPurchaseGame(g);
+                  }}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom sheet Bộ lọc thêm trên mobile */}
+      {showExtraFilters && (
+        <div
+          className="lg:hidden fixed inset-0 z-[60] flex items-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Bộ lọc thêm"
+        >
+          <button
+            type="button"
+            aria-label="Đóng bộ lọc thêm"
+            onClick={() => setShowExtraFilters(false)}
+            className="absolute inset-0 bg-slate-900/50 cursor-default"
+          />
+          <div
+            id="extra-filters-sheet"
+            className="relative w-full max-h-[82vh] overflow-y-auto bg-white rounded-t-3xl border-t-2 border-slate-200 shadow-2xl p-4 pb-6 animate-in slide-in-from-bottom duration-200"
+          >
+            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300" />
+            {extraFilterPanel}
+          </div>
+        </div>
+      )}
+
+      {/* Modal chi tiết trò chơi */}
       {detailGame && (
         <GameDetailModal
           game={detailGame}
@@ -501,7 +822,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
           onClose={() => setDetailGame(null)}
           onPlayGame={(g, lvl) => {
             setDetailGame(null);
-            onPlayGame(g, lvl);
+            handlePlayGame(g, lvl);
           }}
           onInitiatePurchase={(g) => {
             if (!storeEnabled) return;
@@ -512,14 +833,14 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
         />
       )}
 
-      {/* 5. One-Click Purchase Checkout Modal */}
+      {/* Modal mua bằng Sao IQ */}
       {storeEnabled && purchaseGame && user?.role !== 'admin' && (
         <PurchaseModal
           game={purchaseGame}
           onClose={() => setPurchaseGame(null)}
           onSuccess={(g) => {
             setPurchaseGame(null);
-            onPlayGame(g, 1);
+            handlePlayGame(g, 1);
           }}
           onNavigateToWallet={() => {
             setPurchaseGame(null);

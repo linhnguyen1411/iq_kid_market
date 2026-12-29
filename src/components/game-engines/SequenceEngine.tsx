@@ -148,7 +148,7 @@ export default function SequenceEngine({ question, onComplete }: GameEngineProps
         <button
           id="trigger_hints"
           onClick={() => setShowExplanation(!showExplanation)}
-          className="min-h-[44px] flex items-center gap-1.5 px-4 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-xl text-xs transition-all border border-purple-200 cursor-pointer"
+          className="min-h-[48px] flex items-center gap-1.5 px-4 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-xl text-xs transition-all border border-purple-200 cursor-pointer"
         >
           <HelpCircle className="w-4 h-4" /> {showExplanation ? "Ẩn gợi ý" : "Xem gợi ý học tập"}
         </button>

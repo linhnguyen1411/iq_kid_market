@@ -30,7 +30,7 @@ export const PlayFullscreenButton: React.FC<{ className?: string; variant?: 'ico
         onClick={() => {
           void toggleFullscreen();
         }}
-        className={`flex min-h-[44px] w-full items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer ${className}`}
+        className={`flex min-h-[48px] w-full items-center gap-2 px-2.5 py-2 rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer ${className}`}
       >
         {isFullscreen ? (
           <Minimize2 className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -50,7 +50,7 @@ export const PlayFullscreenButton: React.FC<{ className?: string; variant?: 'ico
       }}
       aria-label={label}
       title={label}
-      className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border p-2 transition-all cursor-pointer active:scale-95 ${
+      className={`inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border p-2 transition-all cursor-pointer active:scale-95 ${
         isFullscreen
           ? 'bg-indigo-600 text-white border-indigo-500 hover:bg-indigo-700'
           : 'bg-slate-700/80 text-white border-slate-600 hover:bg-slate-600 lg:bg-slate-100 lg:text-slate-700 lg:border-slate-200 lg:hover:bg-slate-200'

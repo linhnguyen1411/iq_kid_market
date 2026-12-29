@@ -7,6 +7,7 @@ import { Game } from '../types';
 import { api } from '../services/api';
 import { playSynthSound } from './game-engines/soundUtils';
 import { LEVEL_XP_REWARD, levelXpReward, canAccessLevel, isLevelFree, summarizeLevelAccess } from '../lib/gameAccess';
+import { formatGradeRange } from '../lib/subjectMeta';
 import { useAuth } from '../context/AuthContext';
 
 interface GameDetailModalProps {
@@ -84,7 +85,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Đóng"
-          className="absolute top-3 right-3 min-h-[44px] min-w-[44px] p-2 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors z-10 flex items-center justify-center"
+          className="absolute top-3 right-3 min-h-[48px] min-w-[48px] p-2 rounded-full text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors z-10 flex items-center justify-center"
         >
           <X className="w-5 h-5" />
         </button>
@@ -100,7 +101,7 @@ export const GameDetailModal: React.FC<GameDetailModalProps> = ({
                 {categoryName(game.category)}
               </span>
               <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                Khối Lớp {game.grade_from}-{game.grade_to}
+                Khối {formatGradeRange(game.grade_from, game.grade_to)}
               </span>
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
                 {storeEnabled && paidCount > 0 ? `${freeCount} màn free` : 'Miễn phí toàn bộ'}

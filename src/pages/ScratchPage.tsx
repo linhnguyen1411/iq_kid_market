@@ -115,14 +115,14 @@ export const ScratchPage: React.FC = () => {
     >
       <div className="flex items-center gap-2 min-w-0">
         <span className="text-base shrink-0">📱🔄</span>
-        <span className="truncate">
+        <span className="break-words leading-snug">
           Mẹo: xoay ngang điện thoại để ghép khối lệnh dễ hơn nhé!
         </span>
       </div>
       <button
         type="button"
         onClick={handleDismissHint}
-        className="min-w-[44px] min-h-[44px] -my-1 px-2.5 flex items-center justify-center bg-white/20 hover:bg-white/30 active:bg-white/40 rounded-xl text-[11px] font-black tracking-wide shrink-0 transition-colors cursor-pointer"
+        className="min-w-[48px] min-h-[48px] -my-1 px-2.5 flex items-center justify-center bg-white/20 hover:bg-white/30 active:bg-white/40 rounded-xl text-xs font-black tracking-wide shrink-0 transition-colors cursor-pointer"
         aria-label="Ẩn thông báo xoay ngang"
       >
         Ẩn
@@ -361,7 +361,7 @@ export const ScratchPage: React.FC = () => {
             <button
               type="button"
               onClick={exitLessonToList}
-              className="flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0"
+              className="flex items-center gap-2 min-h-[48px] px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Về Danh Sách Bài</span>
@@ -376,7 +376,7 @@ export const ScratchPage: React.FC = () => {
 
             <div className="flex items-center gap-2 shrink-0">
               {user ? (
-                <div className="flex items-center gap-2 min-h-[44px] text-xs font-black text-black bg-amber-400 px-3 py-1.5 rounded-xl border border-amber-500 shadow-xs">
+                <div className="flex items-center gap-2 min-h-[48px] text-xs font-black text-black bg-amber-400 px-3 py-1.5 rounded-xl border border-amber-500 shadow-xs">
                   <Sparkles className="w-3.5 h-3.5 text-black" />
                   <span>+{selectedLesson.xp_reward || 30} XP</span>
                 </div>
@@ -424,14 +424,14 @@ export const ScratchPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openAuthModal('register')}
-                          className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer transition-colors"
+                          className="flex-1 min-h-[48px] px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer transition-colors"
                         >
                           Tạo tài khoản phụ huynh
                         </button>
                         <button
                           type="button"
                           onClick={() => openAuthModal('login')}
-                          className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-white border border-indigo-300 hover:bg-indigo-100 text-indigo-700 text-xs font-black cursor-pointer transition-colors"
+                          className="flex-1 min-h-[48px] px-4 py-2.5 rounded-xl bg-white border border-indigo-300 hover:bg-indigo-100 text-indigo-700 text-xs font-black cursor-pointer transition-colors"
                         >
                           Đã có tài khoản? Đăng nhập
                         </button>
@@ -466,7 +466,7 @@ export const ScratchPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleGoNextLesson}
-                        className="flex-1 min-h-[48px] px-4 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs sm:text-sm font-black shadow-md flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                        className="flex-1 min-h-[52px] px-4 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs sm:text-sm font-black shadow-md flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                       >
                         <span>Bài tiếp theo: Bài {nextLesson.lesson_num}</span>
                         <ArrowRight className="w-4 h-4" />
@@ -605,14 +605,14 @@ export const ScratchPage: React.FC = () => {
             <button
               type="button"
               onClick={() => openAuthModal('register')}
-              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer transition-colors"
+              className="flex-1 sm:flex-initial min-h-[48px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer transition-colors"
             >
               Tạo tài khoản phụ huynh
             </button>
             <button
               type="button"
               onClick={() => openAuthModal('login')}
-              className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl bg-white border border-indigo-300 hover:bg-indigo-100 text-indigo-700 text-xs font-black cursor-pointer transition-colors"
+              className="flex-1 sm:flex-initial min-h-[48px] px-4 py-2 rounded-xl bg-white border border-indigo-300 hover:bg-indigo-100 text-indigo-700 text-xs font-black cursor-pointer transition-colors"
             >
               Đăng nhập
             </button>
@@ -633,7 +633,7 @@ export const ScratchPage: React.FC = () => {
               setLoadError(null);
               fetchCourses();
             }}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer"
+            className="min-h-[48px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer"
           >
             Thử lại
           </button>
@@ -653,7 +653,7 @@ export const ScratchPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsCreatorModalOpen(true)}
-            className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+            className="min-h-[48px] px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
             title="Mở giao diện trực quan thiết kế màn chơi mê cung mới"
           >
             <Plus className="w-3.5 h-3.5 text-black stroke-[3]" />
@@ -728,7 +728,7 @@ export const ScratchPage: React.FC = () => {
                         onClick={() => handleSelectLesson(course, lesson)}
                         disabled={isLocked}
                         aria-disabled={isLocked}
-                        className={`p-4 rounded-2xl border transition-all text-left flex flex-col justify-between min-h-[44px] ${
+                        className={`p-4 rounded-2xl border transition-all text-left flex flex-col justify-between min-h-[48px] ${
                           isLocked
                             ? 'bg-slate-100/70 border-slate-300/60 opacity-70 cursor-not-allowed'
                             : 'bg-white border-slate-200 hover:border-indigo-400 hover:shadow-md cursor-pointer hover:-translate-y-0.5 active:scale-[0.99]'
@@ -795,9 +795,9 @@ export const ScratchPage: React.FC = () => {
                               </span>
                             </span>
                           ) : (
-                            <span className="text-indigo-700 font-black text-[11px] flex items-center gap-1 shrink-0">
+                            <span className="text-indigo-700 font-black text-xs flex items-center gap-1 shrink-0">
                               <span>Vào học</span>
-                              <Play className="w-3 h-3 fill-indigo-700" />
+                              <Play className="w-3.5 h-3.5 fill-indigo-700" />
                             </span>
                           )}
                         </div>

@@ -55,10 +55,6 @@ export default function ObservationEngine({ question, onComplete }: GameEnginePr
 
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center">
-      <div className="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 sm:p-5 mb-4 sm:mb-6 text-center text-slate-700 font-bold text-xs sm:text-sm w-full break-words">
-        👀 {question.prompt}
-      </div>
-
       {feedback && (
         <div
           role="status"
@@ -79,7 +75,7 @@ export default function ObservationEngine({ question, onComplete }: GameEnginePr
               <button
                 key={`${rIdx}-${cIdx}`}
                 onClick={() => handleTap(cell, rIdx, cIdx)}
-                className="w-full aspect-square min-w-0 min-h-[44px] bg-gradient-to-br from-slate-50 to-slate-100 hover:from-slate-100 hover:to-slate-200 rounded-xl text-xl sm:text-2xl flex items-center justify-center border-2 border-slate-200 shadow-sm transition-all duration-100 active:scale-90 cursor-pointer"
+                className="w-full aspect-square min-w-0 min-h-[48px] bg-gradient-to-br from-slate-50 to-slate-100 hover:from-slate-100 hover:to-slate-200 rounded-xl text-xl sm:text-2xl flex items-center justify-center border-2 border-slate-200 shadow-sm transition-all duration-100 active:scale-90 cursor-pointer"
               >
                 {cell}
               </button>

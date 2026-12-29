@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { Fragment, useState, useEffect } from "react";
 import { playSynthSound } from "./soundUtils";
 import type { GameEngineProps } from "./types";
 
@@ -100,12 +100,19 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
     setSelectedTokens(selectedTokens.filter(t => t.id !== tokenId));
   };
 
+  const rawSentence = String(question.data?.sentence || "");
+  const answerLetters = String(question.data?.answer || "").trim().split(/\s+/)[0] || "";
+  const blankLength = Math.max(1, Math.min(answerLetters.length || 1, 6));
+  const selectedLetters = langBlankValue
+    ? String(langBlankValue).trim().split(/\s+/)[0] || ""
+    : "";
+  const blankDisplay = selectedLetters || "_".repeat(blankLength);
+
+  const sentenceParts = rawSentence.split(/(_+)/);
+  let blankReplaced = false;
+
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center">
-      <div className="bg-kids-blue/5 border-2 border-kids-blue/20 rounded-2xl p-4 sm:p-6 mb-4 sm:mb-6 text-slate-800 font-bold text-center text-sm md:text-base w-full break-words">
-        🔤 {question.prompt}
-      </div>
-
       {feedback && (
         <div
           role="status"
@@ -134,7 +141,7 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
                   type="button"
                   key={token.id}
                   onClick={() => handleRemoveToken(token.id)}
-                  className="bg-kids-purple text-white px-3 py-1.5 min-h-[44px] max-w-full inline-flex items-center justify-center rounded-lg text-xs font-bold shadow-md hover:bg-rose-500 transition-colors cursor-pointer break-words whitespace-normal"
+                  className="bg-kids-purple text-white px-3 py-1.5 min-h-[48px] max-w-full inline-flex items-center justify-center rounded-lg text-xs font-bold shadow-md hover:bg-rose-500 transition-colors cursor-pointer break-words whitespace-normal"
                   title="Chạm để bỏ từ này"
                 >
                   {token.text} ✕
@@ -166,8 +173,21 @@ export default function LanguageEngine({ question, onComplete }: GameEngineProps
         </div>
       ) : (
         <div className="w-full flex flex-col items-center">
-          <div className="text-center font-display text-sm md:text-base font-bold text-slate-700 bg-white shadow rounded-2xl p-3 sm:p-4 border-2 border-slate-100 mb-4 sm:mb-6 w-full break-words">
-            {String(question.data?.sentence || "").replace("_", " " + (langBlankValue || "_________") + " ")}
+          <div className="text-center font-display text-sm md:text-base font-bold text-slate-700 bg-white shadow rounded-2xl p-3 sm:p-4 border-2 border-slate-100 mb-4 sm:mb-6 w-full break-words leading-loose">
+            {sentenceParts.map((part, idx) => {
+              if (!blankReplaced && /^_+$/.test(part)) {
+                blankReplaced = true;
+                return (
+                  <span
+                    key={idx}
+                    className="inline-flex items-center justify-center align-middle mx-0.5 px-1.5 min-w-[1.6em] h-[1.6em] rounded-lg border-b-4 border-indigo-500 bg-indigo-50 text-indigo-800 font-black leading-none"
+                  >
+                    {blankDisplay}
+                  </span>
+                );
+              }
+              return <Fragment key={idx}>{part}</Fragment>;
+            })}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 w-full">

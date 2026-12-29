@@ -67,13 +67,6 @@ export default function LogicGridEngine({ question, onComplete }: GameEngineProp
 
   return (
     <div className="flex flex-col items-center gap-4 sm:gap-6 w-full max-w-lg mx-auto text-left">
-      {/* Title & Instructions */}
-      <div className="text-center w-full">
-        <p className="text-xs font-bold text-slate-500 mb-1 break-words">
-          {question.prompt || 'Quan sát quy luật ma trận và chọn hình thích hợp điền vào dấu ?'}
-        </p>
-      </div>
-
       {/* Logic Matrix Grid Board */}
       <div className="bg-gradient-to-br from-indigo-50 via-purple-50 to-pink-50 border-2 border-indigo-200/80 rounded-3xl p-3 sm:p-6 shadow-md flex items-center justify-center w-full max-w-[300px] sm:max-w-[360px] mx-auto">
         <div
@@ -139,7 +132,7 @@ export default function LogicGridEngine({ question, onComplete }: GameEngineProp
                 setShowHint(true);
                 playSynthSound('click');
               }}
-              className="min-h-[44px] text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1.5 mx-auto bg-indigo-50 px-4 py-2 rounded-full border border-indigo-200/60 cursor-pointer transition-colors"
+              className="min-h-[48px] text-xs text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1.5 mx-auto bg-indigo-50 px-4 py-2 rounded-full border border-indigo-200/60 cursor-pointer transition-colors"
             >
               <Lightbulb className="w-3.5 h-3.5 text-amber-500 shrink-0" />
               <span>Gợi ý quy luật 💡</span>

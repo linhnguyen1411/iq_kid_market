@@ -1630,18 +1630,18 @@ export default function ScratchStudioEngine({
     <div className="flex flex-col text-left w-full font-sans max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:bg-slate-950 max-lg:h-[100dvh] max-lg:w-screen max-lg:overflow-hidden max-lg:gap-1.5 max-lg:pt-[max(0.375rem,env(safe-area-inset-top))] max-lg:pb-[max(0.375rem,env(safe-area-inset-bottom))] max-lg:pl-[max(0.375rem,env(safe-area-inset-left))] max-lg:pr-[max(0.375rem,env(safe-area-inset-right))] lg:relative lg:h-auto lg:gap-3.5">
       
       {/* 1A. THANH HEADER MINI DÀNH CHO MOBILE & IPAD (Cố định, không cuộn) */}
-      <div className="max-lg:flex lg:hidden items-center gap-1 bg-slate-900/95 border border-slate-800 px-1.5 py-1 rounded-xl text-white shrink-0 shadow-md">
+      <div className="max-lg:flex flex-wrap lg:hidden items-center gap-1 bg-slate-900/95 border border-slate-800 px-1.5 py-1 rounded-xl text-white shrink-0 shadow-md">
         {onBack && (
           <button
             onClick={onBack}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
+            className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors cursor-pointer shrink-0"
             aria-label="Quay lại"
             title="Quay lại"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
         )}
-        <div className="flex items-center gap-1.5 min-w-0 flex-1 px-1">
+        <div className="flex items-center gap-1.5 min-w-[140px] flex-1 px-1">
           <span className="font-black text-xs text-slate-100 truncate">
             {lesson ? lesson.title : projectTitle}
           </span>
@@ -1659,7 +1659,7 @@ export default function ScratchStudioEngine({
           <button
             onClick={handleRun}
             disabled={isRunning}
-            className={`flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] px-2.5 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer ${
+            className={`flex items-center justify-center gap-1 min-w-[48px] min-h-[52px] px-3 rounded-xl text-xs font-black shadow-sm transition-all cursor-pointer ${
               isRunning
                 ? 'bg-emerald-400 opacity-85 animate-pulse text-black ring-2 ring-emerald-300'
                 : 'bg-emerald-400 hover:bg-emerald-300 active:scale-95 text-black'
@@ -1668,24 +1668,25 @@ export default function ScratchStudioEngine({
             title="Chạy kịch bản"
           >
             <Play className="w-4 h-4 fill-black text-black shrink-0" />
-            <span className="hidden min-[360px]:inline">{isRunning ? 'Chạy' : 'Chạy'}</span>
+            <span>{isRunning ? 'Chạy...' : 'Chạy'}</span>
           </button>
 
           {/* Nút Dừng */}
           <button
             onClick={handleStop}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-all cursor-pointer active:scale-95 shadow-sm"
+            className="min-w-[48px] min-h-[48px] flex items-center justify-center gap-1 px-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-all cursor-pointer active:scale-95 shadow-sm"
             aria-label="Dừng"
             title="Dừng"
           >
-            <Square className="w-4 h-4 fill-white" />
+            <Square className="w-4 h-4 fill-white shrink-0" />
+            <span className="text-xs font-black">Dừng</span>
           </button>
 
           {/* Nút Nộp Bài cho Lesson */}
           {lesson && onLessonComplete && (
             <button
               onClick={handleExtractAndSubmit}
-              className="flex items-center justify-center gap-1 min-h-[44px] px-2.5 rounded-xl bg-teal-300 hover:bg-teal-200 text-black font-black text-[11px] transition-all cursor-pointer shadow-sm"
+              className="flex items-center justify-center gap-1 min-h-[48px] px-2.5 rounded-xl bg-teal-300 hover:bg-teal-200 text-black font-black text-[11px] transition-all cursor-pointer shadow-sm"
             >
               <CheckCircle2 className="w-4 h-4 text-black shrink-0" />
               <span>Nộp</span>
@@ -1696,7 +1697,7 @@ export default function ScratchStudioEngine({
           <div className="relative">
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
+              className="min-w-[48px] min-h-[48px] flex items-center justify-center rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors cursor-pointer"
               aria-label="Thêm thao tác"
               title="Thêm thao tác"
             >
@@ -1715,7 +1716,7 @@ export default function ScratchStudioEngine({
                       setIsMobileMenuOpen(false);
                     }}
                     disabled={saveStatus === 'saving'}
-                    className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer disabled:opacity-50"
+                    className="flex items-center gap-2 px-2.5 py-2 min-h-[48px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer disabled:opacity-50"
                   >
                     <Save className="w-4 h-4 text-indigo-400 shrink-0" />
                     <span>Lưu dự án ngay</span>
@@ -1727,7 +1728,7 @@ export default function ScratchStudioEngine({
                       handleResetStage();
                       setIsMobileMenuOpen(false);
                     }}
-                    className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
+                    className="flex items-center gap-2 px-2.5 py-2 min-h-[48px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4 text-slate-400 shrink-0" />
                     <span>Đặt lại vị trí nhân vật</span>
@@ -1738,7 +1739,7 @@ export default function ScratchStudioEngine({
                     handleExportSb3();
                     setIsMobileMenuOpen(false);
                   }}
-                  className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
+                  className="flex items-center gap-2 px-2.5 py-2 min-h-[48px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
                 >
                   <Download className="w-4 h-4 text-indigo-400 shrink-0" />
                   <span>Xuất file .sb3</span>
@@ -1748,12 +1749,12 @@ export default function ScratchStudioEngine({
                     handleExportJson();
                     setIsMobileMenuOpen(false);
                   }}
-                  className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
+                  className="flex items-center gap-2 px-2.5 py-2 min-h-[48px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
                 >
                   <FileCode2 className="w-4 h-4 text-cyan-400 shrink-0" />
                   <span>Lưu file JSON</span>
                 </button>
-                <label className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer">
+                <label className="flex items-center gap-2 px-2.5 py-2 min-h-[48px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer">
                   <Upload className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>Mở file .sb3 / .json</span>
                   <input
@@ -1772,7 +1773,7 @@ export default function ScratchStudioEngine({
                       handleDuplicate();
                       setIsMobileMenuOpen(false);
                     }}
-                    className="flex items-center gap-2 px-2.5 py-2 min-h-[44px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
+                    className="flex items-center gap-2 px-2.5 py-2 min-h-[48px] rounded-lg text-slate-200 hover:bg-slate-800 text-left font-bold cursor-pointer"
                   >
                     <Copy className="w-4 h-4 text-purple-400 shrink-0" />
                     <span>Nhân bản dự án</span>
@@ -1790,7 +1791,7 @@ export default function ScratchStudioEngine({
           {onBack && (
             <button
               onClick={onBack}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all cursor-pointer border border-slate-200 shadow-xs"
+              className="min-w-[48px] min-h-[48px] flex items-center justify-center p-2.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-slate-700 transition-all cursor-pointer border border-slate-200 shadow-xs"
               title="Quay lại danh sách"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -1864,7 +1865,7 @@ export default function ScratchStudioEngine({
             <button
               onClick={() => handleSaveProject(false)}
               disabled={saveStatus === 'saving'}
-              className="flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-xs transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 min-h-[48px] px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-extrabold text-xs transition-all cursor-pointer shadow-xs"
               title="Lưu dự án ngay lập tức"
             >
               <Save className="w-3.5 h-3.5" />
@@ -1875,7 +1876,7 @@ export default function ScratchStudioEngine({
           {!lesson && projectId && (
             <button
               onClick={handleDuplicate}
-              className="flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+              className="flex items-center gap-1.5 min-h-[48px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
               title="Tạo bản sao từ dự án này"
             >
               <Copy className="w-3.5 h-3.5 text-slate-500" />
@@ -1885,7 +1886,7 @@ export default function ScratchStudioEngine({
 
           <button
             onClick={handleExportSb3}
-            className="flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 min-h-[48px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
             title="Tải về file dự án .sb3 chuẩn Scratch 3.0"
           >
             <Download className="w-3.5 h-3.5 text-slate-500" />
@@ -1894,7 +1895,7 @@ export default function ScratchStudioEngine({
 
           <button
             onClick={handleExportJson}
-            className="flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 min-h-[48px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
             title="Lưu cấu trúc dạng tệp .json"
           >
             <FileCode2 className="w-3.5 h-3.5 text-slate-500" />
@@ -1902,7 +1903,7 @@ export default function ScratchStudioEngine({
           </button>
 
           <label
-            className="flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 min-h-[48px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-all cursor-pointer shadow-2xs"
             title="Tải lên tệp .sb3 hoặc .json từ máy tính"
           >
             <Upload className="w-3.5 h-3.5 text-slate-500" />
@@ -1918,7 +1919,7 @@ export default function ScratchStudioEngine({
           <button
             onClick={handleRun}
             disabled={isRunning}
-            className={`flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-black font-black text-xs shadow-md transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 min-h-[48px] px-4 py-2 rounded-xl text-black font-black text-xs shadow-md transition-all cursor-pointer ${
               isRunning
                 ? 'bg-emerald-400 opacity-85 animate-pulse ring-2 ring-emerald-300'
                 : 'bg-gradient-to-r from-emerald-400 to-green-400 hover:from-emerald-300 hover:to-green-300 active:scale-95'
@@ -1931,7 +1932,7 @@ export default function ScratchStudioEngine({
 
           <button
             onClick={handleStop}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 border border-rose-200 transition-all cursor-pointer shadow-2xs active:scale-95"
+            className="min-w-[48px] min-h-[48px] flex items-center justify-center p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 border border-rose-200 transition-all cursor-pointer shadow-2xs active:scale-95"
             title="Dừng toàn bộ chuyển động ngay lập tức"
           >
             <Square className="w-4 h-4 fill-rose-600" />
@@ -1940,7 +1941,7 @@ export default function ScratchStudioEngine({
           {lesson && onLessonComplete && (
             <button
               onClick={handleExtractAndSubmit}
-              className="flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-300 to-emerald-300 hover:from-teal-200 hover:to-emerald-200 text-black font-black text-xs transition-all shadow-sm cursor-pointer"
+              className="flex items-center gap-2 min-h-[48px] px-4 py-2 rounded-xl bg-gradient-to-r from-teal-300 to-emerald-300 hover:from-teal-200 hover:to-emerald-200 text-black font-black text-xs transition-all shadow-sm cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4 text-black" />
               <span>Nộp Bài (+{lesson.xp_reward || 100} XP)</span>
@@ -1950,7 +1951,7 @@ export default function ScratchStudioEngine({
           {!lesson && (
             <button
               onClick={handleResetStage}
-              className="flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
+              className="flex items-center gap-1.5 min-h-[48px] px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs transition-colors cursor-pointer border border-slate-300 shadow-2xs"
               title="Đặt lại Chú Khỉ về tâm sân khấu"
             >
               <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
@@ -1969,7 +1970,7 @@ export default function ScratchStudioEngine({
           <span className="truncate text-black font-black">{statusMessage}</span>
           <button
             onClick={() => setStatusMessage(null)}
-            className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center text-black hover:text-slate-800 cursor-pointer font-black text-lg shrink-0"
+            className="min-w-[48px] min-h-[48px] -my-2 -mr-2 flex items-center justify-center text-black hover:text-slate-800 cursor-pointer font-black text-lg shrink-0"
             aria-label="Đóng thông báo"
           >
             ×
@@ -2079,7 +2080,7 @@ export default function ScratchStudioEngine({
                       workspaceRef.current.zoomCenter(1);
                     }
                   }}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-base font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded-lg"
+                  className="min-w-[48px] min-h-[48px] flex items-center justify-center text-base font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded-lg"
                   aria-label="Phóng to khối lệnh"
                   title="Phóng to khối lệnh (+)"
                 >
@@ -2092,7 +2093,7 @@ export default function ScratchStudioEngine({
                       workspaceRef.current.zoomCenter(-1);
                     }
                   }}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-base font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded-lg"
+                  className="min-w-[48px] min-h-[48px] flex items-center justify-center text-base font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded-lg"
                   aria-label="Thu nhỏ khối lệnh"
                   title="Thu nhỏ khối lệnh (-)"
                 >
@@ -2105,7 +2106,7 @@ export default function ScratchStudioEngine({
                       workspaceRef.current.zoomReset();
                     }
                   }}
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center px-1.5 text-[11px] font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded-lg"
+                  className="min-w-[48px] min-h-[48px] flex items-center justify-center px-1.5 text-[11px] font-black bg-amber-400 hover:bg-amber-300 text-black active:scale-90 transition-all cursor-pointer rounded-lg"
                   aria-label="Căn vừa màn hình 100%"
                   title="Căn vừa màn hình 100%"
                 >

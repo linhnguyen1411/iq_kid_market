@@ -52,7 +52,7 @@ export const BadgeShowcase: React.FC = () => {
           <button
             type="button"
             onClick={() => openAuthModal('register')}
-            className="min-h-[44px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
+            className="min-h-[48px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
             <span>Tạo tài khoản phụ huynh</span>
@@ -60,7 +60,7 @@ export const BadgeShowcase: React.FC = () => {
           <button
             type="button"
             onClick={() => openAuthModal('login')}
-            className="min-h-[44px] px-5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-2 cursor-pointer"
+            className="min-h-[48px] px-5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-2 cursor-pointer"
           >
             <LogIn className="w-4 h-4" />
             <span>Đăng nhập</span>
@@ -106,7 +106,7 @@ export const BadgeShowcase: React.FC = () => {
           <button
             type="button"
             onClick={fetchBadges}
-            className="min-h-[44px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+            className="min-h-[48px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
           >
             Thử lại
           </button>

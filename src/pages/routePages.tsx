@@ -20,17 +20,19 @@ import { useAppData } from '../layouts/AppShell';
 import { paths } from '../routes/paths';
 
 export function HomeRoute() {
-  const { games, leaderboard, setSelectedCategory, startPlay } = useAppData();
+  const { games, gamesLoading, scratchSummary, leaderboard, setSelectedCategory, startPlay } = useAppData();
   const navigate = useNavigate();
   return (
     <Suspense fallback={<RouteLoading />}>
       <LandingPage
         games={games}
+        gamesLoading={gamesLoading}
+        scratchSummary={scratchSummary}
         leaderboard={leaderboard}
         onExplore={() => navigate(paths.marketplace)}
         onSelectCategory={(cat) => {
           setSelectedCategory(cat);
-          navigate(paths.marketplace);
+          navigate(cat && cat !== 'all' ? `${paths.marketplace}?mon=${encodeURIComponent(cat)}` : paths.marketplace);
         }}
         onSelectGame={(game) => startPlay(game, 1)}
         onViewLeaderboard={() => navigate(paths.leaderboard)}

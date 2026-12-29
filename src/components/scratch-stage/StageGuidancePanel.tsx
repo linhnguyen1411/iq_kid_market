@@ -111,7 +111,7 @@ export const StageGuidancePanel: React.FC<StageGuidancePanelProps> = ({
               <button
                 type="button"
                 onClick={onRevealHint}
-                className="min-h-[44px] px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 border-2 border-amber-500 text-amber-950 text-sm font-black cursor-pointer active:scale-95 transition-all"
+                className="min-h-[48px] px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 border-2 border-amber-500 text-amber-950 text-sm font-black cursor-pointer active:scale-95 transition-all"
               >
                 💡 Xem gợi ý {revealedHints + 1}/{hints.length}
               </button>

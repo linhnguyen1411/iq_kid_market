@@ -62,6 +62,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [guestConfirmPassword, setGuestConfirmPassword] = useState('');
   const [guestName, setGuestName] = useState(user?.name || '');
   const [guestMsg, setGuestMsg] = useState<Notice | null>(null);
+  const [guestErrorField, setGuestErrorField] = useState<string | null>(null);
   const [guestLoading, setGuestLoading] = useState(false);
 
   // Change password
@@ -70,6 +71,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [pwMsg, setPwMsg] = useState<Notice | null>(null);
+  const [pwErrorField, setPwErrorField] = useState<string | null>(null);
 
   // Parent: children management
   const [kids, setKids] = useState<ChildProfile[]>(children || []);
@@ -169,7 +171,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
         <button
           type="button"
           onClick={() => openAuthModal('login')}
-          className="min-h-[44px] rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-5 py-2.5 text-sm font-bold text-white"
+          className="min-h-[52px] rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-3 text-sm font-bold text-white"
         >
           Đăng nhập ngay
         </button>
@@ -230,18 +232,27 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPwMsg(null);
+    setPwErrorField(null);
+    if (!oldPassword) {
+      playSynthSound('incorrect');
+      setPwMsg({ type: 'error', message: 'Vui lòng nhập mật khẩu hiện tại.' });
+      setPwErrorField('old-password');
+      return;
+    }
     if (newPassword.length < 6) {
       playSynthSound('incorrect');
       setPwMsg({ type: 'error', message: 'Mật khẩu mới cần có ít nhất 6 ký tự!' });
+      setPwErrorField('new-password');
       return;
     }
     if (newPassword !== confirmPassword) {
       playSynthSound('incorrect');
       setPwMsg({ type: 'error', message: 'Mật khẩu xác nhận không khớp!' });
+      setPwErrorField('confirm-password');
       return;
     }
     setLoading(true);
-    setPwMsg(null);
     try {
       const res = await api.auth.changePassword({
         userId: user.id,
@@ -265,25 +276,35 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
   const handleCompleteAccount = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!guestUsername.trim() || !guestPassword.trim()) {
-      setGuestMsg({ type: 'error', message: 'Vui lòng điền tên đăng nhập và mật khẩu!' });
+    setGuestMsg(null);
+    setGuestErrorField(null);
+    if (!guestUsername.trim()) {
+      setGuestMsg({ type: 'error', message: 'Vui lòng nhập tên đăng nhập.' });
+      setGuestErrorField('guest-username');
       return;
     }
     if (guestUsername.trim().length < 3) {
       setGuestMsg({ type: 'error', message: 'Tên đăng nhập phải có ít nhất 3 ký tự!' });
+      setGuestErrorField('guest-username');
+      return;
+    }
+    if (!guestPassword) {
+      setGuestMsg({ type: 'error', message: 'Vui lòng nhập mật khẩu.' });
+      setGuestErrorField('guest-password');
       return;
     }
     if (guestPassword.length < 6) {
       setGuestMsg({ type: 'error', message: 'Mật khẩu phải có ít nhất 6 ký tự!' });
+      setGuestErrorField('guest-password');
       return;
     }
     if (guestPassword !== guestConfirmPassword) {
       playSynthSound('incorrect');
       setGuestMsg({ type: 'error', message: 'Mật khẩu xác nhận không khớp!' });
+      setGuestErrorField('guest-confirm');
       return;
     }
     setGuestLoading(true);
-    setGuestMsg(null);
     try {
       await completeAccount({
         username: guestUsername.trim(),
@@ -501,7 +522,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           <button
             type="button"
             onClick={() => { void exitChild(); }}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors inline-flex items-center justify-center gap-1.5"
+            className="min-h-[48px] px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors inline-flex items-center justify-center gap-1.5"
           >
             <LogIn className="w-4 h-4" />
             <span>Quay lại tài khoản phụ huynh</span>
@@ -520,63 +541,81 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             Bạn đang chơi với tư cách khách. Hãy tạo tên đăng nhập và mật khẩu để giữ tiến độ khi đổi máy hoặc xóa lịch sử trình duyệt.
           </p>
 
-          <form onSubmit={handleCompleteAccount} className="mt-4 pt-4 border-t border-white/20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          <form onSubmit={handleCompleteAccount} noValidate className="mt-4 pt-4 border-t border-white/20 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
             <div>
-              <label className="block text-[11px] font-bold text-white/90 mb-1">Biệt danh của bé</label>
+              <label htmlFor="guest-name" className="block text-[11px] font-bold text-white/90 mb-1">Biệt danh của bé</label>
               <input
+                id="guest-name"
                 type="text"
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
                 placeholder="VD: Bé Sóc Nhỏ"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white text-slate-800 text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
-                required
+                className="w-full min-h-[48px] px-3 py-2 rounded-xl bg-white text-slate-800 text-base sm:text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-white/90 mb-1">Tên đăng nhập mới</label>
+              <label htmlFor="guest-username" className="block text-[11px] font-bold text-white/90 mb-1">Tên đăng nhập mới</label>
               <input
+                id="guest-username"
                 type="text"
                 value={guestUsername}
                 onChange={(e) => setGuestUsername(e.target.value)}
                 placeholder="VD: be_soc_nho"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white text-slate-800 text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
-                required
+                aria-invalid={guestErrorField === 'guest-username'}
+                className="w-full min-h-[48px] px-3 py-2 rounded-xl bg-white text-slate-800 text-base sm:text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
               />
+              {guestErrorField === 'guest-username' && (
+                <p role="alert" className="mt-1 px-2 py-1 rounded-lg bg-red-900/85 text-white text-[11px] font-bold leading-snug">
+                  {guestMsg?.message}
+                </p>
+              )}
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-white/90 mb-1">Mật khẩu mới (≥6 ký tự)</label>
+              <label htmlFor="guest-password" className="block text-[11px] font-bold text-white/90 mb-1">Mật khẩu mới (≥6 ký tự)</label>
               <input
+                id="guest-password"
                 type="password"
                 value={guestPassword}
                 onChange={(e) => setGuestPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white text-slate-800 text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
-                required
+                aria-invalid={guestErrorField === 'guest-password'}
+                className="w-full min-h-[48px] px-3 py-2 rounded-xl bg-white text-slate-800 text-base sm:text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
               />
+              {guestErrorField === 'guest-password' && (
+                <p role="alert" className="mt-1 px-2 py-1 rounded-lg bg-red-900/85 text-white text-[11px] font-bold leading-snug">
+                  {guestMsg?.message}
+                </p>
+              )}
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-white/90 mb-1">Xác nhận mật khẩu</label>
+              <label htmlFor="guest-confirm-password" className="block text-[11px] font-bold text-white/90 mb-1">Xác nhận mật khẩu</label>
               <div className="flex gap-2">
                 <input
+                  id="guest-confirm-password"
                   type="password"
                   value={guestConfirmPassword}
                   onChange={(e) => setGuestConfirmPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white text-slate-800 text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
-                  required
+                  aria-invalid={guestErrorField === 'guest-confirm'}
+                  className="w-full min-h-[48px] px-3 py-2 rounded-xl bg-white text-slate-800 text-base sm:text-sm font-bold border border-white/40 focus:outline-none focus:ring-2 focus:ring-amber-300"
                 />
                 <button
                   type="submit"
                   disabled={guestLoading}
-                  className="min-h-[44px] px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black transition-all shrink-0 cursor-pointer shadow-md disabled:opacity-50"
+                  className="min-h-[52px] px-4 py-2 bg-slate-900 text-white font-black text-xs rounded-xl hover:bg-black transition-all shrink-0 cursor-pointer shadow-md disabled:opacity-50"
                 >
                   {guestLoading ? 'Đang lưu...' : 'Lưu tài khoản'}
                 </button>
               </div>
+              {guestErrorField === 'guest-confirm' && (
+                <p role="alert" className="mt-1 px-2 py-1 rounded-lg bg-red-900/85 text-white text-[11px] font-bold leading-snug">
+                  {guestMsg?.message}
+                </p>
+              )}
             </div>
           </form>
 
-          {guestMsg && (
+          {guestMsg && !guestErrorField && (
             <div role="status" className={`mt-3 p-3 rounded-xl text-xs font-bold ${guestMsg.type === 'success' ? 'bg-emerald-500 text-white' : 'bg-red-900/80 text-white'}`}>
               {guestMsg.message}
             </div>
@@ -674,7 +713,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAddChild((v) => !v)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
+                className="min-h-[48px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5"
               >
                 <Plus className="w-4 h-4" />
                 <span>{showAddChild ? 'Đóng form thêm bé' : 'Thêm hồ sơ bé'}</span>
@@ -706,7 +745,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       value={newChildNickname}
                       onChange={(e) => setNewChildNickname(e.target.value)}
                       placeholder="VD: Bé Mèo, Sóc Nhỏ..."
-                      className="w-full min-h-[44px] bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                      className="w-full min-h-[48px] bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                     />
                   </div>
                   <div>
@@ -714,7 +753,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     <select
                       value={newChildGrade}
                       onChange={(e) => setNewChildGrade(parseInt(e.target.value, 10))}
-                      className="w-full min-h-[44px] bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                      className="w-full min-h-[48px] bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                     >
                       {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
                         <option key={g} value={g}>Lớp {g}</option>
@@ -733,18 +772,23 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         aria-label={av.label}
                         aria-pressed={newChildAvatar === av.id}
                         onClick={() => setNewChildAvatar(av.id)}
-                        className={`w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl border-2 text-xl flex items-center justify-center transition-all ${
-                          newChildAvatar === av.id ? 'border-indigo-500 bg-white ring-2 ring-indigo-200' : 'border-slate-200 bg-white'
+                        className={`relative w-12 h-12 min-h-[48px] min-w-[48px] rounded-xl border-2 text-xl flex items-center justify-center transition-all ${
+                          newChildAvatar === av.id ? 'border-indigo-600 bg-indigo-600 shadow-md ring-2 ring-indigo-200' : 'border-slate-200 bg-white'
                         }`}
                       >
                         {av.emoji}
+                        {newChildAvatar === av.id && (
+                          <span aria-hidden="true" className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-white text-indigo-700 text-[10px] font-black flex items-center justify-center shadow">
+                            ✓
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div className="rounded-2xl border border-slate-200 bg-white p-3">
-                  <label className="flex items-start gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+                  <label className="flex items-start gap-2.5 min-h-[48px] text-xs font-bold text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={newChildOptIn}
@@ -762,7 +806,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         value={newChildPublicName}
                         onChange={(e) => setNewChildPublicName(e.target.value)}
                         placeholder="VD: Sóc Nhỏ"
-                        className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                        className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                       />
                       <p className="mt-1 text-[11px] text-slate-500">
                         Không dùng họ tên thật của trẻ. Bạn có thể tắt hiển thị bất cứ lúc nào.
@@ -774,7 +818,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <button
                   type="submit"
                   disabled={addingChild}
-                  className="w-full min-h-[44px] py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl font-black text-xs shadow-md disabled:opacity-50"
+                  className="w-full min-h-[52px] py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl font-black text-xs shadow-md disabled:opacity-50"
                 >
                   {addingChild ? 'Đang lưu...' : 'LƯU HỒ SƠ BÉ'}
                 </button>
@@ -828,7 +872,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                                 maxLength={30}
                                 value={editChildNickname}
                                 onChange={(e) => setEditChildNickname(e.target.value)}
-                                className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                                className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                               />
                             </div>
                             <div>
@@ -836,7 +880,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                               <select
                                 value={editChildGrade}
                                 onChange={(e) => setEditChildGrade(parseInt(e.target.value, 10))}
-                                className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                                className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                               >
                                 {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
                                   <option key={g} value={g}>Lớp {g}</option>
@@ -854,11 +898,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                                   aria-label={av.label}
                                   aria-pressed={editChildAvatar === av.id}
                                   onClick={() => setEditChildAvatar(av.id)}
-                                  className={`min-h-[44px] min-w-[44px] rounded-xl border-2 text-xl flex items-center justify-center ${
-                                    editChildAvatar === av.id ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white'
+                                  className={`relative min-h-[48px] min-w-[48px] w-12 rounded-xl border-2 text-xl flex items-center justify-center ${
+                                    editChildAvatar === av.id ? 'border-indigo-600 bg-indigo-600 shadow-md' : 'border-slate-200 bg-white'
                                   }`}
                                 >
                                   {av.emoji}
+                                  {editChildAvatar === av.id && (
+                                    <span aria-hidden="true" className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-white text-indigo-700 text-[10px] font-black flex items-center justify-center shadow">
+                                      ✓
+                                    </span>
+                                  )}
                                 </button>
                               ))}
                             </div>
@@ -868,14 +917,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                               type="button"
                               disabled={busy}
                               onClick={() => handleSaveChild(child.id)}
-                              className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-50"
+                              className="min-h-[48px] px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-50"
                             >
                               {busy ? 'Đang lưu...' : 'Lưu thay đổi'}
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingChildId(null)}
-                              className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"
+                              className="min-h-[48px] px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold"
                             >
                               Hủy
                             </button>
@@ -883,7 +932,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         </div>
                       ) : (
                         <div className="rounded-xl bg-white border border-slate-200 p-3">
-                          <label className="flex items-start gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+                          <label className="flex items-start gap-2.5 min-h-[48px] text-xs font-bold text-slate-700 cursor-pointer">
                             <input
                               type="checkbox"
                               checked={Boolean(child.leaderboard_opt_in)}
@@ -902,7 +951,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                             disabled={!child.leaderboard_opt_in}
                             onChange={(e) => setChildPublicNames((prev) => ({ ...prev, [child.id]: e.target.value }))}
                             placeholder="Biệt danh công khai"
-                            className="mt-2 w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-500 disabled:opacity-60"
+                            className="mt-2 w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500 disabled:opacity-60"
                           />
                           {child.leaderboard_opt_in && !isEditing && (
                             <button
@@ -932,7 +981,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                                   }
                                 })();
                               }}
-                              className="mt-2 min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-50"
+                              className="mt-2 min-h-[48px] px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-[11px] font-bold hover:bg-slate-50"
                             >
                               Lưu biệt danh công khai
                             </button>
@@ -945,7 +994,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => handleEnterChild(child)}
-                          className="flex-1 min-h-[44px] px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white text-xs font-black inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+                          className="flex-1 min-h-[52px] px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 text-white text-xs font-black inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                         >
                           <Play className="w-3.5 h-3.5 fill-white" />
                           <span>Vào học cùng bé</span>
@@ -953,7 +1002,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         <button
                           type="button"
                           onClick={() => (isEditing ? setEditingChildId(null) : startEditChild(child))}
-                          className="min-h-[44px] px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5"
+                          className="min-h-[48px] px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           <span>{isEditing ? 'Đóng' : 'Sửa'}</span>
@@ -966,7 +1015,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                               void handleDeleteChild(child);
                             }
                           }}
-                          className="min-h-[44px] px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-rose-100 disabled:opacity-50"
+                          className="min-h-[48px] px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-rose-100 disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           <span>{deletingChildId === child.id ? 'Đang xóa...' : 'Xóa'}</span>
@@ -998,13 +1047,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               )}
             </p>
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
-              <a href="/dieu-khoan" className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center">
+              <a href="/dieu-khoan" className="min-h-[48px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center">
                 Điều khoản sử dụng
               </a>
-              <a href="/quyen-rieng-tu" className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center">
+              <a href="/quyen-rieng-tu" className="min-h-[48px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center">
                 Chính sách quyền riêng tư
               </a>
-              <a href="/chinh-sach-hoan-tien" className="min-h-[44px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center">
+              <a href="/chinh-sach-hoan-tien" className="min-h-[48px] px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center">
                 Chính sách hoàn tiền
               </a>
             </div>
@@ -1070,7 +1119,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
               />
             </div>
 
@@ -1082,7 +1131,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                     id="profile-grade"
                     value={grade}
                     onChange={(e) => setGrade(parseInt(e.target.value, 10))}
-                    className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                    className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                   >
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
                       <option key={g} value={g}>Khối Lớp {g}</option>
@@ -1101,14 +1150,19 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                           setAvatar(av.id);
                           playSynthSound('click');
                         }}
-                        className={`min-h-[64px] p-2.5 rounded-2xl border text-center transition-all cursor-pointer ${
+                        className={`relative min-h-[64px] p-2.5 rounded-2xl border-2 text-center transition-all cursor-pointer ${
                           avatar === av.id
-                            ? 'bg-indigo-50 border-indigo-600 shadow-2xs'
+                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-md'
                             : 'bg-slate-50 border-slate-200/60 hover:bg-slate-100'
                         }`}
                       >
                         <span className="text-2xl block mb-1">{av.emoji}</span>
-                        <span className="text-[10px] font-bold text-slate-700 block line-clamp-1">{av.label}</span>
+                        <span className={`text-[10px] font-bold block line-clamp-1 ${avatar === av.id ? 'text-white' : 'text-slate-700'}`}>{av.label}</span>
+                        {avatar === av.id && (
+                          <span aria-hidden="true" className="absolute top-1 right-1 w-4 h-4 rounded-full bg-white text-indigo-700 text-[10px] font-black flex items-center justify-center shadow">
+                            ✓
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -1119,7 +1173,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[44px] py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-95 text-white rounded-xl font-black text-xs shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[52px] py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-95 text-white rounded-xl font-black text-xs shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               <span>{loading ? 'Đang lưu...' : 'LƯU THAY ĐỔI HỒ SƠ'}</span>
@@ -1135,7 +1189,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             </h2>
             <p className="text-xs text-slate-500 mb-5">Bảo vệ an toàn cho tài khoản của gia đình</p>
 
-            {pwMsg && (
+            {pwMsg && !pwErrorField && (
               <div role={pwMsg.type === 'error' ? 'alert' : 'status'} className={`p-3 mb-4 rounded-xl text-xs font-bold ${
                 pwMsg.type === 'success'
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -1145,17 +1199,23 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               </div>
             )}
 
-            <form onSubmit={handleChangePassword} className="space-y-4">
+            <form onSubmit={handleChangePassword} noValidate className="space-y-4">
               <div>
                 <label htmlFor="old-password" className="text-xs font-bold text-slate-700 block mb-1">Mật khẩu hiện tại</label>
                 <input
                   id="old-password"
                   type={showPw ? 'text' : 'password'}
-                  required
                   value={oldPassword}
                   onChange={(e) => setOldPassword(e.target.value)}
-                  className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                  aria-invalid={pwErrorField === 'old-password'}
+                  className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                 />
+                {pwErrorField === 'old-password' && (
+                  <p role="alert" className="mt-1 text-xs font-bold text-rose-600 flex items-start gap-1">
+                    <AlertCircle className="mt-0.5 w-3.5 h-3.5 shrink-0" />
+                    <span>{pwMsg?.message}</span>
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1164,7 +1224,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowPw(!showPw)}
-                    className="min-h-[36px] px-2 text-[11px] text-slate-500 hover:text-slate-700 font-bold flex items-center gap-1"
+                    className="min-h-[48px] px-2 text-[11px] text-slate-500 hover:text-slate-700 font-bold flex items-center gap-1"
                   >
                     {showPw ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                     <span>{showPw ? 'Ẩn' : 'Hiện'}</span>
@@ -1173,11 +1233,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <input
                   id="new-password"
                   type={showPw ? 'text' : 'password'}
-                  required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                  aria-invalid={pwErrorField === 'new-password'}
+                  className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                 />
+                {pwErrorField === 'new-password' && (
+                  <p role="alert" className="mt-1 text-xs font-bold text-rose-600 flex items-start gap-1">
+                    <AlertCircle className="mt-0.5 w-3.5 h-3.5 shrink-0" />
+                    <span>{pwMsg?.message}</span>
+                  </p>
+                )}
 
                 {newPassword && (
                   <div className="mt-2">
@@ -1204,17 +1270,23 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 <input
                   id="confirm-password"
                   type={showPw ? 'text' : 'password'}
-                  required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                  aria-invalid={pwErrorField === 'confirm-password'}
+                  className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                 />
+                {pwErrorField === 'confirm-password' && (
+                  <p role="alert" className="mt-1 text-xs font-bold text-rose-600 flex items-start gap-1">
+                    <AlertCircle className="mt-0.5 w-3.5 h-3.5 shrink-0" />
+                    <span>{pwMsg?.message}</span>
+                  </p>
+                )}
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full min-h-[44px] py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-black text-xs shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="w-full min-h-[52px] py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-black text-xs shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <ShieldCheck className="w-4 h-4" />
                 <span>{loading ? 'Đang cập nhật...' : 'CẬP NHẬT MẬT KHẨU MỚI'}</span>
@@ -1245,7 +1317,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             </div>
           )}
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
-            <label className="flex items-start gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
+            <label className="flex items-start gap-2.5 min-h-[48px] text-xs font-bold text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={myOptIn}
@@ -1270,13 +1342,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   value={myPublicName}
                   onChange={(e) => setMyPublicName(e.target.value)}
                   placeholder="Biệt danh công khai (2-30 ký tự)"
-                  className="w-full min-h-[44px] bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-indigo-500"
+                  className="w-full min-h-[48px] bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-indigo-500"
                 />
                 <button
                   type="button"
                   disabled={privacyBusy}
                   onClick={() => void handleSaveMyPrivacy(true)}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-50"
+                  className="min-h-[48px] px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold disabled:opacity-50"
                 >
                   {privacyBusy ? 'Đang lưu...' : 'Lưu cài đặt Bảng vàng'}
                 </button>
@@ -1300,7 +1372,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             <button
               type="button"
               onClick={() => navigate(paths.studentClasses)}
-              className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
+              className="min-h-[48px] px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
             >
               <span>Xem tất cả bài tập</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -1340,7 +1412,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate(paths.studentClasses)}
-                    className="mt-3 w-full min-h-[44px] py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
+                    className="mt-3 w-full min-h-[48px] py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1"
                   >
                     <span>Vào làm bài tập</span>
                     <ArrowRight className="w-3 h-3" />
@@ -1355,7 +1427,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
               <button
                 type="button"
                 onClick={() => navigate(paths.join)}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition-colors cursor-pointer inline-flex items-center gap-1"
+                className="min-h-[48px] px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition-colors cursor-pointer inline-flex items-center gap-1"
               >
                 <span>Nhập mã vào lớp</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1389,7 +1461,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   <button
                     type="button"
                     onClick={() => onPlayGame(game, 1)}
-                    className="w-full min-h-[44px] py-2 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
+                    className="w-full min-h-[52px] py-2.5 bg-gradient-to-r from-emerald-500 to-green-600 hover:opacity-95 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 fill-white" />
                     <span>CHƠI NGAY</span>
@@ -1490,11 +1562,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                   value={deletePassword}
                   onChange={(e) => setDeletePassword(e.target.value)}
                   placeholder="Mật khẩu hiện tại"
-                  className="w-full min-h-[44px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold outline-none focus:border-rose-500"
+                  className="w-full min-h-[48px] bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs font-semibold outline-none focus:border-rose-500"
                 />
               </div>
             )}
-            <label className="flex items-start gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer">
+            <label className="flex items-start gap-2.5 min-h-[48px] text-xs font-semibold text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={deleteAgree}
@@ -1506,7 +1578,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
             <button
               type="submit"
               disabled={deletingAccount}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+              className="min-h-[48px] px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
             >
               <Trash2 className="w-4 h-4" />
               <span>{deletingAccount ? 'Đang xóa...' : 'XÓA TÀI KHOẢN VĨNH VIỄN'}</span>

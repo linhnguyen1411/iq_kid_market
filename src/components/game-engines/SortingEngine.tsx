@@ -66,10 +66,6 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
 
   return (
     <div className="w-full max-w-lg mx-auto flex flex-col items-center">
-      <div className="bg-emerald-50/40 border-2 border-emerald-100 rounded-2xl p-4 sm:p-5 mb-4 sm:mb-6 text-center text-slate-800 font-bold text-xs md:text-sm w-full break-words">
-        ⏳ {question.prompt || question.data?.instruction}
-      </div>
-
       {feedback && (
         <div
           role="status"
@@ -90,7 +86,7 @@ export default function SortingEngine({ question, onComplete }: GameEngineProps)
               type="button"
               key={idx}
               onClick={() => handleReturnItem(item)}
-              className="bg-indigo-600 hover:bg-rose-500 text-white px-4 py-2 min-h-[44px] max-w-full rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors cursor-pointer break-words"
+              className="bg-indigo-600 hover:bg-rose-500 text-white px-4 py-2 min-h-[48px] max-w-full rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition-colors cursor-pointer break-words"
               title="Chạm để đưa thẻ này về khay"
             >
               <span className="bg-indigo-500 text-white w-4 h-4 rounded-full text-xxs flex items-center justify-center shrink-0">{idx + 1}</span>

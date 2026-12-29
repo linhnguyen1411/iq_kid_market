@@ -7,6 +7,32 @@ import { Game } from '../types';
 import { api } from '../services/api';
 import { SeoHead } from '../components/common/SeoHead';
 
+const LIBRARY_RETURN_KEY = 'iqkids_library_return';
+
+function returnToLibrary(navigate: ReturnType<typeof useNavigate>, fallback: string) {
+  try {
+    const raw = sessionStorage.getItem(LIBRARY_RETURN_KEY);
+    if (raw) {
+      sessionStorage.removeItem(LIBRARY_RETURN_KEY);
+      const parsed = JSON.parse(raw) as { search?: string; scrollY?: number; ts?: number };
+      const isFresh = typeof parsed?.ts === 'number' && Date.now() - parsed.ts < 10 * 60 * 1000;
+      if (isFresh) {
+        const savedSearch = typeof parsed.search === 'string' ? parsed.search : '';
+        const target = savedSearch && savedSearch.startsWith('?')
+          ? `${fallback}${savedSearch}`
+          : fallback;
+        navigate(target, {
+          state: typeof parsed.scrollY === 'number' ? { restoreScroll: parsed.scrollY } : undefined,
+        });
+        return;
+      }
+    }
+  } catch {
+    // Bỏ qua lỗi đọc sessionStorage
+  }
+  navigate(fallback);
+}
+
 export default function PlayGameRoute() {
   const { gameId } = useParams();
   const [search] = useSearchParams();
@@ -85,7 +111,7 @@ export default function PlayGameRoute() {
         <p className="text-sm text-slate-500 mb-4">Không tìm thấy hoặc không tải được game <code>{gameId}</code>.</p>
         <button
           type="button"
-          onClick={() => navigate(paths.marketplace)}
+          onClick={() => returnToLibrary(navigate, paths.marketplace)}
           className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white cursor-pointer"
         >
           Về chợ game
@@ -105,7 +131,7 @@ export default function PlayGameRoute() {
         game={game}
         initialLevelNum={levelNum}
         activityId={activityId}
-        onBack={() => navigate(paths.marketplace)}
+        onBack={() => returnToLibrary(navigate, paths.marketplace)}
         onRequestUnlock={(g) => setUnlockGame(g)}
       />
     </>

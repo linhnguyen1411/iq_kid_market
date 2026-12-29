@@ -1,18 +1,26 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Brain, BookOpen, Sparkles, TrendingUp, Code, Languages,
+  Sparkles,
   Trophy, ChevronRight, ChevronLeft, ArrowRight,
-  CheckCircle2, Pause, Play, Gamepad2, Layers,
+  CheckCircle2, Pause, Play,
 } from 'lucide-react';
 import { Game, LeaderboardItem } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { paths } from '../routes/paths';
 import { SeoHead } from '../components/common/SeoHead';
 import { AffiliatePlacement } from '../components/AffiliatePlacement';
+import {
+  SUBJECT_ORDER,
+  clampGrade,
+  formatGradeRange,
+  getSubjectMeta,
+} from '../lib/subjectMeta';
 
 interface LandingPageProps {
   games: Game[];
+  gamesLoading?: boolean;
+  scratchSummary?: { tracks: number; lessons: number } | null;
   leaderboard: LeaderboardItem[];
   onExplore: () => void;
   onSelectCategory: (category: string) => void;
@@ -20,38 +28,12 @@ interface LandingPageProps {
   onViewLeaderboard: () => void;
 }
 
-const CATEGORY_META: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
-  iq: {
-    label: 'Tư Duy IQ',
-    color: 'from-sky-400 to-blue-500',
-    icon: <Brain className="w-6 h-6" />,
-  },
-  math: {
-    label: 'Toán Học Logic',
-    color: 'from-amber-400 to-orange-500',
-    icon: <TrendingUp className="w-6 h-6" />,
-  },
-  scratch: {
-    label: 'Lập Trình & Thuật Toán',
-    color: 'from-purple-400 to-indigo-500',
-    icon: <Code className="w-6 h-6" />,
-  },
-  vietnamese: {
-    label: 'Tiếng Việt & Ngôn Ngữ',
-    color: 'from-emerald-400 to-green-500',
-    icon: <BookOpen className="w-6 h-6" />,
-  },
-  english: {
-    label: 'Tiếng Anh Tiểu Học',
-    color: 'from-sky-400 to-indigo-500',
-    icon: <Languages className="w-6 h-6" />,
-  },
-};
-
 const levelCountOf = (game: Game) => game.level_count ?? (game.levels?.length || 0);
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   games,
+  gamesLoading = false,
+  scratchSummary = null,
   leaderboard,
   onExplore,
   onSelectCategory,
@@ -72,12 +54,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     () => games.reduce((sum, g) => sum + levelCountOf(g), 0),
     [games],
   );
+  const isInitialLoading = gamesLoading && games.length === 0;
 
+  // Phạm vi lớp thực tế của thư viện: Tiểu học Lớp 1–5
   const gradeRange = useMemo(() => {
-    if (games.length === 0) return 'Tiểu học';
-    const min = Math.min(...games.map((g) => g.grade_from || 1));
-    const max = Math.max(...games.map((g) => g.grade_to || g.grade_from || min));
-    return min === max ? `Lớp ${min}` : `Lớp ${min}-${max}`;
+    if (games.length === 0) return 'Lớp 1–5';
+    const min = Math.min(...games.map((g) => clampGrade(g.grade_from || 1)));
+    const max = Math.max(...games.map((g) => clampGrade(g.grade_to || g.grade_from || min)));
+    return min === max ? `Lớp ${min}` : `Lớp ${min}–${max}`;
   }, [games]);
 
   useEffect(() => {
@@ -99,32 +83,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       const code = g.category || 'iq';
       counts[code] = (counts[code] || 0) + 1;
     }
-    const cards = Object.entries(counts)
-      .map(([code, count]) => {
-        const meta = CATEGORY_META[code] || {
-          label: code,
-          color: 'from-slate-400 to-slate-500',
-          icon: <Gamepad2 className="w-6 h-6" />,
-        };
-        return {
-          key: code,
-          label: meta.label,
-          color: meta.color,
-          icon: meta.icon,
-          count: `${count} trò chơi`,
-          onClick: () => onSelectCategory(code),
-        };
-      });
-    cards.push({
-      key: '__scratch_learning__',
-      label: 'Luyện Lập Trình',
-      color: 'from-teal-400 to-emerald-600',
-      icon: <Layers className="w-6 h-6" />,
-      count: 'Mê cung & khối lệnh',
-      onClick: () => navigate(paths.scratch),
+    const known: readonly string[] = SUBJECT_ORDER;
+    const orderedCodes = [
+      ...known.filter((code) => counts[code]),
+      ...Object.keys(counts).filter((code) => !known.includes(code)),
+    ];
+    return orderedCodes.map((code) => {
+      const meta = getSubjectMeta(code);
+      let countText = `${counts[code]} trò chơi`;
+      if (code === 'scratch') {
+        countText = scratchSummary
+          ? `${counts[code]} trò chơi · ${scratchSummary.tracks} lộ trình · ${scratchSummary.lessons} bài học`
+          : `${counts[code]} trò chơi · gồm các lộ trình Scratch`;
+      }
+      return {
+        key: code,
+        label: meta.label,
+        sublabel: meta.fullLabel,
+        color: meta.gradient,
+        icon: meta.icon,
+        count: countText,
+        onClick: () => onSelectCategory(code),
+      };
     });
-    return cards;
-  }, [games, navigate, onSelectCategory]);
+  }, [games, scratchSummary, onSelectCategory]);
+
+  const scratchCountingNote = scratchSummary
+    ? `Trò chơi Lập trình được đếm là 1 trò chơi, gồm ${scratchSummary.tracks} lộ trình với ${scratchSummary.lessons} bài học Scratch.`
+    : 'Trò chơi Lập trình gồm nhiều lộ trình bài học Scratch bên trong.';
 
   const slides = useMemo(
     () => [
@@ -140,13 +126,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </>
         ),
         description:
-          'IQ Kids biến mỗi giờ học thành trò chơi trực quan: tư duy logic, toán học, ngôn ngữ và lập trình. Trong giai đoạn học thử, toàn bộ trò chơi và bài học đang được mở miễn phí.',
+          'IQ Kids biến mỗi giờ học thành trò chơi trực quan cho học sinh Lớp 1–5: tư duy IQ, toán học, tiếng Việt, tiếng Anh và lập trình Scratch. Trong giai đoạn học thử, toàn bộ trò chơi và bài học đang được mở miễn phí.',
         highlights: [
           totalGames > 0
-            ? `${totalGames} trò chơi với ${totalLevels} màn chơi trực quan`
+            ? `${totalGames} trò chơi với ${totalLevels} màn chơi trực quan cho Lớp 1–5`
             : 'Trò chơi trí tuệ trực quan đang được cập nhật',
+          scratchCountingNote,
           'Phụ huynh tạo tài khoản và quản lý hồ sơ của bé bằng biệt danh an toàn',
-          'Tiến độ học tập được lưu theo tài khoản gia đình',
         ],
         ctaLabel: 'Khám Phá Kho Game',
         ctaAction: onExplore,
@@ -219,7 +205,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         description:
           'Lộ trình mê cung thuật toán và thử thách khối lệnh giúp bé làm quen tư duy lập trình từng bước: quan sát, sắp xếp các bước đi và sửa lỗi để hoàn thành nhiệm vụ.',
         highlights: [
-          'Sắp xếp bước đi để dẫn nhân vật tới đích',
+          scratchSummary
+            ? `${scratchSummary.tracks} lộ trình với ${scratchSummary.lessons} bài học Scratch thực hành từng bước`
+            : 'Sắp xếp bước đi để dẫn nhân vật tới đích',
           'Nhận gợi ý khi làm sai để bé tự sửa và thử lại',
           'Tiến độ được lưu theo tài khoản gia đình khi bé đăng nhập',
         ],
@@ -231,7 +219,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         floatingBadge2: 'Khối lệnh trực quan',
       },
     ],
-    [gradeRange, navigate, onExplore, onSelectCategory, totalGames, totalLevels],
+    [gradeRange, navigate, onExplore, onSelectCategory, scratchCountingNote, scratchSummary, totalGames, totalLevels],
   );
 
   useEffect(() => {
@@ -252,18 +240,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const curSlide = slides[activeSlide];
 
-  const categoryToVietnamese = (cat: string) => {
-    return CATEGORY_META[cat]?.label || 'Trò chơi trí tuệ';
-  };
+  const categoryToVietnamese = (cat: string) => getSubjectMeta(cat).fullLabel;
 
   return (
     <div className="flex flex-col gap-10">
       <SeoHead
-        title="IQ Kids — Học vui qua trò chơi trí tuệ & lập trình cho trẻ em"
+        title="IQ Kids — Học vui qua trò chơi trí tuệ & lập trình cho trẻ Lớp 1–5"
         description={
           totalGames > 0
-            ? `IQ Kids có ${totalGames} trò chơi giáo dục với ${totalLevels} màn chơi tư duy, toán học, ngôn ngữ và lập trình miễn phí cho học sinh tiểu học. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.`
-            : 'IQ Kids mang đến trò chơi giáo dục tư duy, toán học, ngôn ngữ và lập trình trực quan cho học sinh tiểu học. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.'
+            ? `IQ Kids có ${totalGames} trò chơi giáo dục với ${totalLevels} màn chơi tư duy IQ, toán học, tiếng Việt, tiếng Anh và lập trình Scratch miễn phí cho học sinh Lớp 1–5. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.`
+            : 'IQ Kids mang đến trò chơi giáo dục tư duy IQ, toán học, tiếng Việt, tiếng Anh và lập trình Scratch trực quan cho học sinh Lớp 1–5. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.'
         }
         ogType="website"
       />
@@ -289,10 +275,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   type="button"
                   onClick={() => setActiveSlide(idx)}
                   aria-pressed={isActive}
-                  className={`flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-full text-xs font-bold transition-colors shrink-0 cursor-pointer ${
+                  className={`flex items-center gap-1.5 min-h-[48px] px-4 py-2 rounded-full text-xs font-bold transition-colors shrink-0 cursor-pointer ${
                     isActive
-                      ? 'bg-slate-900 text-white shadow-sm ring-2 ring-indigo-500/50'
-                      : 'bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80 shadow-2xs'
+                      ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-sm ring-2 ring-indigo-300/60'
+                      : 'bg-white hover:bg-slate-100 text-slate-700 border-2 border-slate-300 shadow-2xs'
                   }`}
                 >
                   <span>{s.tabIcon}</span>
@@ -306,9 +292,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             onClick={() => setIsPaused((p) => !p)}
             aria-label={isPaused ? 'Tiếp tục tự động chuyển slide' : 'Tạm dừng tự động chuyển slide'}
             title={isPaused ? 'Tiếp tục tự động chuyển slide' : 'Tạm dừng tự động chuyển slide'}
-            className="min-w-[44px] min-h-[44px] rounded-full bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+            aria-pressed={isPaused}
+            className="min-h-[48px] px-3.5 rounded-full bg-white border-2 border-slate-300 text-slate-800 hover:bg-slate-50 flex items-center justify-center gap-1.5 text-xs font-bold shrink-0 cursor-pointer transition-colors shadow-xs"
           >
             {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+            <span>{isPaused ? 'Tiếp tục' : 'Tạm dừng'}</span>
           </button>
         </div>
 
@@ -351,7 +339,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <button
                 type="button"
                 onClick={curSlide.ctaAction}
-                className="w-full sm:w-auto px-8 py-3.5 min-h-[48px] bg-white text-slate-900 hover:bg-slate-50 font-black text-sm rounded-2xl shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-8 py-3.5 min-h-[52px] bg-white text-slate-900 hover:bg-slate-50 font-black text-sm rounded-2xl shadow-lg hover:shadow-xl transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-2"
               >
                 <span>{curSlide.ctaLabel}</span>
                 <ArrowRight className="w-4 h-4 text-indigo-600" />
@@ -378,20 +366,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             type="button"
             onClick={handlePrev}
             title="Slide trước"
-            className="absolute left-2 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-full bg-black/25 hover:bg-black/45 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-colors cursor-pointer shadow-md"
+            className="absolute left-2 top-1/2 -translate-y-1/2 min-w-[48px] min-h-[48px] rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md border-2 border-white/40 transition-colors cursor-pointer shadow-md"
             aria-label="Slide trước"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-6 h-6" />
           </button>
 
           <button
             type="button"
             onClick={handleNext}
             title="Slide kế tiếp"
-            className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] rounded-full bg-black/25 hover:bg-black/45 text-white flex items-center justify-center backdrop-blur-md border border-white/20 transition-colors cursor-pointer shadow-md"
+            className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[48px] min-h-[48px] rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md border-2 border-white/40 transition-colors cursor-pointer shadow-md"
             aria-label="Slide kế tiếp"
           >
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="w-6 h-6" />
           </button>
 
           <div className="absolute bottom-0 left-1/2 -translate-x-1/2 flex items-center z-20">
@@ -401,15 +389,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 type="button"
                 onClick={() => setActiveSlide(dotIdx)}
                 title={`Chuyển đến slide ${dotIdx + 1}`}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
+                className="min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer"
                 aria-label={`Chuyển đến slide ${dotIdx + 1}`}
                 aria-current={dotIdx === activeSlide ? 'true' : undefined}
               >
                 <span
-                  className={`block transition-all rounded-full ${
+                  className={`block transition-all rounded-full border-2 border-white/70 ${
                     dotIdx === activeSlide
-                      ? 'w-6 h-2 bg-white shadow-xs'
-                      : 'w-2 h-2 bg-white/50 hover:bg-white/80'
+                      ? 'w-7 h-3 bg-white shadow-xs'
+                      : 'w-3 h-3 bg-white/45 hover:bg-white/80'
                   }`}
                 />
               </button>
@@ -431,25 +419,39 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          {categoryCards.map((cat) => (
-            <button
-              type="button"
-              key={cat.key}
-              onClick={cat.onClick}
-              className="bg-white hover:bg-slate-50 rounded-2xl p-4 border border-slate-200/80 hover:border-indigo-300 shadow-xs hover:shadow-md cursor-pointer transition-all flex flex-col items-center text-center group min-h-[44px]"
-            >
-              <div className={`w-12 h-12 rounded-xl bg-gradient-to-tr ${cat.color} text-white flex items-center justify-center mb-3 shadow-xs group-hover:scale-105 transition-transform`}>
-                {cat.icon}
-              </div>
-              <span className="text-xs text-slate-700 font-extrabold block group-hover:text-indigo-600 transition-colors uppercase tracking-wide leading-tight">
-                {cat.label}
-              </span>
-              <span className="text-[10px] font-mono text-slate-500 font-bold block mt-1">
-                {cat.count}
-              </span>
-            </button>
-          ))}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4" aria-busy={isInitialLoading}>
+          {isInitialLoading
+            ? Array.from({ length: 5 }).map((_, idx) => (
+                <div
+                  key={`cat-skeleton-${idx}`}
+                  className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-col items-center min-h-[148px] animate-pulse"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-slate-200 mb-3" />
+                  <div className="h-3.5 w-20 bg-slate-200 rounded-md" />
+                  <div className="h-3 w-16 bg-slate-100 rounded-md mt-2" />
+                </div>
+              ))
+            : categoryCards.map((cat) => (
+                <button
+                  type="button"
+                  key={cat.key}
+                  onClick={cat.onClick}
+                  className="bg-white hover:bg-slate-50 rounded-2xl p-4 border border-slate-200/80 hover:border-indigo-300 shadow-xs hover:shadow-md cursor-pointer transition-all flex flex-col items-center text-center group min-h-[48px]"
+                >
+                  <div className={`w-12 h-12 rounded-xl bg-gradient-to-tr ${cat.color} text-white flex items-center justify-center mb-3 shadow-xs group-hover:scale-105 transition-transform text-2xl`}>
+                    <span aria-hidden="true">{cat.icon}</span>
+                  </div>
+                  <span className="text-xs text-slate-800 font-extrabold block group-hover:text-indigo-600 transition-colors uppercase tracking-wide leading-tight">
+                    {cat.label}
+                  </span>
+                  <span className="text-[10px] text-slate-500 font-semibold block mt-0.5 leading-tight">
+                    {cat.sublabel}
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-600 font-bold block mt-1 leading-snug">
+                    {cat.count}
+                  </span>
+                </button>
+              ))}
         </div>
       </div>
 
@@ -464,25 +466,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={onExplore}
-              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline flex items-center gap-1 cursor-pointer min-h-[44px] px-1"
+              className="text-xs font-bold text-indigo-700 hover:text-indigo-900 hover:underline flex items-center gap-1 cursor-pointer min-h-[48px] px-2"
             >
-              <span>Xem tất cả ({games.length})</span>
+              {isInitialLoading ? (
+                <span className="h-4 w-24 rounded-md bg-slate-200 animate-pulse block" aria-label="Đang tải số trò chơi" />
+              ) : (
+                <span>{totalGames > 0 ? `Xem tất cả (${totalGames})` : 'Xem tất cả'}</span>
+              )}
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
-          {games.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-xs text-slate-500 font-medium">
-              Trò chơi mới đang được cập nhật. Bé hãy ghé lại sớm nhé!
+          {isInitialLoading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" aria-busy="true">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={`featured-skeleton-${idx}`}
+                  className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs flex gap-4 animate-pulse"
+                >
+                  <div className="w-16 h-16 shrink-0 rounded-xl bg-slate-200" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-2.5 w-16 bg-slate-200 rounded-md" />
+                    <div className="h-4 w-3/4 bg-slate-200 rounded-md" />
+                    <div className="h-3 w-full bg-slate-100 rounded-md" />
+                    <div className="h-3 w-2/3 bg-slate-100 rounded-md" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : games.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-xs text-slate-600 font-medium">
+              Chưa tải được danh sách trò chơi. Bé hãy thử tải lại trang hoặc ghé lại sau nhé!
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {games.slice(0, 4).map((game) => {
                 const levels = levelCountOf(game);
-                const gradeLabel =
-                  game.grade_from === game.grade_to
-                    ? `Lớp ${game.grade_from}`
-                    : `Lớp ${game.grade_from}-${game.grade_to}`;
+                const gradeLabel = formatGradeRange(game.grade_from, game.grade_to);
+                const meta = getSubjectMeta(game.category);
 
                 return (
                   <button
@@ -495,15 +516,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       {game.thumbnail || '🎮'}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-pink-600 block mb-0.5">
-                        {categoryToVietnamese(game.category)}
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${meta.badge} mb-1`}>
+                        <span aria-hidden="true">{meta.icon}</span>
+                        <span>{meta.label}</span>
                       </span>
-                      <h3 className="text-sm text-slate-800 font-black truncate">{game.title}</h3>
+                      <h3 className="text-sm text-slate-800 font-black line-clamp-2 leading-snug">{game.title}</h3>
                       <p className="text-xs text-slate-500 line-clamp-2 mt-1 mb-2 leading-relaxed">
                         {game.description}
                       </p>
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-mono text-[10px] font-bold text-slate-500">
+                        <span className="font-mono text-[10px] font-bold text-slate-600">
                           {gradeLabel} · {levels} màn
                         </span>
                         <span
@@ -536,7 +558,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={onViewLeaderboard}
-              className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer min-h-[44px] px-1"
+              className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer min-h-[48px] px-2"
             >
               Xem tất cả
             </button>

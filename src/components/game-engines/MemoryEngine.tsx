@@ -130,7 +130,7 @@ export default function MemoryEngine({ question, onComplete }: GameEngineProps) 
                 setShowHint(true);
                 playSynthSound('click');
               }}
-              className="min-h-[44px] mx-auto px-4 py-2 rounded-full bg-indigo-50 border border-indigo-200/60 text-xs font-bold text-indigo-600 flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[48px] mx-auto px-4 py-2 rounded-full bg-indigo-50 border border-indigo-200/60 text-xs font-bold text-indigo-600 flex items-center gap-1.5 cursor-pointer"
             >
               <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
               <span>Xem gợi ý</span>

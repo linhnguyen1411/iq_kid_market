@@ -12,7 +12,7 @@ import { paths } from '../routes/paths';
 import { api } from '../services/api';
 
 export const Header: React.FC = () => {
-  const { user, wallet, authToken, logout, openAuthModal, storeEnabled, isActiveChild, activeChildName, exitChild } = useAuth();
+  const { user, wallet, authToken, logout, openAuthModal, loadingSession, storeEnabled, isActiveChild, activeChildName, exitChild } = useAuth();
   const { isSoundEnabled, toggleSound } = useSound();
   const navigate = useNavigate();
   const location = useLocation();
@@ -33,6 +33,7 @@ export const Header: React.FC = () => {
   }>>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const isLoggedIn = Boolean(authToken && user);
+  const showAuthSkeleton = loadingSession && !isLoggedIn;
   const isStudent = user?.role === 'student';
   const isParent = user?.role === 'parent';
   const isAdmin = user?.role === 'admin';
@@ -113,7 +114,7 @@ export const Header: React.FC = () => {
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-indigo-100 shadow-sm transition-all">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-[72px] flex items-center justify-between">
-        <Link to={paths.home} className="flex items-center gap-2 sm:gap-3 cursor-pointer group select-none">
+        <Link to={paths.home} className="flex items-center gap-2 sm:gap-3 min-h-[48px] cursor-pointer group select-none">
           <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center text-white shadow-md shadow-indigo-200 group-hover:scale-105 transition-transform shrink-0">
             <Brain className="w-5 h-5 sm:w-6 sm:h-6 animate-pulse" />
           </div>
@@ -136,7 +137,7 @@ export const Header: React.FC = () => {
                 <>
                   <div
                     title="Chuỗi ngày học liên tục"
-                    className="flex items-center gap-1 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-orange-50 border border-orange-200/80 text-orange-700 text-[11px] sm:text-xs font-bold shadow-xs hover:bg-orange-100 transition-colors"
+                    className="hidden sm:flex items-center gap-1 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-orange-50 border border-orange-200/80 text-orange-700 text-[11px] sm:text-xs font-bold shadow-xs hover:bg-orange-100 transition-colors"
                   >
                     <span className="text-xs sm:text-sm">🔥</span>
                     <span>{user!.streak || 0}<span className="hidden xs:inline"> ngày</span></span>
@@ -158,9 +159,9 @@ export const Header: React.FC = () => {
                 <Link
                   to={paths.wallet}
                   title={isParent ? 'Ví Sao IQ gia đình' : 'Ví Sao IQ của bạn'}
-                  className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-extrabold shadow-xs hover:bg-amber-100 transition-colors cursor-pointer"
+                  className="min-h-[48px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-extrabold shadow-xs hover:bg-amber-100 transition-colors cursor-pointer"
                 >
-                  <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-amber-500 text-amber-500" />
+                  <Star className="w-4 h-4 fill-amber-500 text-amber-500 shrink-0" />
                   <span>{(wallet?.balance || 0).toLocaleString('vi-VN')}<span className="hidden xs:inline"> Sao IQ</span></span>
                 </Link>
               )}
@@ -173,7 +174,7 @@ export const Header: React.FC = () => {
                     navigate(paths.profile);
                   }}
                   title="Quay lại tài khoản phụ huynh"
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] sm:text-xs font-bold hover:bg-indigo-100 transition-colors cursor-pointer"
+                  className="min-h-[48px] flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] sm:text-xs font-bold hover:bg-indigo-100 transition-colors cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Thoát hồ sơ bé</span>
@@ -187,7 +188,7 @@ export const Header: React.FC = () => {
             <Link
               to={paths.join}
               title="Nhập mã vào lớp hoặc làm bài tập"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 text-xs font-bold transition-all shadow-xs cursor-pointer"
+              className="hidden sm:flex items-center min-h-[48px] gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 text-xs font-bold transition-all shadow-xs cursor-pointer"
             >
               <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
               <span>Vào lớp</span>
@@ -198,13 +199,16 @@ export const Header: React.FC = () => {
             type="button"
             onClick={toggleSound}
             title={isSoundEnabled ? 'Bấm để tắt hiệu ứng âm thanh' : 'Bấm để bật hiệu ứng âm thanh'}
-            className={`p-2 rounded-full border transition-all cursor-pointer flex items-center justify-center shadow-xs ${
+            aria-label={isSoundEnabled ? 'Tắt hiệu ứng âm thanh' : 'Bật hiệu ứng âm thanh'}
+            aria-pressed={isSoundEnabled}
+            className={`min-w-[48px] min-h-[48px] px-2 lg:px-3 rounded-full border-2 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-xs ${
               isSoundEnabled
-                ? 'bg-indigo-50 border-indigo-200 text-indigo-600 hover:bg-indigo-100'
-                : 'bg-slate-100 border-slate-200 text-slate-400 hover:text-slate-600'
+                ? 'bg-indigo-50 border-indigo-300 text-indigo-700 hover:bg-indigo-100'
+                : 'bg-slate-100 border-slate-300 text-slate-600 hover:text-slate-800'
             }`}
           >
-            {isSoundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            {isSoundEnabled ? <Volume2 className="w-5 h-5 shrink-0" /> : <VolumeX className="w-5 h-5 shrink-0" />}
+            <span className="hidden lg:inline text-xs font-bold">{isSoundEnabled ? 'Âm thanh' : 'Tắt tiếng'}</span>
           </button>
 
           {canReceiveNotifications && (
@@ -218,11 +222,11 @@ export const Header: React.FC = () => {
                 }}
                 title="Thông báo"
                 aria-label="Thông báo"
-                className="relative p-2 rounded-full border border-slate-200 bg-white text-slate-600 hover:text-indigo-600 hover:border-indigo-300 hover:bg-indigo-50 transition-all cursor-pointer flex items-center justify-center shadow-xs"
+                className="relative min-w-[48px] min-h-[48px] rounded-full border-2 border-slate-300 bg-white text-slate-700 hover:text-indigo-700 hover:border-indigo-400 hover:bg-indigo-50 transition-all cursor-pointer flex items-center justify-center shadow-xs"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-5 h-5" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
@@ -280,7 +284,7 @@ export const Header: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-                className="flex items-center gap-2 p-1.5 pl-2 rounded-full border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition-all bg-white shadow-xs"
+                className="flex items-center gap-2 min-h-[48px] p-1.5 pl-2 rounded-full border-2 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition-all bg-white shadow-xs"
               >
                 <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-pink-500 text-white flex items-center justify-center text-sm font-bold shadow-xs">
                   {user!.name.charAt(0)}
@@ -321,7 +325,7 @@ export const Header: React.FC = () => {
                     <Link
                       to={paths.profile}
                       onClick={() => setIsProfileDropdownOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
+                      className="w-full min-h-[48px] flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
                     >
                       <UserIcon className="w-4 h-4 text-slate-400" />
                       <span>{user?.role === 'parent' ? 'Hồ sơ phụ huynh & Quản lý bé' : 'Hồ sơ cá nhân & Đổi mật khẩu'}</span>
@@ -331,7 +335,7 @@ export const Header: React.FC = () => {
                       <Link
                         to={paths.teacher}
                         onClick={() => setIsProfileDropdownOpen(false)}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50 rounded-xl transition-colors font-bold"
+                        className="w-full min-h-[48px] flex items-center gap-2.5 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50 rounded-xl transition-colors font-bold"
                       >
                         <GraduationCap className="w-4 h-4 text-indigo-500" />
                         <span>Lớp học & Giao bài tập</span>
@@ -342,7 +346,7 @@ export const Header: React.FC = () => {
                       <Link
                         to={paths.studentClasses}
                         onClick={() => setIsProfileDropdownOpen(false)}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50 rounded-xl transition-colors font-bold"
+                        className="w-full min-h-[48px] flex items-center gap-2.5 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50 rounded-xl transition-colors font-bold"
                       >
                         <GraduationCap className="w-4 h-4 text-indigo-500" />
                         <span>Lớp học & Bài tập của em</span>
@@ -353,7 +357,7 @@ export const Header: React.FC = () => {
                       <Link
                         to={paths.join}
                         onClick={() => setIsProfileDropdownOpen(false)}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
+                        className="w-full min-h-[48px] flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
                       >
                         <KeyRound className="w-4 h-4 text-slate-400" />
                         <span>Vào lớp bằng mã</span>
@@ -364,7 +368,7 @@ export const Header: React.FC = () => {
                       <Link
                         to={paths.wallet}
                         onClick={() => setIsProfileDropdownOpen(false)}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
+                        className="w-full min-h-[48px] flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
                       >
                         <CreditCard className="w-4 h-4 text-slate-400" />
                         <span>{isParent ? 'Ví gia đình & Nạp Sao IQ' : 'Ví Sao IQ & Lịch sử giao dịch'}</span>
@@ -375,7 +379,7 @@ export const Header: React.FC = () => {
                       <Link
                         to={paths.admin.root}
                         onClick={() => setIsProfileDropdownOpen(false)}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50 rounded-xl transition-colors font-bold"
+                        className="w-full min-h-[48px] flex items-center gap-2.5 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50 rounded-xl transition-colors font-bold"
                       >
                         <ShieldCheck className="w-4 h-4 text-indigo-500" />
                         <span>CMS Quản trị hệ thống</span>
@@ -385,7 +389,7 @@ export const Header: React.FC = () => {
                     <Link
                       to={paths.leaderboard}
                       onClick={() => setIsProfileDropdownOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
+                      className="w-full min-h-[48px] flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-xl transition-colors"
                     >
                       <Trophy className="w-4 h-4 text-slate-400" />
                       <span>Bảng vàng & Huy hiệu</span>
@@ -400,7 +404,7 @@ export const Header: React.FC = () => {
                         setIsProfileDropdownOpen(false);
                         navigate(paths.home);
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-rose-600 hover:bg-rose-50 rounded-xl transition-colors font-medium"
+                      className="w-full min-h-[48px] flex items-center gap-2.5 px-3 py-2 text-xs text-rose-600 hover:bg-rose-50 rounded-xl transition-colors font-medium"
                     >
                       <LogOut className="w-4 h-4 text-rose-500" />
                       <span>Đăng xuất</span>
@@ -409,22 +413,28 @@ export const Header: React.FC = () => {
                 </div>
               )}
             </div>
+          ) : showAuthSkeleton ? (
+            <div
+              className="h-11 w-[128px] sm:w-[150px] rounded-xl bg-slate-100 border border-slate-200 animate-pulse"
+              role="status"
+              aria-label="Đang kiểm tra đăng nhập"
+            />
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 sm:gap-2">
               <button
                 type="button"
                 onClick={() => openAuthModal('login')}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-indigo-700 text-xs font-bold hover:bg-indigo-50 transition-colors"
+                className="min-h-[48px] flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 rounded-xl border-2 border-indigo-300 bg-white text-indigo-800 text-[11px] sm:text-xs font-bold hover:bg-indigo-50 transition-colors"
               >
-                <LogIn className="w-3.5 h-3.5" />
+                <LogIn className="w-4 h-4 shrink-0" />
                 <span>Đăng nhập</span>
               </button>
               <button
                 type="button"
                 onClick={() => openAuthModal('register')}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-xs font-bold hover:opacity-95 transition-opacity"
+                className="min-h-[48px] flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[11px] sm:text-xs font-bold hover:opacity-95 transition-opacity shadow-xs"
               >
-                <UserPlus className="w-3.5 h-3.5" />
+                <UserPlus className="w-4 h-4 shrink-0" />
                 <span>Đăng ký</span>
               </button>
             </div>

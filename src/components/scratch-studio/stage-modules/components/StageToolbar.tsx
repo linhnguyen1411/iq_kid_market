@@ -67,7 +67,7 @@ export default function StageToolbar({
           {/* Nút Chọn Sân Khấu Mini */}
           <button
             onClick={() => setIsBackdropModalOpen(true)}
-            className="flex items-center gap-1 min-h-[44px] min-w-0 flex-1 px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-[11px] shadow-sm transition-all border border-amber-500/40 cursor-pointer active:scale-95"
+            className="flex items-center gap-1 min-h-[48px] min-w-0 flex-1 px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-black font-black text-[11px] shadow-sm transition-all border border-amber-500/40 cursor-pointer active:scale-95"
             title="Đổi sân khấu & phông nền"
           >
             <ImageIcon className="w-4 h-4 text-black stroke-[2.5] shrink-0" />
@@ -82,7 +82,7 @@ export default function StageToolbar({
             {onMapModeChange && (
               <button
                 onClick={() => onMapModeChange(mapMode === 'natural' ? 'backdrop' : 'natural')}
-                className={`min-h-[44px] min-w-[44px] px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0 ${
+                className={`min-h-[48px] min-w-[44px] px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0 ${
                   mapMode === 'natural'
                     ? 'bg-amber-400 hover:bg-amber-300 text-black'
                     : 'bg-sky-300 hover:bg-sky-200 text-black'
@@ -109,7 +109,7 @@ export default function StageToolbar({
                 onClick={handleRandomMap}
                 title="Đổi bản đồ"
                 aria-label="Đổi bản đồ ngẫu nhiên"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center p-1 rounded-lg text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-black cursor-pointer active:scale-95 shrink-0"
+                className="min-w-[44px] min-h-[48px] flex items-center justify-center p-1 rounded-lg text-[10px] font-black bg-amber-400 hover:bg-amber-300 text-black cursor-pointer active:scale-95 shrink-0"
               >
                 <Shuffle className="w-4 h-4 text-black stroke-[2.5]" />
               </button>
@@ -120,7 +120,7 @@ export default function StageToolbar({
                 onClick={onToggleGrid}
                 title="Bật/tắt lưới tọa độ"
                 aria-label="Bật hoặc tắt lưới tọa độ"
-                className={`min-h-[44px] min-w-[44px] px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0 ${
+                className={`min-h-[48px] min-w-[44px] px-2 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 shrink-0 ${
                   showGrid ? 'bg-sky-300 text-black' : 'bg-slate-800 text-slate-200 hover:text-white'
                 }`}
               >

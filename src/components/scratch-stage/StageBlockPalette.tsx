@@ -69,7 +69,7 @@ export const StageBlockPalette: React.FC<StageBlockPaletteProps> = ({
                     disabled={disabled}
                     onClick={() => onAdd(op)}
                     title={isEvent ? `${def.label} (mở kịch bản mới)` : def.label}
-                    className={`min-h-[44px] px-2 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm text-left leading-tight shadow-sm transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-105 ${def.colorClass}`}
+                    className={`min-h-[48px] px-2 py-1.5 rounded-xl border-2 font-extrabold text-xs sm:text-sm text-left leading-tight shadow-sm transition-all cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-105 ${def.colorClass}`}
                   >
                     <span className="mr-1">＋</span>
                     {def.label}
