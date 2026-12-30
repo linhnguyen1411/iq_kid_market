@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Sparkles,
   Trophy, ChevronRight, ChevronLeft, ArrowRight,
-  CheckCircle2, Pause, Play,
+  CheckCircle2,
 } from 'lucide-react';
 import { Game, LeaderboardItem } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -44,9 +44,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const navigate = useNavigate();
 
   const [activeSlide, setActiveSlide] = useState(0);
-  const [isHovered, setIsHovered] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
-  const [isPaused, setIsPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
   const totalGames = games.length;
@@ -121,7 +118,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {
         id: 'overview',
         tabLabel: 'Tổng quan',
-        tabIcon: '🎮',
         badge: 'HỌC VUI MỖI NGÀY',
         subBadge: totalGames > 0 ? `MIỄN PHÍ · ${totalGames} TRÒ CHƠI` : 'MIỄN PHÍ TRONG GIAI ĐOẠN HỌC THỬ',
         title: (
@@ -148,7 +144,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {
         id: 'math',
         tabLabel: 'Toán Logic',
-        tabIcon: '🔢',
         badge: 'TOÁN HỌC LOGIC',
         subBadge: 'RÈN TƯ DUY TÍNH TOÁN',
         title: (
@@ -173,7 +168,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {
         id: 'language',
         tabLabel: englishVisible ? 'Tiếng Việt & Anh' : 'Tiếng Việt',
-        tabIcon: '📚',
         badge: 'NGÔN NGỮ & TỪ VỰNG',
         subBadge: englishVisible ? 'TIẾNG VIỆT · TIẾNG ANH' : 'TIẾNG VIỆT',
         title: (
@@ -199,7 +193,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {
         id: 'scratch',
         tabLabel: 'Lập trình',
-        tabIcon: '🧩',
         badge: 'LẬP TRÌNH & THUẬT TOÁN',
         subBadge: 'MÊ CUNG · KHỐI LỆNH',
         title: (
@@ -228,12 +221,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   );
 
   useEffect(() => {
-    if (isPaused || isHovered || isFocused || prefersReducedMotion) return;
+    if (prefersReducedMotion) return;
     const timer = setInterval(() => {
       setActiveSlide((prev) => (prev + 1) % slides.length);
     }, 7000);
     return () => clearInterval(timer);
-  }, [isPaused, isHovered, isFocused, prefersReducedMotion, slides.length]);
+  }, [prefersReducedMotion, slides.length, activeSlide]);
 
   const handlePrev = () => {
     setActiveSlide((prev) => (prev - 1 + slides.length) % slides.length);
@@ -263,48 +256,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <section
         aria-roledescription="carousel"
         aria-label="Giới thiệu IQ Kids"
-        className="relative group flex flex-col gap-3"
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
+        className="relative flex flex-col gap-3"
       >
-        {/* Quick Curriculum Switcher Tabs + Pause control */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-1">
-            {slides.map((s, idx) => {
-              const isActive = idx === activeSlide;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setActiveSlide(idx)}
-                  aria-pressed={isActive}
-                  className={`flex items-center gap-1.5 min-h-[48px] px-4 py-2 rounded-full text-xs font-bold transition-colors shrink-0 cursor-pointer ${
-                    isActive
-                      ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-sm ring-2 ring-indigo-300/60'
-                      : 'bg-white hover:bg-slate-100 text-slate-700 border-2 border-slate-300 shadow-2xs'
-                  }`}
-                >
-                  <span>{s.tabIcon}</span>
-                  <span>{s.tabLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsPaused((p) => !p)}
-            aria-label={isPaused ? 'Tiếp tục tự động chuyển slide' : 'Tạm dừng tự động chuyển slide'}
-            title={isPaused ? 'Tiếp tục tự động chuyển slide' : 'Tạm dừng tự động chuyển slide'}
-            aria-pressed={isPaused}
-            className="min-h-[48px] px-3.5 rounded-full bg-white border-2 border-slate-300 text-slate-800 hover:bg-slate-50 flex items-center justify-center gap-1.5 text-xs font-bold shrink-0 cursor-pointer transition-colors shadow-xs"
-          >
-            {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-            <span>{isPaused ? 'Tiếp tục' : 'Tạm dừng'}</span>
-          </button>
-        </div>
-
         {/* Slide Card */}
         <div
           role="group"
@@ -367,51 +320,57 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handlePrev}
-            title="Slide trước"
-            className="absolute left-2 top-1/2 -translate-y-1/2 min-w-[48px] min-h-[48px] rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md border-2 border-white/40 transition-colors cursor-pointer shadow-md"
-            aria-label="Slide trước"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
+        </div>
 
-          <button
-            type="button"
-            onClick={handleNext}
-            title="Slide kế tiếp"
-            className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[48px] min-h-[48px] rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-md border-2 border-white/40 transition-colors cursor-pointer shadow-md"
-            aria-label="Slide kế tiếp"
-          >
-            <ChevronRight className="w-6 h-6" />
-          </button>
+        {/* Slider controls */}
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:justify-between">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handlePrev}
+              title="Slide trước"
+              aria-label="Slide trước"
+              className="min-w-[48px] min-h-[48px] rounded-full bg-white border-2 border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-indigo-700 flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
 
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 flex items-center z-20">
-            {slides.map((_, dotIdx) => (
-              <button
-                key={dotIdx}
-                type="button"
-                onClick={() => setActiveSlide(dotIdx)}
-                title={`Chuyển đến slide ${dotIdx + 1}`}
-                className="min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer"
-                aria-label={`Chuyển đến slide ${dotIdx + 1}`}
-                aria-current={dotIdx === activeSlide ? 'true' : undefined}
-              >
-                <span
-                  className={`block transition-all rounded-full border-2 border-white/70 ${
-                    dotIdx === activeSlide
-                      ? 'w-7 h-3 bg-white shadow-xs'
-                      : 'w-3 h-3 bg-white/45 hover:bg-white/80'
-                  }`}
-                />
-              </button>
-            ))}
+            <div className="flex items-center">
+              {slides.map((_, dotIdx) => (
+                <button
+                  key={dotIdx}
+                  type="button"
+                  onClick={() => setActiveSlide(dotIdx)}
+                  title={`Chuyển đến slide ${dotIdx + 1}`}
+                  className="min-w-[44px] min-h-[48px] flex items-center justify-center cursor-pointer"
+                  aria-label={`Chuyển đến slide ${dotIdx + 1}`}
+                  aria-current={dotIdx === activeSlide ? 'true' : undefined}
+                >
+                  <span
+                    className={`block transition-all rounded-full ${
+                      dotIdx === activeSlide
+                        ? 'w-7 h-3 bg-indigo-600 shadow-xs'
+                        : 'w-3 h-3 bg-slate-300 hover:bg-slate-400'
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNext}
+              title="Slide kế tiếp"
+              aria-label="Slide kế tiếp"
+              className="min-w-[48px] min-h-[48px] rounded-full bg-white border-2 border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-indigo-700 flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
           </div>
 
-          <div className="absolute bottom-2.5 right-4 hidden md:block text-[10px] font-mono font-bold tracking-widest text-white/70">
+          <span className="text-[11px] font-mono font-bold tracking-widest text-slate-500">
             {String(activeSlide + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}
-          </div>
+          </span>
         </div>
       </section>
 
