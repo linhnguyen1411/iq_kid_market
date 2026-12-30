@@ -572,14 +572,23 @@ export interface JoinClassPreview {
 }
 
 export interface JoinActivityPreview {
+  activity_code?: string;
+  title?: string;
   activity_title: string;
+  description?: string | null;
   class_name: string;
   teacher_name: string;
   source_type: string;
   source_id: string;
+  template_code?: string | null;
   game_title?: string | null;
   game_thumbnail?: string | null;
+  exam_id?: string | null;
+  exam_question_count?: number | null;
+  exam_duration_minutes?: number | null;
   allow_guest: boolean;
+  max_attempts?: number;
+  end_at?: string | null;
   status: string;
 }
 
@@ -646,6 +655,256 @@ export interface LiveEventEnvelope<T = any> {
   seq: number;
   timestamp: string;
   data: T;
+}
+
+// ==================== EXAM REVIEW (ÔN THI) ====================
+
+export type ExamSlotDraft =
+  | {
+      key: string;
+      kind: 'manual';
+      prompt: string;
+      options: string[];
+      answerIndex: number | null;
+      explanation: string;
+    }
+  | {
+      key: string;
+      kind: 'bank';
+      bankId: string;
+      prompt: string;
+      options: string[];
+      answerIndex: number;
+      explanation: string;
+    };
+
+export interface ExamQuestionInput {
+  bank_question_id?: string | null;
+  prompt?: string | null;
+  options?: string[] | null;
+  answer_index?: number | null;
+  explanation?: string | null;
+  points?: number;
+}
+
+export interface ExamQuestion {
+  id: string;
+  order_num: number;
+  source: 'manual' | 'bank' | string;
+  bank_question_id?: string | null;
+  prompt: string;
+  options: string[];
+  answer_index: number;
+  explanation?: string | null;
+  points: number;
+}
+
+export interface Exam {
+  id: string;
+  title: string;
+  description?: string | null;
+  subject?: string | null;
+  grade?: number | null;
+  creator_id?: string | null;
+  creator_name?: string | null;
+  duration_minutes: number;
+  question_count: number;
+  status: string;
+  assigned_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ExamDetail extends Exam {
+  questions: ExamQuestion[];
+}
+
+export interface ExamBankItem {
+  id: string;
+  prompt: string;
+  options: string[];
+  answer_index: number;
+  explanation?: string | null;
+  grade?: number | null;
+  subject?: string | null;
+  topic?: string | null;
+  difficulty: number;
+  engine_code: string;
+  creator_id?: string | null;
+}
+
+export interface ExamBankList {
+  items: ExamBankItem[];
+  total: number;
+}
+
+export interface ExamCreatePayload {
+  title: string;
+  description?: string | null;
+  subject?: string | null;
+  grade?: number | null;
+  questions: ExamQuestionInput[];
+  save_to_bank?: boolean;
+}
+
+export interface ExamUpdatePayload {
+  title?: string;
+  description?: string | null;
+  subject?: string | null;
+  grade?: number | null;
+  questions?: ExamQuestionInput[];
+  save_to_bank?: boolean;
+}
+
+export interface ExamAssignPayload {
+  classroom_id: string;
+  title?: string;
+  description?: string;
+  allow_guest?: boolean;
+  max_attempts?: number;
+  end_at?: string | null;
+}
+
+export interface ExamAssignOut {
+  activity_id: string;
+  activity_code: string;
+  classroom_id: string;
+  classroom_name: string;
+  exam_id: string;
+  title: string;
+  status: string;
+  allow_guest: boolean;
+  max_attempts: number;
+  end_at?: string | null;
+}
+
+export interface ExamClassroom {
+  id: string;
+  name: string;
+  class_code: string;
+  grade?: number | null;
+  status: string;
+  teacher_id: string;
+  teacher_name?: string | null;
+  member_count: number;
+}
+
+export interface ExamAssignment {
+  activity_id: string;
+  activity_code: string;
+  classroom_id: string;
+  classroom_name: string;
+  exam_id: string;
+  title: string;
+  description?: string | null;
+  status: string;
+  allow_guest: boolean;
+  max_attempts: number;
+  end_at?: string | null;
+  created_at: string;
+  submitted_count: number;
+  total_students: number;
+}
+
+export interface ExamTakeQuestion {
+  id: string;
+  order_num: number;
+  prompt: string;
+  options: string[];
+  selected_index: number | null;
+}
+
+export interface ExamQuestionReview {
+  id: string;
+  order_num: number;
+  prompt: string;
+  options: string[];
+  correct_index: number;
+  selected_index: number | null;
+  is_correct: boolean;
+  explanation?: string | null;
+}
+
+export interface ExamAttemptResult {
+  attempt_id: string;
+  exam_id: string;
+  activity_id?: string | null;
+  title: string;
+  status: string;
+  question_count: number;
+  correct_count: number;
+  score: number;
+  duration_minutes: number;
+  started_at: string;
+  expires_at: string;
+  submitted_at?: string | null;
+  auto_submitted: boolean;
+  time_spent_sec: number;
+  attempts_used: number;
+  max_attempts: number;
+  can_retry: boolean;
+  review: ExamQuestionReview[];
+}
+
+export interface ExamAttemptState {
+  attempt_id: string;
+  exam_id: string;
+  activity_id?: string | null;
+  title: string;
+  status: 'in_progress' | 'submitted' | string;
+  duration_minutes: number;
+  question_count: number;
+  started_at: string;
+  expires_at: string;
+  server_time: string;
+  attempts_used: number;
+  max_attempts: number;
+  questions: ExamTakeQuestion[];
+  result?: ExamAttemptResult | null;
+}
+
+export interface ExamAttemptSummary {
+  attempt_id: string;
+  status: string;
+  started_at: string;
+  submitted_at?: string | null;
+  correct_count: number;
+  score: number;
+  auto_submitted: boolean;
+}
+
+export interface ExamActivityResultItem {
+  user_id: string;
+  display_name: string;
+  username?: string | null;
+  is_guest: boolean;
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'SUBMITTED' | string;
+  best_score?: number | null;
+  latest_score?: number | null;
+  attempt_count: number;
+  last_attempt_at?: string | null;
+  submitted_at?: string | null;
+  attempts: ExamAttemptSummary[];
+}
+
+export interface ExamActivityResults {
+  activity_id: string;
+  activity_title: string;
+  activity_code: string;
+  activity_status: string;
+  exam_id: string;
+  exam_title: string;
+  question_count: number;
+  duration_minutes: number;
+  classroom_id: string;
+  classroom_name: string;
+  max_attempts: number;
+  total_students: number;
+  submitted_count: number;
+  in_progress_count: number;
+  not_started_count: number;
+  average_best_score: number;
+  items: ExamActivityResultItem[];
 }
 
 

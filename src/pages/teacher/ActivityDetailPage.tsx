@@ -6,10 +6,11 @@ import {
   AlertCircle, HelpCircle, Radio
 } from 'lucide-react';
 
-import { ClassroomActivityDetail, ActivityParticipant, ActivityProgressMatrix } from '../../types';
+import { ClassroomActivityDetail, ActivityParticipant, ActivityProgressMatrix, ExamActivityResults } from '../../types';
 import { api } from '../../services/api';
 import { paths } from '../../routes/paths';
 import { playSynthSound } from '../../components/game-engines/soundUtils';
+import { ExamActivityResultsPanel } from '../../components/exams/ExamActivityResultsPanel';
 
 export const ActivityDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -17,6 +18,7 @@ export const ActivityDetailPage: React.FC = () => {
 
   const [data, setData] = useState<ClassroomActivityDetail | null>(null);
   const [matrix, setMatrix] = useState<ActivityProgressMatrix | null>(null);
+  const [examResults, setExamResults] = useState<ExamActivityResults | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,16 +33,25 @@ export const ActivityDetailPage: React.FC = () => {
       if (isManualRefresh) setRefreshing(true);
       else setLoading(true);
 
-      const [resDetail, resMatrix] = await Promise.all([
-        api.teacher.getActivity(id),
-        api.teacher.getProgressMatrix(id).catch(err => {
+      const resDetail = await api.teacher.getActivity(id);
+
+      if (resDetail.activity.source_type === 'exam') {
+        const resExam = await api.exams.activityResults(id).catch(err => {
+          console.warn('Could not fetch exam results:', err);
+          return null;
+        });
+        setData(resDetail);
+        setExamResults(resExam);
+        setMatrix(null);
+      } else {
+        const resMatrix = await api.teacher.getProgressMatrix(id).catch(err => {
           console.warn('Could not fetch progress matrix:', err);
           return null;
-        }),
-      ]);
-
-      setData(resDetail);
-      setMatrix(resMatrix);
+        });
+        setData(resDetail);
+        setMatrix(resMatrix);
+        setExamResults(null);
+      }
       setError(null);
     } catch (err: any) {
       console.error('Lỗi khi tải kết quả hoạt động:', err);
@@ -143,14 +154,25 @@ export const ActivityDetailPage: React.FC = () => {
   };
 
   // Matrix items & metrics
+  const isExam = activity.source_type === 'exam';
 
-  const totalStudents = matrix ? matrix.total_students : participants.length;
-  const completedCount = matrix ? matrix.completed_count : participants.filter(p => p.status === 'completed').length;
-  const inProgressCount = matrix ? matrix.in_progress_count : participants.filter(p => p.status === 'in_progress').length;
-  const notStartedCount = matrix ? matrix.not_started_count : 0;
-  const avgScore = matrix ? matrix.average_score : (participants.length > 0
-    ? Math.round(participants.reduce((sum, p) => sum + (p.score || 0), 0) / participants.length)
-    : 0);
+  const totalStudents = isExam && examResults
+    ? examResults.total_students
+    : (matrix ? matrix.total_students : participants.length);
+  const completedCount = isExam && examResults
+    ? examResults.submitted_count
+    : (matrix ? matrix.completed_count : participants.filter(p => p.status === 'completed').length);
+  const inProgressCount = isExam && examResults
+    ? examResults.in_progress_count
+    : (matrix ? matrix.in_progress_count : participants.filter(p => p.status === 'in_progress').length);
+  const notStartedCount = isExam && examResults
+    ? examResults.not_started_count
+    : (matrix ? matrix.not_started_count : 0);
+  const avgScore = isExam && examResults
+    ? examResults.average_best_score
+    : (matrix ? matrix.average_score : (participants.length > 0
+      ? Math.round(participants.reduce((sum, p) => sum + (p.score || 0), 0) / participants.length)
+      : 0));
 
   const displayItems = matrix ? matrix.items.filter(item => {
     if (filterStatus === 'ALL') return true;
@@ -201,6 +223,11 @@ export const ActivityDetailPage: React.FC = () => {
               {activity.status === 'closed' && '🔒 Đã đóng'}
               {activity.status === 'archived' && '📦 Đã lưu trữ'}
             </span>
+            {isExam && (
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                📝 Đề ôn thi • {examResults?.question_count ?? 30} câu • {examResults?.duration_minutes ?? 25} phút
+              </span>
+            )}
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
@@ -247,7 +274,7 @@ export const ActivityDetailPage: React.FC = () => {
             <span>{copiedLink ? 'Đã chép link' : 'Sao chép link làm bài'}</span>
           </button>
 
-          {activity.status === 'active' && (
+          {activity.status === 'active' && !isExam && (
             <button
               type="button"
               onClick={handleStartLive}
@@ -341,12 +368,20 @@ export const ActivityDetailPage: React.FC = () => {
           </div>
           <div>
             <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 block uppercase tracking-wider">Điểm TB</span>
-            <span className="text-xl sm:text-2xl font-black text-purple-600">{avgScore} ⭐</span>
+            <span className="text-xl sm:text-2xl font-black text-purple-600">
+              {isExam ? `${Number(avgScore || 0).toFixed(1)}/10` : `${avgScore} ⭐`}
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Progress Matrix Section */}
+      {/* Exam results or game progress matrix */}
+      {isExam ? (
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
+          <ExamActivityResultsPanel activityId={activity.id} />
+        </div>
+      ) : (
+      <>
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -555,6 +590,8 @@ export const ActivityDetailPage: React.FC = () => {
           </>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 };

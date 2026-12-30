@@ -51,6 +51,10 @@ export const JoinActivityPage: React.FC = () => {
     try {
       const res = await api.join.joinActivity(code);
       playSynthSound('powerup');
+      if (res.source_type === 'exam' || res.template_code === 'exam') {
+        navigate(paths.examTake(res.activity_id));
+        return;
+      }
       navigate(`/choi/${encodeURIComponent(res.source_id)}?activityId=${encodeURIComponent(res.activity_id)}`);
     } catch (err: any) {
       playSynthSound('incorrect');
@@ -76,6 +80,10 @@ export const JoinActivityPage: React.FC = () => {
       // 2. Tham gia bài tập
       const res = await api.join.joinActivity(code);
       playSynthSound('powerup');
+      if (res.source_type === 'exam' || res.template_code === 'exam') {
+        navigate(paths.examTake(res.activity_id));
+        return;
+      }
       navigate(`/choi/${encodeURIComponent(res.source_id)}?activityId=${encodeURIComponent(res.activity_id)}`);
     } catch (err: any) {
       playSynthSound('incorrect');
@@ -114,24 +122,43 @@ export const JoinActivityPage: React.FC = () => {
   }
 
   const isClosed = preview.status !== 'active';
+  const isExam = preview.source_type === 'exam' || preview.template_code === 'exam';
 
   return (
     <div className="max-w-md mx-auto my-8 p-6 sm:p-8 bg-white rounded-3xl border border-slate-200/80 shadow-xl text-center relative overflow-hidden">
-      {/* Game Thumbnail */}
+      {/* Game Thumbnail / Exam icon */}
       <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center text-4xl mx-auto mb-4 shadow-md shadow-indigo-100">
-        {preview.game_thumbnail || '🎮'}
+        {isExam ? '📝' : (preview.game_thumbnail || '🎮')}
       </div>
 
       <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold mb-2">
-        <span>Bài tập lớp: {preview.class_name}</span>
+        <span>{isExam ? 'Đề ôn thi lớp' : 'Bài tập lớp'}: {preview.class_name}</span>
       </div>
 
       <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
         {preview.activity_title}
       </h1>
-      <p className="text-xs text-slate-500 mt-1">
-        Trò chơi: <span className="font-bold text-slate-700">{preview.game_title}</span> • Thầy cô: <span className="font-bold text-slate-700">{preview.teacher_name}</span>
-      </p>
+      {isExam ? (
+        <p className="text-xs text-slate-500 mt-1">
+          <span className="font-bold text-slate-700">
+            {preview.exam_question_count ?? 30} câu hỏi • {preview.exam_duration_minutes ?? 25} phút
+          </span>{' '}
+          • Thầy cô: <span className="font-bold text-slate-700">{preview.teacher_name}</span>
+        </p>
+      ) : (
+        <p className="text-xs text-slate-500 mt-1">
+          Trò chơi: <span className="font-bold text-slate-700">{preview.game_title}</span> • Thầy cô: <span className="font-bold text-slate-700">{preview.teacher_name}</span>
+        </p>
+      )}
+
+      {isExam && !isClosed && (
+        <div className="mt-4 p-3 rounded-2xl bg-indigo-50/60 border border-indigo-100 text-left text-[11px] text-indigo-900 font-medium leading-relaxed">
+          <p className="font-black mb-1">Quy chế làm bài:</p>
+          <p>• Làm bài trong {preview.exam_duration_minutes ?? 25} phút, hết giờ hệ thống tự nộp.</p>
+          <p>• Chọn đáp án nào sẽ lưu ngay câu đó (danh sách câu chuyển xanh), có thể quay lại sửa trước khi nộp.</p>
+          <p>• Sau khi nộp sẽ có tổng kết điểm thang 10 và xem lại từng câu.</p>
+        </div>
+      )}
 
       {isClosed ? (
         <div className="mt-6 p-5 rounded-2xl bg-amber-50 border border-amber-200 text-center">

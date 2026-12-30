@@ -40,6 +40,11 @@ interface StudentActivity {
   completed_at?: string | null;
   teacher_feedback?: string | null;
   teacher_graded_at?: string | null;
+  exam_id?: string | null;
+  exam_question_count?: number | null;
+  exam_duration_minutes?: number | null;
+  exam_best_score?: number | null;
+  exam_latest_score?: number | null;
 }
 
 export const StudentClassesPage: React.FC = () => {
@@ -459,6 +464,14 @@ export const StudentClassesPage: React.FC = () => {
               {filteredActivities.map((act) => {
                 const isCompleted = act.my_status === 'completed';
                 const isPending = !isCompleted;
+                const isExam = act.source_type === 'exam';
+                const examBestScore =
+                  isExam && act.exam_best_score !== null && act.exam_best_score !== undefined
+                    ? Number(act.exam_best_score)
+                    : null;
+                const scoreText = isExam
+                  ? `${examBestScore !== null ? examBestScore.toFixed(1) : act.my_score}/10`
+                  : `${act.my_score}đ`;
 
                 return (
                   <div
@@ -477,8 +490,16 @@ export const StudentClassesPage: React.FC = () => {
                               : 'bg-amber-50 text-amber-700 border border-amber-200'
                           }`}
                         >
-                          {isCompleted ? `🟢 Đã nộp (${act.my_score}đ)` : '🟠 Chưa nộp'}
+                          {isCompleted ? `🟢 Đã nộp (${scoreText})` : '🟠 Chưa nộp'}
                         </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        {isExam && (
+                          <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                            📝 Đề ôn thi • {act.exam_question_count ?? 30} câu • {act.exam_duration_minutes ?? 25} phút
+                          </span>
+                        )}
                       </div>
 
                       <h3 className="text-base font-black text-slate-900 line-clamp-1">{act.title}</h3>
@@ -513,7 +534,9 @@ export const StudentClassesPage: React.FC = () => {
                         <div className="p-2 rounded-xl bg-slate-50 border border-slate-100">
                           <span className="text-[10px] text-slate-400 font-bold block uppercase">Điểm cao nhất</span>
                           <span className="font-black text-emerald-600">
-                            {act.my_score > 0 ? `${act.my_score} đ` : '—'}
+                            {isExam
+                              ? (examBestScore !== null ? `${examBestScore.toFixed(1)}/10` : '—')
+                              : (act.my_score > 0 ? `${act.my_score} đ` : '—')}
                           </span>
                         </div>
                       </div>
@@ -528,6 +551,10 @@ export const StudentClassesPage: React.FC = () => {
                         type="button"
                         onClick={() => {
                           playSynthSound('click');
+                          if (isExam) {
+                            navigate(paths.examTake(act.activity_id));
+                            return;
+                          }
                           navigate(paths.joinActivity(act.activity_code));
                         }}
                         className={`px-4 py-2 rounded-xl font-black text-xs transition-all shadow-xs cursor-pointer flex items-center gap-1.5 ${
@@ -536,7 +563,7 @@ export const StudentClassesPage: React.FC = () => {
                             : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-200'
                         }`}
                       >
-                        <span>{isCompleted ? 'Làm lại bài' : 'Làm bài ngay'}</span>
+                        <span>{isExam ? (isCompleted ? 'Làm lại' : 'Vào làm bài') : (isCompleted ? 'Làm lại bài' : 'Làm bài ngay')}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     </div>

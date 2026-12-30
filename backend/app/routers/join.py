@@ -104,14 +104,29 @@ def preview_activity(
     teacher_name = act.teacher.name if act.teacher else "Thầy/Cô giáo"
 
     template_code = None
+    game_title = None
+    game_thumbnail = None
+    exam_id = None
+    exam_question_count = None
+    exam_duration_minutes = None
     if act.source_type == "game":
         game = db.get(models.Game, act.source_id)
         if game:
             template_code = game.template_code
+            game_title = game.title
+            game_thumbnail = game.thumbnail
+    elif act.source_type == "exam":
+        exam = db.get(models.Exam, act.source_id)
+        if exam and exam.status != "archived":
+            exam_id = exam.id
+            exam_question_count = len(exam.questions) or exam.question_count
+            exam_duration_minutes = exam.duration_minutes
+            template_code = "exam"
 
     return schemas.JoinActivityPreviewOut(
         activity_code=act.activity_code,
         title=act.title,
+        activity_title=act.title,
         description=act.description,
         class_name=class_name,
         teacher_name=teacher_name,
@@ -122,6 +137,11 @@ def preview_activity(
         source_type=act.source_type,
         source_id=act.source_id,
         template_code=template_code,
+        game_title=game_title,
+        game_thumbnail=game_thumbnail,
+        exam_id=exam_id,
+        exam_question_count=exam_question_count,
+        exam_duration_minutes=exam_duration_minutes,
     )
 
 
@@ -380,12 +400,26 @@ def join_activity(
                 detail=f"Bạn đã hết số lần làm bài cho hoạt động này (Tối đa {act.max_attempts} lần)!",
             )
 
-    # 3. Tải nội dung màn chơi từ snapshot bất biến
+    # 3. Tải nội dung màn chơi / đề ôn thi
     levels = []
     game_title = act.title
     template_code = "quiz"
+    exam_id = None
+    exam_question_count = None
+    exam_duration_minutes = None
 
-    if act.source_type == "game":
+    if act.source_type == "exam":
+        exam = db.get(models.Exam, act.source_id)
+        if not exam or exam.status == "archived":
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Đề ôn thi không tồn tại hoặc đã bị lưu trữ!",
+            )
+        exam_id = exam.id
+        exam_question_count = len(exam.questions) or exam.question_count
+        exam_duration_minutes = exam.duration_minutes
+        template_code = "exam"
+    elif act.source_type == "game":
         game = db.get(models.Game, act.source_id)
         if game:
             game_title = game.title
@@ -415,6 +449,9 @@ def join_activity(
         "source_id": act.source_id,
         "template_code": template_code,
         "levels": levels,
+        "exam_id": exam_id,
+        "exam_question_count": exam_question_count,
+        "exam_duration_minutes": exam_duration_minutes,
         "participant_id": participant.id,
         "attempt_count": participant.attempt_count,
         "max_attempts": act.max_attempts,
@@ -492,6 +529,7 @@ def get_student_activities(
     )
 
     result = []
+    exam_cache: dict = {}
     for a in activities:
         p = (
             db.query(models.ActivityParticipant)
@@ -499,7 +537,7 @@ def get_student_activities(
             .first()
         )
         c = a.classroom
-        result.append({
+        item = {
             "activity_id": a.id,
             "activity_code": a.activity_code,
             "title": a.title,
@@ -518,7 +556,35 @@ def get_student_activities(
             "completed_at": p.completed_at.isoformat() if (p and p.completed_at) else None,
             "teacher_feedback": p.teacher_feedback if p else None,
             "teacher_graded_at": p.teacher_graded_at.isoformat() if (p and p.teacher_graded_at) else None,
-        })
+        }
+
+        if a.source_type == "exam":
+            exam = exam_cache.get(a.source_id)
+            if exam is None:
+                exam = db.get(models.Exam, a.source_id)
+                exam_cache[a.source_id] = exam or False
+            if exam:
+                item["exam_id"] = exam.id
+                item["exam_question_count"] = len(exam.questions) or exam.question_count
+                item["exam_duration_minutes"] = exam.duration_minutes
+            submitted_attempts = (
+                db.query(models.ExamAttempt)
+                .filter_by(
+                    exam_id=a.source_id,
+                    activity_id=a.id,
+                    user_id=current_user.id,
+                    status="submitted",
+                )
+                .order_by(models.ExamAttempt.submitted_at.desc())
+                .all()
+            )
+            if submitted_attempts:
+                scores = [at.score for at in submitted_attempts]
+                item["exam_best_score"] = max(scores)
+                item["exam_latest_score"] = scores[0]
+                item["my_score"] = int(round(max(scores)))
+
+        result.append(item)
 
     return result
 

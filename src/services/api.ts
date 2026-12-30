@@ -11,6 +11,10 @@ import {
   LiveSession, LiveSnapshot, LiveTicketOut,
   ChildProfile, SessionFeatures, PublicFeatures, User, Wallet,
   TopupOrder, WalletOverview, ParentTopupOrdersResponse, AdminTopupListResponse,
+  Exam, ExamDetail, ExamBankList, ExamBankItem,
+  ExamCreatePayload, ExamUpdatePayload,
+  ExamAssignPayload, ExamAssignOut, ExamClassroom, ExamAssignment,
+  ExamAttemptState, ExamAttemptResult, ExamActivityResults,
 } from '../types';
 
 export interface AuthResponse {
@@ -1330,7 +1334,15 @@ export const api = {
         source_type: string;
         source_id: string;
         title: string;
+        template_code?: string;
         levels: any[];
+        exam_id?: string | null;
+        exam_question_count?: number | null;
+        exam_duration_minutes?: number | null;
+        participant_id?: string;
+        attempt_count?: number;
+        max_attempts?: number;
+        score?: number;
       }>(`/join/activity/${encodeURIComponent(code)}`, {
         method: 'POST',
       }),
@@ -1376,7 +1388,104 @@ export const api = {
         completed_at?: string | null;
         teacher_feedback?: string | null;
         teacher_graded_at?: string | null;
+        exam_id?: string | null;
+        exam_question_count?: number | null;
+        exam_duration_minutes?: number | null;
+        exam_best_score?: number | null;
+        exam_latest_score?: number | null;
       }>>('/student/activities'),
+  },
+
+  // ---------- EXAM REVIEW (ÔN THI) ----------
+  exams: {
+    list: (includeArchived = false) =>
+      apiRequest<Exam[]>(`/exams${includeArchived ? '?include_archived=true' : ''}`),
+
+    create: (payload: ExamCreatePayload) =>
+      apiRequest<ExamDetail>('/exams', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+
+    get: (examId: string) =>
+      apiRequest<ExamDetail>(`/exams/${encodeURIComponent(examId)}`),
+
+    update: (examId: string, payload: ExamUpdatePayload) =>
+      apiRequest<ExamDetail>(`/exams/${encodeURIComponent(examId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }),
+
+    remove: (examId: string) =>
+      apiRequest<{ message: string; id: string; status: string }>(`/exams/${encodeURIComponent(examId)}`, {
+        method: 'DELETE',
+      }),
+
+    bank: (params?: { grade?: number; subject?: string; search?: string; limit?: number }) => {
+      const qs = new URLSearchParams();
+      if (params?.grade) qs.set('grade', String(params.grade));
+      if (params?.subject) qs.set('subject', params.subject);
+      if (params?.search) qs.set('search', params.search);
+      if (params?.limit) qs.set('limit', String(params.limit));
+      const query = qs.toString();
+      return apiRequest<ExamBankList>(`/exams/bank${query ? `?${query}` : ''}`);
+    },
+
+    randomBank: (params: {
+      count?: number;
+      grade?: number;
+      subject?: string;
+      search?: string;
+      exclude_ids?: string[];
+    }) => {
+      const qs = new URLSearchParams();
+      if (params.count) qs.set('count', String(params.count));
+      if (params.grade) qs.set('grade', String(params.grade));
+      if (params.subject) qs.set('subject', params.subject);
+      if (params.search) qs.set('search', params.search);
+      if (params.exclude_ids && params.exclude_ids.length > 0) {
+        qs.set('exclude_ids', params.exclude_ids.join(','));
+      }
+      const query = qs.toString();
+      return apiRequest<ExamBankList>(`/exams/bank/random${query ? `?${query}` : ''}`);
+    },
+
+    classrooms: () =>
+      apiRequest<ExamClassroom[]>('/exams/classrooms'),
+
+    assign: (examId: string, payload: ExamAssignPayload) =>
+      apiRequest<ExamAssignOut>(`/exams/${encodeURIComponent(examId)}/assign`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+
+    assignments: (examId: string) =>
+      apiRequest<ExamAssignment[]>(`/exams/${encodeURIComponent(examId)}/assignments`),
+
+    startAttempt: (activityId: string) =>
+      apiRequest<ExamAttemptState>(`/exams/activities/${encodeURIComponent(activityId)}/start`, {
+        method: 'POST',
+      }),
+
+    saveAnswer: (attemptId: string, examQuestionId: string, selectedIndex: number | null) =>
+      apiRequest<{ success: boolean; exam_question_id: string; selected_index: number | null; saved_at: string }>(
+        `/exams/attempts/${encodeURIComponent(attemptId)}/answer`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ exam_question_id: examQuestionId, selected_index: selectedIndex }),
+        },
+      ),
+
+    submitAttempt: (attemptId: string) =>
+      apiRequest<ExamAttemptResult>(`/exams/attempts/${encodeURIComponent(attemptId)}/submit`, {
+        method: 'POST',
+      }),
+
+    getAttempt: (attemptId: string) =>
+      apiRequest<ExamAttemptResult>(`/exams/attempts/${encodeURIComponent(attemptId)}`),
+
+    activityResults: (activityId: string) =>
+      apiRequest<ExamActivityResults>(`/exams/activities/${encodeURIComponent(activityId)}/results`),
   },
 
   // ---------- CLASSROOM LIVE (PHASE T12) ----------

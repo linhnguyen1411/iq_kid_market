@@ -567,6 +567,12 @@ def create_classroom_activity(
             average_score=0.0,
         )
 
+    if body.source_type == "exam":
+        raise HTTPException(
+            status_code=400,
+            detail="Đề ôn thi cần được giao từ mục Ôn thi để cấu hình thời gian làm bài và theo dõi kết quả!",
+        )
+
     snapshot_version_id = None
     source_type = body.source_type
     source_id = body.source_id

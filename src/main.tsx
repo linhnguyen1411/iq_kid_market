@@ -28,6 +28,8 @@ const PlayGameRoute = lazy(() => import('./pages/PlayGameRoute'));
 const TeacherDashboardPage = lazy(() => import('./pages/teacher/TeacherDashboardPage'));
 const ClassroomDetailPage = lazy(() => import('./pages/teacher/ClassroomDetailPage'));
 const ActivityDetailPage = lazy(() => import('./pages/teacher/ActivityDetailPage'));
+const ExamManagerPage = lazy(() => import('./pages/teacher/ExamManagerPage'));
+const ExamTakePage = lazy(() => import('./pages/exam/ExamTakePage'));
 const JoinClassPage = lazy(() => import('./pages/join/JoinClassPage'));
 const JoinActivityPage = lazy(() => import('./pages/join/JoinActivityPage'));
 const JoinCodeInputPage = lazy(() => import('./pages/join/JoinCodeInputPage'));
@@ -80,7 +82,11 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="teacher/activities/:id" element={<TeacherRoute><ActivityDetailPage /></TeacherRoute>} />
                 <Route path="teacher/activity/:id" element={<TeacherRoute><ActivityDetailPage /></TeacherRoute>} />
                 <Route path="teacher/live/:sessionId" element={<TeacherRoute><LiveTeacherRoomPage /></TeacherRoute>} />
+                <Route path="teacher/de-on-thi" element={<TeacherRoute><ExamManagerPage /></TeacherRoute>} />
                 <Route path="live/:sessionId" element={<LiveStudentRoomPage />} />
+
+                {/* Exam review (Ôn thi) */}
+                <Route path="on-thi/:activityId" element={<ExamTakePage />} />
 
                 {/* Student Classroom & Homework Hub */}
                 <Route path="lop-hoc" element={<StudentClassesPage />} />
@@ -101,6 +107,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="admin/scratch" element={<AdminCmsPage />} />
                 <Route path="admin/the-loai" element={<AdminCmsPage />} />
                 <Route path="admin/nap-vi" element={<AdminCmsPage />} />
+                <Route path="admin/on-thi" element={<AdminCmsPage />} />
 
                 {/* Legal pages */}
                 <Route path="dieu-khoan" element={<LegalPage kind="terms" />} />

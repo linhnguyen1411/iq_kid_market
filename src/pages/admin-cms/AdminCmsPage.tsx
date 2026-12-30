@@ -3,7 +3,7 @@ import { Link, Navigate, NavLink, useLocation, useSearchParams, useNavigate } fr
 import {
   LayoutDashboard, Users, Gamepad2, Tags, BookOpen, Code, CreditCard,
   ArrowLeft, CheckCircle2, XCircle, RefreshCw, Search, Eye, EyeOff, X, Pencil, Plus, Trash2, ExternalLink,
-  Filter, GraduationCap, SlidersHorizontal
+  Filter, GraduationCap, SlidersHorizontal, FileText
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../services/api';
@@ -14,9 +14,10 @@ import { useAppData } from '../../layouts/AppShell';
 import { AdminLevelBuilderTab } from './AdminLevelBuilderTab';
 import { AdminScratchTab } from './AdminScratchTab';
 import { AdminTopupsTab } from './AdminTopupsTab';
+import { ExamManager } from '../../components/exams/ExamManager';
 import { SeoHead } from '../../components/common/SeoHead';
 
-type CmsTab = 'dashboard' | 'users' | 'games' | 'builder' | 'scratch' | 'categories' | 'topups';
+type CmsTab = 'dashboard' | 'users' | 'games' | 'builder' | 'scratch' | 'categories' | 'topups' | 'exams';
 
 const ROLE_OPTIONS = ['admin', 'teacher', 'creator', 'student', 'member'] as const;
 
@@ -86,6 +87,7 @@ function tabFromPath(pathname: string): CmsTab {
   if (pathname.startsWith(paths.admin.scratch)) return 'scratch';
   if (pathname.startsWith(paths.admin.categories)) return 'categories';
   if (pathname.startsWith(paths.admin.topups)) return 'topups';
+  if (pathname.startsWith(paths.admin.exams)) return 'exams';
   return 'dashboard';
 }
 
@@ -324,6 +326,7 @@ export default function AdminCmsPage() {
     { to: paths.admin.users, id: 'users', label: 'Người dùng', icon: <Users className="w-4 h-4" /> },
     { to: paths.admin.games, id: 'games', label: 'Kho game & Duyệt', icon: <Gamepad2 className="w-4 h-4" /> },
     { to: paths.admin.builder, id: 'builder', label: 'Thiết kế màn chơi', icon: <BookOpen className="w-4 h-4" /> },
+    { to: paths.admin.exams, id: 'exams', label: 'Ôn thi', icon: <FileText className="w-4 h-4" /> },
     { to: paths.admin.scratch, id: 'scratch', label: 'Lập trình Scratch', icon: <Code className="w-4 h-4" /> },
     { to: paths.admin.categories, id: 'categories', label: 'Thể loại game', icon: <Tags className="w-4 h-4" /> },
     ...(storeEnabled
@@ -1699,6 +1702,10 @@ export default function AdminCmsPage() {
 
       {tab === 'scratch' && (
         <AdminScratchTab />
+      )}
+
+      {tab === 'exams' && (
+        <ExamManager role="admin" />
       )}
 
       {tab === 'topups' && (

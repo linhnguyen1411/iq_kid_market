@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users, BookOpen, Plus, Sparkles, Copy, Check,
-  ExternalLink, Settings, Layers, Trophy, Clock
+  ExternalLink, Settings, Layers, Trophy, Clock, FileText
 } from 'lucide-react';
 import { Classroom, ClassroomActivity, Game } from '../../types';
 import { api } from '../../services/api';
@@ -134,6 +134,16 @@ export const TeacherDashboardPage: React.FC = () => {
           >
             <Settings className="w-4 h-4" />
             <span>Studio Game</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate(paths.teacherExams)}
+            className="flex-1 md:flex-initial px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm transition-all border border-white/20 flex items-center justify-center gap-2 cursor-pointer"
+            title="Tạo đề ôn thi 30 câu - 25 phút cho lớp"
+          >
+            <FileText className="w-4 h-4" />
+            <span>Đề ôn thi</span>
           </button>
         </div>
 

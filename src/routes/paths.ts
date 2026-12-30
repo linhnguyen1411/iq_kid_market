@@ -13,6 +13,8 @@ export const paths = {
   teacherClassDetail: (id: string) => `/teacher/classes/${encodeURIComponent(id)}`,
   teacherActivityDetail: (id: string) => `/teacher/activities/${encodeURIComponent(id)}`,
   teacherLiveRoom: (sessionId: string) => `/teacher/live/${encodeURIComponent(sessionId)}`,
+  teacherExams: '/teacher/de-on-thi',
+  examTake: (activityId: string) => `/on-thi/${encodeURIComponent(activityId)}`,
   studentClasses: '/lop-hoc',
   studentLiveRoom: (sessionId: string) => `/live/${encodeURIComponent(sessionId)}`,
   join: '/join',
@@ -29,6 +31,7 @@ export const paths = {
     scratch: '/admin/scratch',
     categories: '/admin/the-loai',
     topups: '/admin/nap-vi',
+    exams: '/admin/on-thi',
   },
 } as const;
 
@@ -41,6 +44,8 @@ export const pageTitles: Record<string, string> = {
   [paths.profile]: 'Hồ sơ — IQ Kids',
   [paths.studio]: 'Studio Sáng Tạo — IQ Kids',
   [paths.teacher]: 'Quản lý Lớp học & Giao bài — IQ Kids',
+  [paths.teacherExams]: 'Đề ôn thi — IQ Kids',
+  [paths.admin.exams]: 'Quản lý đề ôn thi — IQ Kids',
   [paths.studentClasses]: 'Lớp học của em — IQ Kids',
   [paths.join]: 'Tham gia Lớp học — IQ Kids',
   [paths.terms]: 'Điều khoản sử dụng — IQ Kids',
@@ -57,5 +62,6 @@ export const pageTitles: Record<string, string> = {
 
 export function titleForPath(pathname: string): string {
   if (pathname.startsWith('/choi/')) return 'Chơi game — IQ Kids';
+  if (pathname.startsWith('/on-thi/')) return 'Làm bài ôn thi — IQ Kids';
   return pageTitles[pathname] || 'IQ Kids — Học vui qua trò chơi trí tuệ & lập trình';
 }

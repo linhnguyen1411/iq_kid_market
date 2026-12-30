@@ -712,3 +712,93 @@ class ServiceRuntimeConfig(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
+class Exam(Base):
+    """Đề ôn thi (30 câu trắc nghiệm, 25 phút) do Giáo viên/Admin tạo."""
+    __tablename__ = "exams"
+
+    id = Column(String(80), primary_key=True)  # "exm_<uuid12>"
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True)
+    subject = Column(String(50), nullable=True, index=True)
+    grade = Column(Integer, nullable=True, index=True)
+    creator_id = Column(String(50), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    duration_minutes = Column(Integer, nullable=False, default=25)
+    question_count = Column(Integer, nullable=False, default=30)
+    status = Column(String(20), nullable=False, default="published", index=True)  # published | archived
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    creator = relationship("User")
+    questions = relationship(
+        "ExamQuestion",
+        back_populates="exam",
+        cascade="all, delete-orphan",
+        order_by="ExamQuestion.order_num",
+    )
+    attempts = relationship("ExamAttempt", back_populates="exam", cascade="all, delete-orphan")
+
+
+class ExamQuestion(Base):
+    """Câu hỏi đã chốt bản sao trong đề ôn thi (tự soạn hoặc chép từ ngân hàng câu hỏi)."""
+    __tablename__ = "exam_questions"
+
+    id = Column(String(80), primary_key=True)  # "exq_<uuid12>"
+    exam_id = Column(String(80), ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True)
+    order_num = Column(Integer, nullable=False)
+    source = Column(String(20), nullable=False, default="manual")  # manual | bank
+    bank_question_id = Column(String(80), ForeignKey("questions.id", ondelete="SET NULL"), nullable=True, index=True)
+    prompt = Column(Text, nullable=False)
+    options = Column(JSON().with_variant(JSONB, "postgresql"), nullable=False, default=list)
+    answer_index = Column(Integer, nullable=False)
+    explanation = Column(Text, nullable=True)
+    points = Column(Integer, nullable=False, default=1)
+
+    exam = relationship("Exam", back_populates="questions")
+
+    __table_args__ = (
+        UniqueConstraint("exam_id", "order_num", name="uq_exam_question_order"),
+    )
+
+
+class ExamAttempt(Base):
+    """Một lượt làm đề ôn thi của học sinh (đồng hồ do server tính)."""
+    __tablename__ = "exam_attempts"
+
+    id = Column(String(80), primary_key=True)  # "exa_<uuid16>"
+    exam_id = Column(String(80), ForeignKey("exams.id", ondelete="CASCADE"), nullable=False, index=True)
+    activity_id = Column(String(50), ForeignKey("classroom_activities.id", ondelete="SET NULL"), nullable=True, index=True)
+    classroom_id = Column(String(50), ForeignKey("classrooms.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id = Column(String(50), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    display_name = Column(String(150), nullable=False)
+    status = Column(String(20), nullable=False, default="in_progress", index=True)  # in_progress | submitted
+    started_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    submitted_at = Column(DateTime, nullable=True)
+    auto_submitted = Column(Boolean, nullable=False, default=False)
+    question_count = Column(Integer, nullable=False, default=0)
+    correct_count = Column(Integer, nullable=False, default=0)
+    score = Column(Float, nullable=False, default=0.0)  # thang điểm 10
+    time_spent_sec = Column(Integer, nullable=False, default=0)
+
+    exam = relationship("Exam", back_populates="attempts")
+    answers = relationship("ExamAnswer", back_populates="attempt", cascade="all, delete-orphan")
+
+
+class ExamAnswer(Base):
+    """Đáp án học sinh đã chọn cho từng câu trong lượt làm đề ôn thi."""
+    __tablename__ = "exam_answers"
+
+    id = Column(String(80), primary_key=True)  # "exans_<uuid16>"
+    attempt_id = Column(String(80), ForeignKey("exam_attempts.id", ondelete="CASCADE"), nullable=False, index=True)
+    exam_question_id = Column(String(80), ForeignKey("exam_questions.id", ondelete="CASCADE"), nullable=False, index=True)
+    selected_index = Column(Integer, nullable=True)
+    is_correct = Column(Boolean, nullable=True)
+    answered_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    attempt = relationship("ExamAttempt", back_populates="answers")
+
+    __table_args__ = (
+        UniqueConstraint("attempt_id", "exam_question_id", name="uq_exam_answer"),
+    )
+
+

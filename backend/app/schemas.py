@@ -1486,6 +1486,7 @@ class JoinClassPreviewOut(BaseModel):
 class JoinActivityPreviewOut(BaseModel):
     activity_code: str
     title: str
+    activity_title: Optional[str] = None
     description: Optional[str] = None
     class_name: str
     teacher_name: str
@@ -1496,6 +1497,11 @@ class JoinActivityPreviewOut(BaseModel):
     source_type: str = "game"
     source_id: str = ""
     template_code: Optional[str] = None
+    game_title: Optional[str] = None
+    game_thumbnail: Optional[str] = None
+    exam_id: Optional[str] = None
+    exam_question_count: Optional[int] = None
+    exam_duration_minutes: Optional[int] = None
 
 
 class JoinClassIn(BaseModel):
@@ -1557,4 +1563,243 @@ class LiveSnapshotOut(BaseModel):
     current_level_num: int = 1
     online_count: int = 0
     server_time: datetime
+
+
+# ---------- Exam Review (Ôn thi) Schemas ----------
+EXAM_QUESTION_COUNT = 30
+EXAM_DURATION_MINUTES = 25
+
+
+class ExamQuestionIn(BaseModel):
+    bank_question_id: Optional[str] = None
+    prompt: Optional[str] = None
+    options: Optional[list[str]] = None
+    answer_index: Optional[int] = None
+    explanation: Optional[str] = None
+    points: int = 1
+
+
+class ExamCreateIn(BaseModel):
+    title: str
+    description: Optional[str] = None
+    subject: Optional[str] = None
+    grade: Optional[int] = None
+    questions: list[ExamQuestionIn]
+    save_to_bank: bool = False
+
+
+class ExamUpdateIn(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    subject: Optional[str] = None
+    grade: Optional[int] = None
+    questions: Optional[list[ExamQuestionIn]] = None
+    save_to_bank: bool = False
+
+
+class ExamQuestionOut(BaseModel):
+    id: str
+    order_num: int
+    source: str
+    bank_question_id: Optional[str] = None
+    prompt: str
+    options: list[str]
+    answer_index: int
+    explanation: Optional[str] = None
+    points: int = 1
+
+
+class ExamOut(BaseModel):
+    id: str
+    title: str
+    description: Optional[str] = None
+    subject: Optional[str] = None
+    grade: Optional[int] = None
+    creator_id: Optional[str] = None
+    creator_name: Optional[str] = None
+    duration_minutes: int = EXAM_DURATION_MINUTES
+    question_count: int = EXAM_QUESTION_COUNT
+    status: str = "published"
+    assigned_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class ExamDetailOut(ExamOut):
+    questions: list[ExamQuestionOut] = []
+
+
+class ExamBankItemOut(BaseModel):
+    id: str
+    prompt: str
+    options: list[str]
+    answer_index: int
+    explanation: Optional[str] = None
+    grade: Optional[int] = None
+    subject: Optional[str] = None
+    topic: Optional[str] = None
+    difficulty: int = 1
+    engine_code: str = "quiz"
+    creator_id: Optional[str] = None
+
+
+class ExamBankListOut(BaseModel):
+    items: list[ExamBankItemOut] = []
+    total: int = 0
+
+
+class ExamClassroomOut(BaseModel):
+    id: str
+    name: str
+    class_code: str
+    grade: Optional[int] = None
+    status: str
+    teacher_id: str
+    teacher_name: Optional[str] = None
+    member_count: int = 0
+
+
+class ExamAssignmentOut(BaseModel):
+    activity_id: str
+    activity_code: str
+    classroom_id: str
+    classroom_name: str
+    exam_id: str
+    title: str
+    description: Optional[str] = None
+    status: str
+    allow_guest: bool = True
+    max_attempts: int = 0
+    end_at: Optional[datetime] = None
+    created_at: datetime
+    submitted_count: int = 0
+    total_students: int = 0
+
+
+class ExamAssignIn(BaseModel):
+    classroom_id: str
+    title: Optional[str] = None
+    description: Optional[str] = None
+    allow_guest: bool = True
+    max_attempts: int = 0
+    end_at: Optional[datetime] = None
+
+
+class ExamAssignOut(BaseModel):
+    activity_id: str
+    activity_code: str
+    classroom_id: str
+    classroom_name: str
+    exam_id: str
+    title: str
+    status: str
+    allow_guest: bool
+    max_attempts: int
+    end_at: Optional[datetime] = None
+
+
+class ExamTakeQuestionOut(BaseModel):
+    id: str
+    order_num: int
+    prompt: str
+    options: list[str]
+    selected_index: Optional[int] = None
+
+
+class ExamQuestionReviewOut(BaseModel):
+    id: str
+    order_num: int
+    prompt: str
+    options: list[str]
+    correct_index: int
+    selected_index: Optional[int] = None
+    is_correct: bool = False
+    explanation: Optional[str] = None
+
+
+class ExamAttemptResultOut(BaseModel):
+    attempt_id: str
+    exam_id: str
+    activity_id: Optional[str] = None
+    title: str
+    status: str
+    question_count: int
+    correct_count: int
+    score: float
+    duration_minutes: int = EXAM_DURATION_MINUTES
+    started_at: datetime
+    expires_at: datetime
+    submitted_at: Optional[datetime] = None
+    auto_submitted: bool = False
+    time_spent_sec: int = 0
+    attempts_used: int = 0
+    max_attempts: int = 0
+    can_retry: bool = True
+    review: list[ExamQuestionReviewOut] = []
+
+
+class ExamAttemptStateOut(BaseModel):
+    attempt_id: str
+    exam_id: str
+    activity_id: Optional[str] = None
+    title: str
+    status: str  # in_progress | submitted
+    duration_minutes: int = EXAM_DURATION_MINUTES
+    question_count: int = EXAM_QUESTION_COUNT
+    started_at: datetime
+    expires_at: datetime
+    server_time: datetime
+    attempts_used: int = 0
+    max_attempts: int = 0
+    questions: list[ExamTakeQuestionOut] = []
+    result: Optional[ExamAttemptResultOut] = None
+
+
+class ExamAnswerIn(BaseModel):
+    exam_question_id: str
+    selected_index: Optional[int] = None
+
+
+class ExamAttemptSummaryOut(BaseModel):
+    attempt_id: str
+    status: str
+    started_at: datetime
+    submitted_at: Optional[datetime] = None
+    correct_count: int = 0
+    score: float = 0.0
+    auto_submitted: bool = False
+
+
+class ExamActivityResultItemOut(BaseModel):
+    user_id: str
+    display_name: str
+    username: Optional[str] = None
+    is_guest: bool = False
+    status: str  # NOT_STARTED | IN_PROGRESS | SUBMITTED
+    best_score: Optional[float] = None
+    latest_score: Optional[float] = None
+    attempt_count: int = 0
+    last_attempt_at: Optional[datetime] = None
+    submitted_at: Optional[datetime] = None
+    attempts: list[ExamAttemptSummaryOut] = []
+
+
+class ExamActivityResultsOut(BaseModel):
+    activity_id: str
+    activity_title: str
+    activity_code: str
+    activity_status: str
+    exam_id: str
+    exam_title: str
+    question_count: int = EXAM_QUESTION_COUNT
+    duration_minutes: int = EXAM_DURATION_MINUTES
+    classroom_id: str
+    classroom_name: str
+    max_attempts: int = 0
+    total_students: int = 0
+    submitted_count: int = 0
+    in_progress_count: int = 0
+    not_started_count: int = 0
+    average_best_score: float = 0.0
+    items: list[ExamActivityResultItemOut] = []
 
