@@ -40,7 +40,7 @@ export default function PlayGameRoute() {
   const { games, setUnlockGame } = useAppData();
   const outlet = useOutletContext<{ setHideChrome?: (v: boolean) => void } | null>();
   const [fetched, setFetched] = useState<Game | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const gameFromList = useMemo(
     () => games.find((g) => g.id === gameId) || null,
@@ -68,6 +68,7 @@ export default function PlayGameRoute() {
     if (!gameId) return;
     if (!activityId && hasFullLevels && gameFromList) {
       setFetched(gameFromList);
+      setLoading(false);
       return;
     }
 
@@ -95,7 +96,7 @@ export default function PlayGameRoute() {
     return <Navigate to={paths.scratch} replace />;
   }
 
-  if (loading || (!game && !fetched)) {
+  if (loading) {
     return (
       <div className="py-24 text-center max-w-sm mx-auto px-4">
         <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
