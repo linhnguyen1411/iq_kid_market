@@ -30,8 +30,16 @@ def _level_count(game: models.Game) -> int:
     return len(levels) if isinstance(levels, list) else 0
 
 
-def _hidden_category_codes() -> set[str]:
-    return set(getattr(config, "HIDDEN_CATEGORY_CODES", ()) or ())
+def _hidden_category_codes(db: Session | None = None) -> set[str]:
+    codes = set(getattr(config, "HIDDEN_CATEGORY_CODES", ()) or ())
+    if db is not None:
+        inactive = (
+            db.query(models.GameCategory.code)
+            .filter(models.GameCategory.is_active == False)  # noqa: E712
+            .all()
+        )
+        codes.update(code for (code,) in inactive)
+    return codes
 
 
 def _attempt_counts(db: Session, game_ids: list[str]) -> dict[str, int]:
@@ -52,8 +60,11 @@ def list_game_categories(
     db: Session = Depends(get_db),
 ):
     """Danh mục thể loại game (active) kèm số trò chơi thật đã xuất bản."""
-    hidden = set() if (current_user and current_user.role == "admin") else _hidden_category_codes()
-    query = db.query(models.GameCategory).filter(models.GameCategory.is_active == True)  # noqa: E712
+    is_admin = bool(current_user and current_user.role == "admin")
+    hidden = set() if is_admin else _hidden_category_codes(db)
+    query = db.query(models.GameCategory)
+    if not is_admin:
+        query = query.filter(models.GameCategory.is_active == True)  # noqa: E712
     if hidden:
         query = query.filter(models.GameCategory.code.notin_(hidden))
     cats = (
@@ -103,7 +114,7 @@ def list_games(
 
     # 0. Tạm ẩn môn học theo cấu hình môi trường (admin vẫn xem đầy đủ)
     is_admin = bool(current_user and current_user.role == "admin")
-    hidden = _hidden_category_codes()
+    hidden = _hidden_category_codes(db)
     if hidden and not is_admin:
         q = q.filter(models.Game.category.notin_(hidden))
 
@@ -269,7 +280,7 @@ def get_game_detail(
         )
     )
 
-    if game.category in _hidden_category_codes() and not is_editor_or_admin:
+    if game.category in _hidden_category_codes(db) and not is_editor_or_admin:
         raise HTTPException(status_code=404, detail="Không tìm thấy trò chơi yêu cầu!")
 
     levels, resolved_gv = schemas.resolve_game_version_content(
@@ -351,7 +362,7 @@ def purchase_game(
         game = db.get(models.Game, body.gameId)
         if not game:
             raise HTTPException(status_code=404, detail="Trò chơi không tồn tại!")
-        if game.category in _hidden_category_codes() and current_user.role != "admin":
+        if game.category in _hidden_category_codes(db) and current_user.role != "admin":
             raise HTTPException(status_code=404, detail="Trò chơi không tồn tại!")
 
         # 1. Kiểm tra trạng thái mở bán và kiểm duyệt của game

@@ -2950,9 +2950,16 @@ def update_game_category(
     game_count = db.query(models.Game).filter(models.Game.category == cat.code).count()
     payload = schemas.GameCategoryOut.model_validate(cat).model_dump()
     payload["game_count"] = game_count
+    if body.is_active is not None:
+        if cat.is_active:
+            message = f"Đã hiện lại thể loại “{cat.label}” và các game thuộc thể loại trên trang công khai."
+        else:
+            message = f"Đã ẩn thể loại “{cat.label}” và các game thuộc thể loại khỏi trang công khai."
+    else:
+        message = f"Đã cập nhật thể loại “{cat.label}”."
     return {
         "success": True,
-        "message": f"Đã cập nhật thể loại “{cat.label}”.",
+        "message": message,
         "category": payload,
     }
 

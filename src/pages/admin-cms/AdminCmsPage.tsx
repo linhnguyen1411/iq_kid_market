@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Users, Gamepad2, Tags, BookOpen, Code, CreditCard,
-  ArrowLeft, CheckCircle2, XCircle, RefreshCw, Search, Eye, X, Pencil, Plus, Trash2, ExternalLink,
+  ArrowLeft, CheckCircle2, XCircle, RefreshCw, Search, Eye, EyeOff, X, Pencil, Plus, Trash2, ExternalLink,
   Filter, GraduationCap, SlidersHorizontal
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -144,7 +144,7 @@ export default function AdminCmsPage() {
   const [editCatIcon, setEditCatIcon] = useState('');
   const [editCatDesc, setEditCatDesc] = useState('');
   const [editCatSort, setEditCatSort] = useState('0');
-  const [editCatActive, setEditCatActive] = useState(true);
+  const [togglingCategory, setTogglingCategory] = useState<string | null>(null);
 
   const isAdmin = Boolean(authToken && user?.role === 'admin');
 
@@ -473,7 +473,6 @@ export default function AdminCmsPage() {
     setEditCatIcon(cat.icon || '🎮');
     setEditCatDesc(cat.description || '');
     setEditCatSort(String(cat.sort_order ?? 0));
-    setEditCatActive(cat.is_active);
   };
 
   const handleSaveCategoryRow = async () => {
@@ -486,7 +485,6 @@ export default function AdminCmsPage() {
         icon: editCatIcon,
         description: editCatDesc || undefined,
         sort_order: parseInt(editCatSort, 10) || 0,
-        is_active: editCatActive,
       });
       setMsg({ type: 'ok', text: res.message || 'Đã cập nhật thể loại.' });
       setEditingCatCode(null);
@@ -496,6 +494,28 @@ export default function AdminCmsPage() {
       setMsg({ type: 'err', text: err.message || 'Không cập nhật được thể loại' });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleCategoryActive = async (cat: GameCategory) => {
+    const nextActive = !cat.is_active;
+    if (!nextActive) {
+      const ok = window.confirm(
+        `Ẩn thể loại "${cat.label}" khỏi trang công khai?\n\nToàn bộ game thuộc thể loại này cũng sẽ bị ẩn với khách và học sinh (trang chủ, Chợ Game, link trực tiếp). Dữ liệu game, câu hỏi và tiến độ học sinh vẫn được giữ nguyên và có thể hiện lại bất cứ lúc nào.`,
+      );
+      if (!ok) return;
+    }
+    setTogglingCategory(cat.code);
+    setMsg(null);
+    try {
+      const res = await api.admin.updateCategory(cat.code, { is_active: nextActive });
+      setMsg({ type: 'ok', text: res.message || (nextActive ? 'Đã hiện thể loại.' : 'Đã ẩn thể loại.') });
+      await loadCategories();
+      await refreshCategories();
+    } catch (err: any) {
+      setMsg({ type: 'err', text: err.message || 'Không cập nhật được trạng thái thể loại' });
+    } finally {
+      setTogglingCategory(null);
     }
   };
 
@@ -1746,6 +1766,11 @@ export default function AdminCmsPage() {
           </div>
 
           <div className="overflow-x-auto rounded-3xl border border-slate-200/80 bg-white shadow-xs">
+            <p className="px-4 pt-4 pb-3 text-xs text-slate-500 border-b border-slate-100">
+              Nút <strong>Hiện / Ẩn</strong> áp dụng ngay cho trang công khai: khi ẩn, cả thể loại lẫn toàn bộ
+              game thuộc thể loại sẽ không còn trên trang chủ, Chợ Game và link trực tiếp với khách/học sinh.
+              Dữ liệu game, câu hỏi và tiến độ học sinh vẫn giữ nguyên — bấm lại để hiện.
+            </p>
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-slate-500 text-left">
                 <tr>
@@ -1754,7 +1779,7 @@ export default function AdminCmsPage() {
                   <th className="px-4 py-3 font-bold">Tên</th>
                   <th className="px-4 py-3 font-bold">Game</th>
                   <th className="px-4 py-3 font-bold">TT</th>
-                  <th className="px-4 py-3 font-bold">Active</th>
+                  <th className="px-4 py-3 font-bold">Hiện / Ẩn</th>
                   <th className="px-4 py-3 font-bold">Thao tác</th>
                 </tr>
               </thead>
@@ -1788,24 +1813,32 @@ export default function AdminCmsPage() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      {editingCatCode === cat.code ? (
-                        <input
-                          type="checkbox"
-                          checked={editCatActive}
-                          onChange={(e) => setEditCatActive(e.target.checked)}
-                          className="w-4 h-4"
-                        />
-                      ) : (
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${
-                            cat.is_active
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-slate-100 text-slate-500 border-slate-200'
-                          }`}
-                        >
-                          {cat.is_active ? 'Hiện' : 'Ẩn'}
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        disabled={togglingCategory === cat.code}
+                        onClick={() => handleToggleCategoryActive(cat)}
+                        title={
+                          cat.is_active
+                            ? 'Bấm để ẩn thể loại và toàn bộ game khỏi trang công khai'
+                            : 'Bấm để hiện lại thể loại và các game trên trang công khai'
+                        }
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 rounded-lg border transition-colors disabled:opacity-50 ${
+                          cat.is_active
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                            : 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200'
+                        }`}
+                      >
+                        {cat.is_active ? (
+                          <Eye className="w-3.5 h-3.5" />
+                        ) : (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        )}
+                        {togglingCategory === cat.code
+                          ? 'Đang lưu...'
+                          : cat.is_active
+                            ? 'Hiện'
+                            : 'Ẩn'}
+                      </button>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
