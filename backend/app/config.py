@@ -14,6 +14,14 @@ def _env_bool(name: str, default: str = "false") -> bool:
 PAYMENTS_ENABLED = _env_bool("IQKIDS_FEATURE_PAYMENTS", "false")
 CONSENT_VERSION = _env("IQKIDS_CONSENT_VERSION", "2026-12-17")
 
+# Tạm ẩn môn khỏi thư viện/trang chủ theo môi trường (CSV mã danh mục, vd "english").
+# Chỉ ẩn với khách/người học; dữ liệu game, tiến độ và admin giữ nguyên.
+HIDDEN_CATEGORY_CODES = frozenset(
+    code.strip().lower()
+    for code in _env("IQKIDS_HIDDEN_CATEGORIES").split(",")
+    if code.strip()
+)
+
 
 SERVICE_KEY = _env("IQKIDS_SERVICE_KEY", "iqkids")
 SERVICE_VERSION = _env("IQKIDS_VERSION", "1.0.0")

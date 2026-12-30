@@ -883,7 +883,13 @@ export const CreateActivityModal: React.FC<CreateActivityModalProps> = ({
                       1. Chọn môn học theo chương trình:
                     </label>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      {(Object.keys(SUBJECT_CONFIGS) as SubjectCode[]).map((subCode) => {
+                      {(Object.keys(SUBJECT_CONFIGS) as SubjectCode[])
+                        .filter(
+                          (subCode) =>
+                            games.length === 0 ||
+                            games.some((g) => (g.category || 'iq') === subCode),
+                        )
+                        .map((subCode) => {
                         const conf = SUBJECT_CONFIGS[subCode];
                         const isSelected = selectedSubject === subCode;
                         return (

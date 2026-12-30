@@ -30,6 +30,10 @@ def _level_count(game: models.Game) -> int:
     return len(levels) if isinstance(levels, list) else 0
 
 
+def _hidden_category_codes() -> set[str]:
+    return set(getattr(config, "HIDDEN_CATEGORY_CODES", ()) or ())
+
+
 def _attempt_counts(db: Session, game_ids: list[str]) -> dict[str, int]:
     if not game_ids:
         return {}
@@ -43,12 +47,17 @@ def _attempt_counts(db: Session, game_ids: list[str]) -> dict[str, int]:
 
 
 @router.get("/api/categories")
-def list_game_categories(db: Session = Depends(get_db)):
+def list_game_categories(
+    current_user: models.User | None = Depends(get_current_user_optional),
+    db: Session = Depends(get_db),
+):
     """Danh mục thể loại game (active) kèm số trò chơi thật đã xuất bản."""
+    hidden = set() if (current_user and current_user.role == "admin") else _hidden_category_codes()
+    query = db.query(models.GameCategory).filter(models.GameCategory.is_active == True)  # noqa: E712
+    if hidden:
+        query = query.filter(models.GameCategory.code.notin_(hidden))
     cats = (
-        db.query(models.GameCategory)
-        .filter(models.GameCategory.is_active == True)  # noqa: E712
-        .order_by(models.GameCategory.sort_order.asc(), models.GameCategory.code.asc())
+        query.order_by(models.GameCategory.sort_order.asc(), models.GameCategory.code.asc())
         .all()
     )
     counts = dict(
@@ -92,6 +101,12 @@ def list_games(
     """
     q = db.query(models.Game)
 
+    # 0. Tạm ẩn môn học theo cấu hình môi trường (admin vẫn xem đầy đủ)
+    is_admin = bool(current_user and current_user.role == "admin")
+    hidden = _hidden_category_codes()
+    if hidden and not is_admin:
+        q = q.filter(models.Game.category.notin_(hidden))
+
     # 1. Bộ lọc Khối lớp
     if grade is not None:
         q = q.filter(models.Game.grade_from <= grade, models.Game.grade_to >= grade)
@@ -110,7 +125,6 @@ def list_games(
     search_term = _normalize_text(search) if search else ""
 
     # 5. Phân quyền hiển thị (Chợ Game vs Admin review)
-    is_admin = bool(current_user and current_user.role == "admin")
     if is_admin and includePending == "true":
         pass  # Admin có thể xem cả game pending
     else:
@@ -255,6 +269,9 @@ def get_game_detail(
         )
     )
 
+    if game.category in _hidden_category_codes() and not is_editor_or_admin:
+        raise HTTPException(status_code=404, detail="Không tìm thấy trò chơi yêu cầu!")
+
     levels, resolved_gv = schemas.resolve_game_version_content(
         game,
         db,
@@ -333,6 +350,8 @@ def purchase_game(
     try:
         game = db.get(models.Game, body.gameId)
         if not game:
+            raise HTTPException(status_code=404, detail="Trò chơi không tồn tại!")
+        if game.category in _hidden_category_codes() and current_user.role != "admin":
             raise HTTPException(status_code=404, detail="Trò chơi không tồn tại!")
 
         # 1. Kiểm tra trạng thái mở bán và kiểm duyệt của game

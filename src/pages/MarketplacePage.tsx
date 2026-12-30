@@ -131,8 +131,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
     lopParam && (lopParam === 'all' || ['1', '2', '3', '4', '5'].includes(lopParam))
       ? lopParam
       : defaultGradeValue;
-  const selectedSubject = monParam && monParam !== 'all' ? monParam : 'all';
-  const currentSubjectMeta = getSubjectMeta(selectedSubject);
+  const subjectParam = monParam && monParam !== 'all' ? monParam : 'all';
 
   const [searchInput, setSearchInput] = useState(qParam);
   useEffect(() => {
@@ -181,23 +180,58 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
     updateParams({ q: value.length ? value : null });
   };
 
-  useEffect(() => {
-    setSelectedCategory(selectedSubject);
-  }, [selectedSubject, setSelectedCategory]);
-
   const subjectFilterOptions = useMemo(() => {
-    const raw = (gameCategories?.length ? gameCategories : FALLBACK_CATEGORIES).filter(
-      (c) => c.is_active !== false,
-    );
-    const codes: string[] = [...SUBJECT_ORDER];
-    raw.forEach((c) => {
-      if (c.code && !codes.includes(c.code)) codes.push(c.code);
-    });
+    const activeCats = (gameCategories || []).filter((c) => c.is_active !== false && c.code);
+    let codes: string[];
+    if (activeCats.length > 0) {
+      const catCodes = activeCats.map((c) => c.code);
+      codes = [
+        ...SUBJECT_ORDER.filter((code) => catCodes.includes(code)),
+        ...catCodes.filter((code) => !(SUBJECT_ORDER as readonly string[]).includes(code)),
+      ];
+    } else if (games.length > 0) {
+      const present = new Set<string>(games.map((g) => String(g.category || 'iq')));
+      codes = [
+        ...SUBJECT_ORDER.filter((code) => present.has(code)),
+        ...Array.from(present).filter((code) => !(SUBJECT_ORDER as readonly string[]).includes(code)),
+      ];
+    } else {
+      const fallbackCodes = FALLBACK_CATEGORIES.filter((c) => c.is_active !== false).map((c) => c.code);
+      codes = [
+        ...SUBJECT_ORDER.filter((code) => fallbackCodes.includes(code)),
+        ...fallbackCodes.filter((code) => !(SUBJECT_ORDER as readonly string[]).includes(code)),
+      ];
+    }
     return [
       { code: 'all', meta: ALL_SUBJECT_META },
       ...codes.map((code) => ({ code, meta: getSubjectMeta(code) })),
     ];
-  }, [gameCategories]);
+  }, [gameCategories, games]);
+
+  const selectedSubject = useMemo(() => {
+    if (subjectParam === 'all') return 'all';
+    return subjectFilterOptions.some((opt) => opt.code === subjectParam) ? subjectParam : 'all';
+  }, [subjectParam, subjectFilterOptions]);
+  const currentSubjectMeta = getSubjectMeta(selectedSubject);
+
+  const visibleSubjectCodes = useMemo(
+    () => subjectFilterOptions.filter((opt) => opt.code !== 'all').map((opt) => opt.code),
+    [subjectFilterOptions],
+  );
+  const visibleSubjectLabels = useMemo(
+    () => visibleSubjectCodes.map((code) => (code === 'scratch' ? 'Lập trình Scratch' : getSubjectMeta(code).label)),
+    [visibleSubjectCodes],
+  );
+  const visibleSubjectText = useMemo(() => {
+    if (visibleSubjectLabels.length === 0) return '';
+    if (visibleSubjectLabels.length === 1) return visibleSubjectLabels[0];
+    return `${visibleSubjectLabels.slice(0, -1).join(', ')} và ${visibleSubjectLabels[visibleSubjectLabels.length - 1]}`;
+  }, [visibleSubjectLabels]);
+  const hasEnglishSubject = visibleSubjectCodes.includes('english');
+
+  useEffect(() => {
+    setSelectedCategory(selectedSubject);
+  }, [selectedSubject, setSelectedCategory]);
 
   const totalLevels = useMemo(
     () => games.reduce((sum, g) => sum + (g.level_count ?? g.levels?.length ?? 0), 0),
@@ -494,7 +528,7 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
     <div className="flex flex-col gap-4 sm:gap-5 text-left">
       <SeoHead
         title="Thư Viện Game Trí Tuệ Lớp 1–5"
-        description={`Khám phá ${games.length} trò chơi giáo dục giúp phát triển tư duy logic, toán học, tiếng Việt, tiếng Anh và lập trình cho học sinh Lớp 1–5.`}
+        description={`Khám phá ${games.length} trò chơi giáo dục giúp phát triển tư duy logic, toán học, tiếng Việt${hasEnglishSubject ? ', tiếng Anh' : ''} và lập trình cho học sinh Lớp 1–5.`}
         ogType="website"
       />
 
@@ -519,8 +553,13 @@ export const MarketplacePage: React.FC<MarketplacePageProps> = ({
                     {' '}với tổng cộng <strong className="text-white">{totalLevels} màn chơi</strong>
                   </>
                 )}{' '}
-                thuộc 5 môn: Toán, Tiếng Việt, Tiếng Anh, Tư Duy IQ và Lập trình Scratch. Môn Scratch
-                tính là 1 trò chơi gồm các lộ trình bài học riêng khi vào mục Học Scratch.
+                {visibleSubjectLabels.length > 0 && (
+                  <>
+                    {' '}thuộc {visibleSubjectLabels.length} môn: {visibleSubjectText}.
+                  </>
+                )}
+                {visibleSubjectCodes.includes('scratch') &&
+                  ' Môn Scratch tính là 1 trò chơi gồm các lộ trình bài học riêng khi vào mục Học Scratch.'}
               </>
             ) : (
               'Thư viện trò chơi đang được cập nhật.'

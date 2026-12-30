@@ -55,6 +55,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     [games],
   );
   const isInitialLoading = gamesLoading && games.length === 0;
+  const englishVisible = gamesLoading ? true : games.some((g) => g.category === 'english');
+  const subjectListForSeo = englishVisible
+    ? 'tư duy IQ, toán học, tiếng Việt, tiếng Anh và lập trình Scratch'
+    : 'tư duy IQ, toán học, tiếng Việt và lập trình Scratch';
 
   // Phạm vi lớp thực tế của thư viện: Tiểu học Lớp 1–5
   const gradeRange = useMemo(() => {
@@ -126,7 +130,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </>
         ),
         description:
-          'IQ Kids biến mỗi giờ học thành trò chơi trực quan cho học sinh Lớp 1–5: tư duy IQ, toán học, tiếng Việt, tiếng Anh và lập trình Scratch. Trong giai đoạn học thử, toàn bộ trò chơi và bài học đang được mở miễn phí.',
+          `IQ Kids biến mỗi giờ học thành trò chơi trực quan cho học sinh Lớp 1–5: tư duy IQ, toán học, tiếng Việt${englishVisible ? ', tiếng Anh' : ''} và lập trình Scratch. Trong giai đoạn học thử, toàn bộ trò chơi và bài học đang được mở miễn phí.`,
         highlights: [
           totalGames > 0
             ? `${totalGames} trò chơi với ${totalLevels} màn chơi trực quan cho Lớp 1–5`
@@ -168,17 +172,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       },
       {
         id: 'language',
-        tabLabel: 'Tiếng Việt & Anh',
+        tabLabel: englishVisible ? 'Tiếng Việt & Anh' : 'Tiếng Việt',
         tabIcon: '📚',
         badge: 'NGÔN NGỮ & TỪ VỰNG',
-        subBadge: 'TIẾNG VIỆT · TIẾNG ANH',
+        subBadge: englishVisible ? 'TIẾNG VIỆT · TIẾNG ANH' : 'TIẾNG VIỆT',
         title: (
           <>
             Ghép Chữ, Mở Rộng Vốn Từ <br className="hidden sm:inline" /> Mỗi Ngày!
           </>
         ),
-        description:
-          'Bé làm quen tiếng Việt và tiếng Anh qua trò chơi ghép cặp, nhận biết từ vựng và luyện nghe phát âm. Nội dung có hỗ trợ đọc to và nút dừng đọc để bé chủ động học theo tốc độ của mình.',
+        description: englishVisible
+          ? 'Bé làm quen tiếng Việt và tiếng Anh qua trò chơi ghép cặp, nhận biết từ vựng và luyện nghe phát âm. Nội dung có hỗ trợ đọc to và nút dừng đọc để bé chủ động học theo tốc độ của mình.'
+          : 'Bé làm quen tiếng Việt qua trò chơi ghép cặp, nhận biết từ vựng và luyện đọc. Nội dung có hỗ trợ đọc to và nút dừng đọc để bé chủ động học theo tốc độ của mình.',
         highlights: [
           'Nghe phát âm và nhận biết từ vựng qua hình ảnh trực quan',
           'Luyện ghép cặp và phản xạ ngôn ngữ mỗi ngày',
@@ -188,7 +193,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         ctaAction: () => onSelectCategory('vietnamese'),
         bgGradient: 'from-rose-600 via-pink-600 to-amber-600',
         heroEmoji: '📚',
-        floatingBadge1: 'Tiếng Việt & Anh',
+        floatingBadge1: englishVisible ? 'Tiếng Việt & Anh' : 'Tiếng Việt',
         floatingBadge2: 'Hỗ trợ đọc to',
       },
       {
@@ -219,7 +224,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         floatingBadge2: 'Khối lệnh trực quan',
       },
     ],
-    [gradeRange, navigate, onExplore, onSelectCategory, scratchCountingNote, scratchSummary, totalGames, totalLevels],
+    [englishVisible, gradeRange, navigate, onExplore, onSelectCategory, scratchCountingNote, scratchSummary, totalGames, totalLevels],
   );
 
   useEffect(() => {
@@ -248,8 +253,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         title="IQ Kids — Học vui qua trò chơi trí tuệ & lập trình cho trẻ Lớp 1–5"
         description={
           totalGames > 0
-            ? `IQ Kids có ${totalGames} trò chơi giáo dục với ${totalLevels} màn chơi tư duy IQ, toán học, tiếng Việt, tiếng Anh và lập trình Scratch miễn phí cho học sinh Lớp 1–5. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.`
-            : 'IQ Kids mang đến trò chơi giáo dục tư duy IQ, toán học, tiếng Việt, tiếng Anh và lập trình Scratch trực quan cho học sinh Lớp 1–5. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.'
+            ? `IQ Kids có ${totalGames} trò chơi giáo dục với ${totalLevels} màn chơi ${subjectListForSeo} miễn phí cho học sinh Lớp 1–5. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.`
+            : `IQ Kids mang đến trò chơi giáo dục ${subjectListForSeo} trực quan cho học sinh Lớp 1–5. Phụ huynh quản lý hồ sơ và dõi tiến độ học tập của bé.`
         }
         ogType="website"
       />
@@ -419,7 +424,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4" aria-busy={isInitialLoading}>
+        <div
+          className={`grid grid-cols-2 sm:grid-cols-3 ${
+            isInitialLoading || categoryCards.length >= 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+          } gap-4`}
+          aria-busy={isInitialLoading}
+        >
           {isInitialLoading
             ? Array.from({ length: 5 }).map((_, idx) => (
                 <div
